@@ -1,0 +1,19 @@
+.TH FORMAT A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+Format \- format a floppy disk
+.SH TEMPLATE
+.B Format
+DRIVE=DEVICE/K/A,NAME/K/A,OFS/S,FFS/S,INTL=INTERNATIONAL/S,NOICONS/S,QUICK/S,HD/S
+.SH DESCRIPTION
+Formats a floppy disk in DF0: (A:) or DF1: (B:) as a TOS/MS\-DOS disk: 80 cylinders, 2 sides, 9 sectors (720K), or 18 sectors (1.44M) with HD. NAME becomes the volume label. QUICK only writes a new boot sector, FATs and an empty root directory (no low\-level format). It asks before it starts.
+.PP
+Format is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBFormat ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+Hard disk partitions can't be formatted with it. OFS, FFS, INTL and NOICONS are accepted and ignored.
+.SH EXAMPLE
+.nf
+Format DRIVE DF0: NAME Backup
+Format DRIVE A: NAME Work QUICK
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

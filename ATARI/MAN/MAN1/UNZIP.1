@@ -1,0 +1,57 @@
+.TH UNZIP 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+unzip \- list, test and extract zip archives
+.SH SYNOPSIS
+.B unzip
+[\fB\-lvtpoqnj\fR] [\fB\-d\fR \fIdir\fR] \fIarchive\fR[\fB.zip\fR] [\fImember\fR...] [\fB\-x\fR \fIpattern\fR...]
+.SH DESCRIPTION
+.B unzip
+extracts all members of a zip archive, or the named ones (patterns
+such as \fB'*.txt'\fR are allowed), into the current directory,
+creating sub-directories as needed and restoring file dates.
+.PP
+Stored and deflated members are supported, which covers nearly every
+zip file; encrypted members and other methods are reported and skipped.
+.SH OPTIONS
+.TP
+.B \-l
+List the members.
+.TP
+.B \-v
+List with sizes, method, ratio and CRC.
+.TP
+.B \-t
+Test: check every member's data and CRC without writing anything.
+.TP
+.B \-p
+Extract to standard output (e.g. \fBunzip \-p docs.zip readme | less\fR).
+.TP
+.BI \-d " dir"
+Extract into \fIdir\fR (created if needed).
+.TP
+.B \-o
+Overwrite existing files without asking.
+.TP
+.B \-n
+Never overwrite existing files.
+.TP
+.B \-j
+Junk paths: extract everything into one directory.
+.TP
+.BI \-x " pattern..."
+Do not extract members matching the patterns.
+.TP
+.B \-q
+Quiet.
+.PP
+Without \fB\-o\fR or \fB\-n\fR, unzip asks before replacing a file:
+\fBy\fRes, \fBn\fRo, \fBA\fRll or \fBN\fRone.
+.SH TOS DRIVES
+Long names are shortened to 8.3 when extracting onto a TOS drive.
+Names containing \fB..\fR are refused.
+.SH EXIT STATUS
+0 success, 1 warnings, 2 errors in the data, 9 archive not found or not
+a zip file, 11 no matching members.
+.SH SEE ALSO
+.BR zip (1),
+.BR tar (1)

@@ -1,0 +1,48 @@
+.TH TOP 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+top \- display the busiest processes, continuously updated
+.SH SYNOPSIS
+.B top
+[\fB\-b\fR] [\fB\-d\fR \fIsecs\fR] [\fB\-n\fR \fIcount\fR] [\fB\-s\fR \fBcpu\fR|\fBmem\fR|\fBpid\fR]
+.SH DESCRIPTION
+.B top
+shows a summary of the system and a list of processes that is redrawn
+every few seconds.  The header shows the time, uptime and load average
+(when the kernel provides them), the number of tasks, and memory: the
+largest free blocks of ST and alternate (TT/Fast) RAM, plus totals on
+FreeMiNT.
+.PP
+The \fB%CPU\fR column is each process' share of the processor since the
+previous update.  On MiNT the kernel (process 0) owns the idle time, so
+the column always adds up to 100.  It needs \fBU:\\KERN\fR (FreeMiNT);
+on plain MultiTOS only memory is shown.
+.SH OPTIONS
+.TP
+.BI \-d " secs"
+Delay between updates (default 2).
+.TP
+.BI \-n " count"
+Stop after \fIcount\fR updates.
+.TP
+.BI \-s " key"
+Sort by \fBcpu\fR (default), \fBmem\fR or \fBpid\fR.
+.TP
+.B \-b
+Batch mode: print updates one after another without clearing the
+screen and without reading keys.  Used automatically when output is not
+a terminal, e.g. \fBtop \-b \-n 1 > snap.txt\fR.
+.SH KEYS
+.TP 8
+.B q
+quit (also ^C)
+.TP
+.B space
+update now
+.TP
+.B c m p
+sort by CPU, memory or PID
+.TP
+.B + \-
+increase or decrease the delay by one second
+.SH SEE ALSO
+.BR ps (1)

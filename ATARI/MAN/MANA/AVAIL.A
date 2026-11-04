@@ -1,0 +1,17 @@
+.TH AVAIL A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+Avail \- free memory
+.SH TEMPLATE
+.B Avail
+CHIP/S,FAST/S,TOTAL/S,FLUSH/S
+.SH DESCRIPTION
+Shows free memory. chip is ST RAM, fast is TT or other alternate RAM. CHIP, FAST or TOTAL print just that number of free bytes.
+.PP
+Avail is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBAvail ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Avail
+Avail TOTAL
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

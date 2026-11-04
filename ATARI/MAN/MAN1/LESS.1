@@ -1,0 +1,78 @@
+.TH LESS 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+less \- view text a screen at a time
+.SH SYNOPSIS
+.B less
+[\fB\-iNS\fR] [\fB+\fIline\fR | \fB+/\fIpattern\fR] [\fIfile\fR...]
+.SH DESCRIPTION
+.B less
+shows text files, or its standard input, one window at a time and lets
+you move forwards and backwards and search.  Keys are read from the
+terminal, so it works at the end of a pipe:
+.B ls \-l | less
+.PP
+VT52 reverse video, ANSI attributes and backspace overstriking (bold
+and underline from formatted man pages) are shown highlighted.
+When output is not a terminal, \fBless\fR simply copies its input.
+.SH OPTIONS
+.TP
+.B \-i
+Searches ignore case.
+.TP
+.B \-N
+Show line numbers.
+.TP
+.B \-S
+Cut long lines at the window edge instead of wrapping them.
+.TP
+.BI + line
+Start at line number \fIline\fR.
+.TP
+.BI +/ pattern
+Start at the first line containing \fIpattern\fR.
+.SH COMMANDS
+.TP 16
+.B SPACE f ^F
+forward one screen (at the end, go to the next file)
+.TP
+.B b ^B
+back one screen
+.TP
+.B RETURN j e Down
+forward one line
+.TP
+.B k y Up
+back one line
+.TP
+.B d u
+forward / back half a screen
+.TP
+.B g <
+first line
+.TP
+.B G >
+last line
+.TP
+.BI / pattern
+search forward for \fIpattern\fR (plain text)
+.TP
+.BI ? pattern
+search backward
+.TP
+.B n N
+repeat the last search in the same / opposite direction
+.TP
+.B :n :p
+next / previous file
+.TP
+.B \-N \-S \-i
+toggle line numbers, line cutting, case-blind search
+.TP
+.B h
+help screen
+.TP
+.B q
+quit
+.SH SEE ALSO
+.BR man (1),
+.BR msh (1)

@@ -1,0 +1,56 @@
+.TH CP 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+cp \- copy files and directories
+.SH SYNOPSIS
+.B cp
+[\fB\-finprRv\fR] \fIsource dest\fR
+.br
+.B cp
+[\fB\-finprRv\fR] \fIsource\fR... \fIdirectory\fR
+.SH DESCRIPTION
+.B cp
+copies \fIsource\fR to \fIdest\fR, or copies each \fIsource\fR into the
+existing \fIdirectory\fR, keeping its file name.
+Directories are only copied with \fB\-r\fR.
+.PP
+Both TOS paths (\fBC:\\TMP\\A.TXT\fR) and MiNT paths (\fB/c/tmp/a.txt\fR,
+\fBU:\\RAM\fR) may be used.
+.SH OPTIONS
+.TP
+.B \-f
+Force: if the destination cannot be opened, remove it and try again.
+Cancels \fB\-i\fR and \fB\-n\fR.
+.TP
+.B \-i
+Ask before overwriting an existing file.
+.TP
+.B \-n
+Never overwrite an existing file.
+.TP
+.B \-p
+Preserve modification time and permissions.
+.TP
+.BR \-r ", " \-R
+Copy directories recursively.
+.TP
+.B \-a
+Archive: the same as \fB\-rp\fR.
+.TP
+.B \-v
+Verbose: print each file as it is copied.
+.SH EXIT STATUS
+0 if everything was copied, 1 if any error occurred, 2 for bad usage.
+.SH EXAMPLES
+.TP
+.B cp *.c a:\\backup
+copy all C files to a floppy directory
+.TP
+.B cp \-rv u:\\ram\\work c:\\work
+copy a whole directory tree from the RAM disk
+.SH NOTES
+TOS file systems have no permissions or links; \fB\-p\fR then only
+keeps the date and the read-only flag.
+.SH SEE ALSO
+.BR rm (1),
+.BR ls (1),
+.BR msh (1)

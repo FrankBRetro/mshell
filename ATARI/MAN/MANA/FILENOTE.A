@@ -1,0 +1,18 @@
+.TH FILENOTE A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+FileNote \- attach a comment to a file
+.SH TEMPLATE
+.B FileNote
+FILE/A,COMMENT,ALL/S,QUIET/S
+.SH DESCRIPTION
+Attaches COMMENT to a file (LIST shows it on the next line); without COMMENT, removes it. ALL works through directories.
+.PP
+FileNote is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBFileNote ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+TOS and MiNT file systems have no comments; they are kept in a hidden FILENOTE.DAT in the file's directory, which COPY CLONE, RENAME and MOVE look after.
+.SH EXAMPLE
+.nf
+FileNote readme.txt "Read this first"
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

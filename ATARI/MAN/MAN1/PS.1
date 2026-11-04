@@ -1,0 +1,55 @@
+.TH PS 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+ps \- report process status
+.SH SYNOPSIS
+.B ps
+[\fB\-flw\fR] [\fB\-p\fR \fIpid\fR[,\fIpid\fR...]]
+.SH DESCRIPTION
+.B ps
+lists the processes running under MiNT / MultiTOS, sorted by process
+ID.  Unlike Unix, all processes are always shown.
+.PP
+The columns are:
+.TP 8
+.B PID
+process ID
+.TP
+.B PPID
+parent process ID
+.TP
+.B S
+state: \fBR\fR running, \fBS\fR sleeping, \fBT\fR stopped, \fBZ\fR zombie
+.TP
+.B TIME
+CPU time used
+.TP
+.B MEM
+memory owned by the process
+.TP
+.B COMMAND
+process name (with \fB\-f\fR, the full command line when known)
+.SH OPTIONS
+.TP
+.B \-l
+Long listing: adds process group, priority and nice value.
+.TP
+.B \-f
+Show full command lines where the kernel provides them.
+.TP
+.B \-w
+Do not cut lines at the window width.
+.TP
+.BI \-p " pids"
+Only show the listed processes (comma separated).  A bare number
+argument, as in \fBps 12\fR, does the same.
+.SH FILES
+.TP
+.B U:\\PROC
+one entry per process, \fINAME.PID\fR; its size is the memory used.
+Present in every MiNT, including the original MultiTOS.
+.TP
+.B U:\\KERN\\\fIpid\fB\\STAT
+parent, state, priority and CPU times.  Only FreeMiNT has
+\fBU:\\KERN\fR; without it these columns show \fB\-\fR.
+.SH SEE ALSO
+.BR top (1)

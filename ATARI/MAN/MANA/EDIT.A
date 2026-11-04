@@ -1,0 +1,12 @@
+.TH EDIT A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+Edit \- edit a file ($EDITOR or vi)
+.SH TEMPLATE
+.B Edit
+FROM/A,TO,WITH/K,VER/K,OPT/K,WIDTH/N,PREVIOUS/N
+.SH DESCRIPTION
+The same as ED.
+.PP
+Edit is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBEdit ?\fR shows the template and asks for the arguments.
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

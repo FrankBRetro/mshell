@@ -1,0 +1,91 @@
+.TH GZIP 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+gzip, gunzip, zcat \- compress or expand files
+.SH SYNOPSIS
+.B gzip
+[\fB\-cdfhklnNqrtv19\fR] [\fIfile\fR...]
+.br
+.B gunzip
+[\fB\-cfklNqrtv\fR] [\fIfile\fR...]
+.br
+.B zcat
+[\fIfile\fR...]
+.SH DESCRIPTION
+.B gzip
+compresses each file with the deflate method and replaces it by a
+compressed file with the same date; \fBgunzip\fR (the same as
+\fBgzip \-d\fR) expands it again; \fBzcat\fR (\fBgzip \-dc\fR) expands
+to standard output.  The files are standard gzip files, interchangeable
+with gzip on any other computer.  With no file, standard input is
+compressed to standard output.
+.SH FILE NAMES
+Normally \fB.gz\fR is added to the name.  TOS drives only allow 8.3
+names, so there the extension is changed instead:
+.TP 20
+.B README
+README.GZ
+.TP
+.B notes.txt
+notes.txz
+.TP
+.B prog.c
+prog.cz
+.TP
+.B backup.tar
+backup.tgz
+.PP
+The original name is stored inside the file, and \fBgunzip\fR restores
+it from a changed extension such as \fB.txz\fR.  It also recognises
+\fB.gz\fR, \fB\-gz\fR, \fB_gz\fR, \fB.z\fR, \fB.tgz\fR and \fB.taz\fR.
+.SH OPTIONS
+.TP
+.B \-c
+Write to standard output and keep the input files.
+.TP
+.B \-d
+Decompress.
+.TP
+.B \-f
+Force: overwrite existing files, compress files that already look
+compressed, and with \fB\-dc\fR pass through data that is not gzip.
+.TP
+.B \-k
+Keep the input files.
+.TP
+.B \-l
+List compressed size, original size, ratio and name.
+.TP
+.B \-n
+Do not store (or restore) the original name and date.
+.TP
+.B \-N
+Always restore the stored name and date.
+.TP
+.B \-q
+Quiet.
+.TP
+.B \-r
+Recurse into directories.
+.TP
+.B \-t
+Test the files' integrity.
+.TP
+.B \-v
+Verbose: show the compression ratio of each file.
+.TP
+.BR \-1 " ... " \-9
+Fastest ... best compression (default \fB\-6\fR).
+.SH EXIT STATUS
+0 on success, 1 for a warning, 2 for an error.
+.SH EXAMPLES
+.TP
+.B gzip \-9 *.doc
+compress all documents as small as possible
+.TP
+.B zcat notes.txz | less
+read a compressed file without expanding it
+.SH NOTES
+Compressing needs about 200 KB of memory, expanding about 40 KB.
+.SH SEE ALSO
+.BR tar (1),
+.BR zip (1)

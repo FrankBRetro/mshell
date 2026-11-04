@@ -1,0 +1,58 @@
+.TH ZIP 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+zip \- package and compress files into a zip archive
+.SH SYNOPSIS
+.B zip
+[\fB\-rjqdD0\-9\fR] [\fB\-x\fR \fIpattern\fR...] \fIarchive\fR[\fB.zip\fR] \fIfile\fR...
+.SH DESCRIPTION
+.B zip
+adds the files to a PKZIP-format archive, creating it if needed.  Files
+already in the archive with the same name are replaced.  Archives work
+with every zip tool (Info-ZIP, PKZIP, STZip, Windows, macOS...).
+.PP
+Each file is compressed with deflate, or stored if that is smaller.
+Files that are already compressed (\fB.zip .gz .tgz .lzh .jpg .png\fR
+and the like) are stored straight away.
+.SH OPTIONS
+.TP
+.B \-r
+Recurse into directories.
+.TP
+.B \-j
+Junk paths: store only the file names.
+.TP
+.B \-d
+Delete the named entries (patterns allowed) from the archive.
+.TP
+.B \-D
+Do not add entries for directories.
+.TP
+.BI \-x " pattern..."
+Exclude files matching the patterns.
+.TP
+.B \-0
+Store only.
+.TP
+.BR \-1 " ... " \-9
+Faster ... better compression (default \fB\-6\fR).
+.TP
+.B \-q
+Quiet.
+.SH EXAMPLES
+.TP
+.B zip \-r src.zip src
+archive a whole folder
+.TP
+.B zip src.zip src\\main.c
+update one file in it
+.TP
+.B zip \-d src.zip '*.o'
+remove the object files
+.SH NOTES
+No encryption and no ZIP64 (files up to 2 GB).  When updating, a new
+archive \fBZI\fInnnnn\fB.TMP\fR is written next to the old one and then
+renamed, so there must be room for both.
+.SH SEE ALSO
+.BR unzip (1),
+.BR tar (1),
+.BR gzip (1)

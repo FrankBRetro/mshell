@@ -1,0 +1,44 @@
+.TH CHMOD 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+chmod \- change file access permissions
+.SH SYNOPSIS
+.B chmod
+[\fB\-Rcfv\fR] \fImode file\fR...
+.SH DESCRIPTION
+.B chmod
+changes the permissions of each file.  \fImode\fR is either an octal
+number such as \fB755\fR, or symbolic changes such as \fBu+x\fR,
+\fBgo\-w\fR or \fBa=r\fR, separated by commas.
+.PP
+Symbolic modes are \fIwho\fR (\fBu\fR user, \fBg\fR group, \fBo\fR others,
+\fBa\fR all), then \fB+\fR add, \fB\-\fR remove or \fB=\fR set, then the
+permissions \fBr\fR read, \fBw\fR write, \fBx\fR execute, \fBX\fR execute
+only for directories and files already executable, \fBs\fR set-id and
+\fBt\fR sticky.
+.SH OPTIONS
+.TP
+.B \-R
+Change directories and their contents recursively.
+.TP
+.B \-v
+Report every file processed.
+.TP
+.B \-c
+Report only files whose mode actually changed.
+.TP
+.B \-f
+Do not report files that could not be changed.
+.SH TOS DRIVES
+FAT (TOS) drives only store a read-only flag: removing write permission
+(\fBchmod a\-w\fR) sets it, adding it (\fBchmod u+w\fR) clears it.  Other
+bits are ignored there but kept on MiNT file systems such as ext2 and
+minix.
+.SH EXAMPLES
+.TP
+.B chmod a\-w important.doc
+make a file read-only
+.TP
+.B chmod \-R u+w backup
+make everything in a folder writable again
+.SH SEE ALSO
+.BR ls (1)

@@ -1,0 +1,19 @@
+.TH FG A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+FG \- bring a job to the foreground
+.SH TEMPLATE
+.B FG
+JOB
+.SH DESCRIPTION
+Brings a background or stopped job to the foreground (job control). JOB is %n or a job number.
+.PP
+FG is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBFG ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+Not an AmigaDOS command; added for programs started with RUN.
+.SH EXAMPLE
+.nf
+FG
+FG %2
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

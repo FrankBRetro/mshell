@@ -1,0 +1,23 @@
+.TH PWD 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+pwd \- print the name of the current directory
+.SH SYNOPSIS
+.B pwd
+[\fB\-L\fR|\fB\-P\fR]
+.SH DESCRIPTION
+.B pwd
+prints the full path of the current working directory.
+.PP
+At the \fBmsh\fR prompt, \fBpwd\fR is also a shell builtin, which is used
+unless you give the path of \fBPWD.TTP\fR.  The stand-alone version is
+useful from scripts and other shells.
+.SH OPTIONS
+.TP
+.B \-L
+Print \fB$PWD\fR if it names the current directory (the default).
+.TP
+.B \-P
+Print the path as MiNT reports it.
+.SH SEE ALSO
+.BR cd (1),
+.BR msh (1)

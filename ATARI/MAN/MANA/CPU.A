@@ -1,0 +1,16 @@
+.TH CPU A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+CPU \- processor information
+.SH TEMPLATE
+.B CPU
+CACHE/S,BURST/S,NOCACHE/S,NOBURST/S,DATACACHE/S,NODATACACHE/S,INSTCACHE/S,NOINSTCACHE/S,COPYBACK/S,NOCOPYBACK/S,FASTROM/S,NOFASTROM/S,TRAP/S,NOTRAP/S
+.SH DESCRIPTION
+Shows the processor and FPU (from the _CPU and _FPU cookies). The cache switches are accepted but MiNT manages the caches, so they change nothing.
+.PP
+CPU is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBCPU ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+CPU
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

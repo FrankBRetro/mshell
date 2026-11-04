@@ -1,0 +1,151 @@
+.TH AMSH 1 "October 2026" "msh 1.2" "MSHELL"
+.SH NAME
+amsh \- the AmigaDOS personality of msh
+.SH SYNOPSIS
+.B msh -A
+[\fB-c\fR \fIcommand\fR | \fIscript\fR [\fIarguments\fR]]
+.br
+MSH_PERSONALITY=amiga \fBmsh\fR
+.SH DESCRIPTION
+With the \fBAmigaDOS\fR personality, msh behaves like the AmigaShell of
+AmigaOS: AmigaDOS command names, templates, paths, patterns, variables
+and scripts.  Choose it in MSTerm's \fBFile \(-> Environment...\fR
+dialog (Personality: AmigaDOS), set \fBPERSONALITY=amiga\fR in
+MSTERM.INF, start msh with \fB-A\fR, or set \fBMSH_PERSONALITY=amiga\fR.
+A copy of MSH.TTP named AMSH.TTP starts in this personality too.
+.PP
+All AmigaDOS commands are built into msh (they are "resident"), so
+they need no files of their own.  \fBHelp\fR lists them, and each has a
+manual page in section a: \fBman a List\fR (in this personality plain
+\fBman List\fR finds it first).  Other programs on the PATH \- the
+Unix-style tools, TOS and GEM programs \- run as well.
+.SH THE COMMAND LINE
+.TP
+.B Templates
+Every command takes its arguments as AmigaDOS does: by position or by
+keyword, e.g. \fBCopy a TO b\fR, \fBCopy FROM a TO b\fR, \fBList
+LFORMAT="%N"\fR.  A command followed by \fB?\fR prints its template and
+asks for the arguments.  Missing or wrong arguments give AmigaDOS
+errors ("required argument missing").
+.TP
+.B Quoting
+\fB"..."\fR quotes; inside, \fB*N\fR is a newline, \fB*E\fR ESC,
+\fB*"\fR a quote and \fB**\fR a star.  Outside quotes \fB*\fR is an
+ordinary character (except in patterns).
+.TP
+.B Redirection and pipes
+\fB>file\fR, \fB>>file\fR and \fB<file\fR redirect output and input,
+and \fBa | b\fR pipes, as in AmigaOS 4.  Built-in commands in a pipe run
+in a new msh.
+.TP
+.B Variables
+\fB$name\fR or \fB${name}\fR is replaced by a local variable (\fBSet\fR),
+else a global one (\fBSetEnv\fR, or any environment variable).
+\fB$RC\fR is the last return code, \fB$Result2\fR the last error number,
+\fB$Process\fR the CLI number.  \fB*$\fR is a plain dollar.
+\fB`command`\fR is replaced by the output of the command.
+.TP
+.B Comments
+\fB;\fR starts a comment.
+.TP
+.B Return codes
+0 OK, 5 WARN, 10 ERROR, 20 FAIL.  \fBWhy\fR explains the last failure,
+\fBFault\fR an error number.
+.TP
+.B Background
+\fBRun\fR \fIcommand\fR starts a background job and prints
+[CLI \fIprocess\fR].  \fBStatus\fR lists processes, \fBBreak\fR sends
+them ^C.  ^Z, \fBJobs\fR, \fBFG\fR and \fBBG\fR work as in the
+bash-like personality.
+.TP
+.B Implied CD
+A directory name typed alone changes to it; \fB/\fR goes to the parent
+and \fB:\fR to the root of the drive.
+.SH PATHS AND ASSIGNS
+.TP
+.B NAME:path
+NAME is an assign (\fBAssign\fR), a built-in device or a volume name
+(disk label).  Built in are \fBSYS:\fR (the MSHELL folder with
+MSH.TTP), \fBENV:\fR and \fBENVARC:\fR (SYS:ENV, the global
+variables), \fBRAM:\fR (the temporary folder: $TMPDIR, U:\eRAM or
+U:\eTMP), \fBDF0: DF1:\fR (drives A: and B:) and \fBDH0: DH1:\fR ...
+(drives C:, D: ...).
+.TP
+.B X:path
+A single letter is the Atari/MiNT drive X.  Only when there is no such
+drive do \fBS:\fR, \fBL:\fR and \fBT:\fR mean SYS:S (scripts), SYS:L
+and RAM: as on the Amiga.  \fBC:\fR is always drive C (the commands are
+built in, so no C: directory is needed).
+.TP
+.B /
+At the start of a path, the parent directory (\fB//\fR its parent);
+\fBa//b\fR is a/../b.  A path starting with \fB:\fR starts at the root of
+the current drive.  TOS paths such as C:\eMSHELL\eATARI work too.
+.PP
+Assigns are kept in ASSIGN.LST in SYS:, so every shell sees them and
+they last until they are removed.
+.SH PATTERNS
+\fB?\fR any character, \fB#\fIx\fR any number of \fIx\fR (\fB#?\fR
+anything), \fB(a|b)\fR a or b, \fB~\fIx\fR anything but \fIx\fR,
+\fB[a-z]\fR and \fB[~a-z]\fR character classes, \fB%\fR nothing,
+\fB'\fIx\fR a literal \fIx\fR.  \fB*\fR also means \fB#?\fR.  Matching
+ignores case.  Commands such as List, Copy and Delete expand patterns
+themselves; for other programs the shell expands them.
+.SH SCRIPTS
+A text file is run as a script by \fBExecute\fR \fIfile\fR \fIargs\fR,
+or just by its name.  The first lines may be dot commands:
+.TP
+.B .KEY \fItemplate\fR
+the script's arguments, as a template (\fB.K\fR for short)
+.TP
+.B .DEF \fIname value\fR
+a default for an argument
+.TP
+.B .BRA \fIc\fR, .KET \fIc\fR, .DOLLAR \fIc\fR, .DOT \fIc\fR
+change the characters used below (\fB< > $ .\fR)
+.PP
+\fB<name>\fR is replaced by an argument and \fB<name$default>\fR uses a
+default when it isn't given; \fB<$$>\fR is the CLI number.
+\fBIf\fR/\fBElse\fR/\fBEndIf\fR, \fBSkip\fR/\fBLab\fR/\fBEndSkip\fR,
+\fBFailAt\fR and \fBQuit\fR control the script; it stops when a command
+returns at least the fail limit (10), with "\fIcommand\fR failed
+returncode \fIn\fR".
+.PP
+.nf
+\&.KEY name/A,times/N
+\&.DEF times 1
+Set n 0
+Lab again
+Echo "Hello <name>"
+Set n `Eval $n + 1`
+If <times> GT $n VAL
+  Skip again BACK
+EndIf
+.fi
+.SH FILES
+.TP
+.B SYS:S/Shell-Startup
+run by every new shell (on TOS drives: S\eSHELL-ST)
+.TP
+.B SYS:ENV/
+the global variables, one file each
+.TP
+.B SYS:ASSIGN.LST
+the assigns
+.TP
+.B $HOME/AMSH.HIS
+the command history
+.TP
+.B FILENOTE.DAT
+the file notes (comments) of a directory, hidden
+.SH DIFFERENCES FROM AMIGAOS
+Commands about Amiga hardware or the Workbench (SetPatch, IPrefs,
+LoadWB, BindDrivers, AddDataTypes ...) are accepted and do nothing, so
+Amiga start-up scripts still run; a few (Lock, SetFont, SetKeyboard,
+Dismount) report that they can't be used.  Format and Install work on
+Atari floppy disks.  ARexx, networking and the AmigaOS 4 library tools
+are not provided.  The AmigaDOS names win over Unix tools of the same
+name (Sort, Type, Date, Echo, Cut ...); give a path to reach the Unix
+ones.
+.SH SEE ALSO
+\fBmsh\fR(1), \fBmsterm\fR(1), \fBman a\fR \fIcommand\fR

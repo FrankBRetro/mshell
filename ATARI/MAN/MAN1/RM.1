@@ -1,0 +1,43 @@
+.TH RM 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+rm \- remove files or directories
+.SH SYNOPSIS
+.B rm
+[\fB\-dfirRv\fR] \fIfile\fR...
+.SH DESCRIPTION
+.B rm
+deletes each named file.  Directories are removed only with \fB\-r\fR
+(the directory and everything in it) or \fB\-d\fR (empty directories).
+There is no undo: files removed by \fBrm\fR do not go to a wastebasket.
+.PP
+For safety \fBrm\fR refuses to remove \fB.\fR, \fB..\fR, \fB/\fR or the
+root of a drive such as \fBC:\\\fR.
+.SH OPTIONS
+.TP
+.B \-f
+Force: never ask, ignore files that do not exist, and clear the TOS
+read-only flag when a file cannot be deleted otherwise.
+.TP
+.B \-i
+Ask before every removal.
+.TP
+.BR \-r ", " \-R
+Remove directories and their contents recursively.
+.TP
+.B \-d
+Remove empty directories.
+.TP
+.B \-v
+Print each file as it is removed.
+.SH EXIT STATUS
+0 on success, 1 if anything could not be removed, 2 for bad usage.
+.SH EXAMPLES
+.TP
+.B rm *.bak
+delete all backup files in the current directory
+.TP
+.B rm \-ri old
+remove the directory \fIold\fR, asking for each file
+.SH SEE ALSO
+.BR cp (1),
+.BR ls (1)

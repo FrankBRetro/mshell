@@ -1,0 +1,20 @@
+.TH PROTECT A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+Protect \- set protection bits
+.SH TEMPLATE
+.B Protect
+FILE/A,FLAGS,ADD/S,SUB/S,ALL/S,QUIET/S
+.SH DESCRIPTION
+Sets protection bits: h (hidden), s (script), p (pure), a (archived), r (readable), w (writable), e (executable), d (deletable). FLAGS on its own sets exactly those bits; ADD or a leading + adds them, SUB or \- removes them. ALL works through directories.
+.PP
+Protect is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBProtect ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+r, w and e map to the file's permissions, h and a to the TOS hidden and archive attributes; d follows w (a writable file can be deleted). s and p are not stored.
+.SH EXAMPLE
+.nf
+Protect secret.txt rwd
+Protect tool +e
+Protect #?.bak \-wd
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

@@ -1,0 +1,82 @@
+.TH TAR 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+tar \- create, list and extract archives
+.SH SYNOPSIS
+.B tar \-c
+[\fB\-zvhpP\fR] [\fB\-f\fR \fIarchive\fR] [\fB\-C\fR \fIdir\fR] [\fB\-\-exclude=\fIpattern\fR] \fIfile\fR...
+.br
+.B tar \-t
+[\fB\-zv\fR] [\fB\-f\fR \fIarchive\fR] [\fImember\fR...]
+.br
+.B tar \-x
+[\fB\-zvkOp\fR] [\fB\-f\fR \fIarchive\fR] [\fB\-C\fR \fIdir\fR] [\fImember\fR...]
+.SH DESCRIPTION
+.B tar
+stores files and directories in one archive file and gets them back.
+Archives are in the POSIX \fBustar\fR format, readable by tar on any
+other system; GNU long names and pax headers are understood when
+reading.
+.PP
+The old style without a dash also works: \fBtar xvf foo.tar\fR.
+.SH MODES
+.TP
+.B \-c
+Create an archive of the named files and directories (recursively).
+.TP
+.B \-t
+List the archive (with \fB\-v\fR, like \fBls \-l\fR).
+.TP
+.B \-x
+Extract the archive, or just the named members (directories extract
+with everything in them; patterns like \fB'*.c'\fR work).
+.SH OPTIONS
+.TP
+.BI \-f " archive"
+The archive file; \fB\-\fR (the default) means standard input/output.
+.TP
+.B \-z
+gzip-compress the archive when creating.  Compressed archives are
+recognised automatically when reading, and an archive named
+\fB.tgz\fR, \fB.taz\fR or \fB.tar.gz\fR is compressed automatically.
+.TP
+.BI \-C " dir"
+Change to \fIdir\fR first.
+.TP
+.B \-v
+Name each file as it is processed.
+.TP
+.B \-k
+Keep existing files: do not replace them when extracting.
+.TP
+.B \-O
+Extract to standard output.
+.TP
+.B \-p
+Restore permissions exactly.
+.TP
+.B \-h
+Archive the files symbolic links point to, not the links.
+.TP
+.B \-P
+Keep a leading \fB/\fR or drive in names when creating.
+.TP
+.BI \-\-exclude= pattern
+Leave out files matching \fIpattern\fR.
+.SH TOS DRIVES
+Names that do not fit 8.3 are shortened when extracting onto a TOS
+drive (\fBlongfilename.text\fR becomes \fBlongfile.tex\fR) and a note is
+printed.  Member names with \fB..\fR are refused, and a leading \fB/\fR
+is removed, so an archive cannot write outside the current directory.
+.SH EXAMPLES
+.TP
+.B tar czvf work.tgz work
+pack the folder "work" into a compressed archive
+.TP
+.B tar tvf work.tgz
+see what is in it
+.TP
+.B tar xzf work.tgz \-C d:\\restore
+unpack it somewhere else
+.SH SEE ALSO
+.BR gzip (1),
+.BR zip (1)

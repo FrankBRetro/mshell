@@ -1,0 +1,12 @@
+.TH FIXFONTS A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+FixFonts \- (nothing to do on MiNT)
+.SH TEMPLATE
+.B FixFonts
+(no arguments)
+.SH DESCRIPTION
+Accepted so that Amiga start\-up scripts run; does nothing on MiNT.
+.PP
+FixFonts is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBFixFonts ?\fR shows the template and asks for the arguments.
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

@@ -1,0 +1,276 @@
+.TH MSH 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+msh \- a small bash-like shell for MiNT and MultiTOS
+.SH SYNOPSIS
+.B msh
+[\fB\-i\fR] [\fB\-A\fR] [\fB\-c\fR \fIcommand\fR] [\fIscript\fR [\fIargs\fR...]]
+.SH DESCRIPTION
+.B msh
+reads command lines, either typed at the prompt or from a script, and
+runs them.  It is normally started by \fBMSTerm\fR, but runs in any
+MiNT terminal.
+.PP
+msh has two personalities: the bash-like one described here (the
+default), and an \fBAmigaDOS\fR one with AmigaShell commands, paths,
+patterns and scripts, chosen with \fB\-A\fR,
+\fBMSH_PERSONALITY=amiga\fR or in MSTerm's Environment dialog; see
+\fBamsh\fR(1).
+.SH COMMAND LINE EDITING
+.TP 14
+.B Left Right
+move the cursor (also ^B ^F)
+.TP
+.B Up Down
+step through the history
+.TP
+.B ^A ^E
+start / end of line (also Clr/Home)
+.TP
+.B Backspace Delete
+delete before / under the cursor
+.TP
+.B ^K ^U ^W
+delete to end of line / to start of line / previous word
+.TP
+.B ^R
+search the history: type part of an earlier command; ^R again finds an
+older match, Return runs it, Esc puts it on the line to edit, ^G gives up
+.TP
+.B Tab
+complete what is being typed: a command name (builtins, aliases and
+programs on \fB$PATH\fR, without their \fB.TTP\fR/\fB.PRG\fR extension),
+a file name, only directory names after \fBcd\fR, or a variable name
+after \fB$\fR.  If several things fit, press Tab again to list them.
+On TOS drives, upper-case 8.3 names are shown in lower case unless you
+type in upper case.
+.TP
+.B ^L
+clear the screen
+.TP
+.B ^C
+abandon the line; while a program runs, interrupt it
+.TP
+.B ^Z
+while a program runs, stop it and get the prompt back (see JOB CONTROL)
+.TP
+.B ^D
+on an empty line, leave the shell
+.SH SYNTAX
+.TP 14
+.IB a " | " b
+pipe: standard output of \fIa\fR becomes the input of \fIb\fR
+.TP
+.IB a " ; " b
+run \fIa\fR, then \fIb\fR
+.TP
+.IB a " && " b
+run \fIb\fR only if \fIa\fR succeeded
+.TP
+.IB a " || " b
+run \fIb\fR only if \fIa\fR failed
+.TP
+.IB a " &"
+run \fIa\fR in the background as a numbered job
+.TP
+.BI < " file"
+read standard input from \fIfile\fR
+.TP
+.BI > " file"
+write standard output to \fIfile\fR (\fB>>\fR appends)
+.TP
+.BI 2> " file"
+write error output to \fIfile\fR (\fB2>>\fR appends)
+.TP
+.B 2>&1
+send errors where output goes (\fB1>&2\fR the other way)
+.TP
+.BI &> " file"
+output and errors to \fIfile\fR
+.TP
+.B # comment
+the rest of the line is ignored
+.SH QUOTING AND EXPANSION
+Text in \fB'single quotes'\fR is taken literally.  In
+\fB"double quotes"\fR variables are expanded but spaces and wildcards
+are kept.  A backslash quotes the next character only if that character
+is special to the shell, so TOS paths like \fBC:\\BIN\\LS.TTP\fR can be
+typed as they are.
+.PP
+.B $NAME ${NAME}
+are replaced by variables; \fB$?\fR is the last exit status, \fB$$\fR
+the shell's process ID, \fB$0\fR..\fB$9\fR, \fB$#\fR, \fB$@\fR and
+\fB$*\fR the script arguments.  A leading \fB~\fR means \fB$HOME\fR.
+.PP
+.B * ? [abc] [a\-z] [!x]
+match file names (case-blind on TOS drives).  A pattern that matches
+nothing is left as it is.
+.PP
+.B !! !\fIn\fB !\fIprefix
+repeat the last command, command \fIn\fR from \fBhistory\fR, or the
+last command starting with \fIprefix\fR.
+.PP
+\fINAME\fB=\fIvalue\fR on its own sets a variable for the shell and
+every program it starts.  Written before a command, as in
+\fBPAGER= man ls\fR, it applies to that command only.
+.SH HISTORY
+Every command typed is kept, up to the last 200, and saved in
+\fB$HOME\\MSH.HIS\fR (or \fBMSH.HIS\fR next to \fBMSH.TTP\fR when
+\fBHOME\fR is not set; \fB$HISTFILE\fR overrides both), so it is there
+again next time.  Use the arrow keys, ^R, the \fB!\fR forms above, or
+\fBhistory\fR to list it.
+.SH JOB CONTROL
+Every command line runs as a \fIjob\fR in its own process group, and
+is given the terminal while it runs.
+.TP 14
+.IB command " &"
+starts a background job and prints its number and process ID, e.g.
+\fB[1] 42\fR.  When it ends, the next prompt reports \fB[1]+ Done\fR.
+.TP
+.B ^Z
+stops the job that is running in the foreground; it is listed as
+\fBStopped\fR.
+.TP
+.B jobs
+lists running and stopped jobs.  \fB+\fR marks the current job, \fB\-\fR
+the previous one.
+.TP
+.B fg
+brings a job back to the foreground (and continues it if stopped).
+.TP
+.B bg
+lets a stopped job carry on in the background.
+.TP
+.B kill
+sends a signal to a job or process.
+.TP
+.B wait
+waits for background jobs to finish.
+.PP
+Jobs are named \fB%1\fR, \fB%2\fR ..., \fB%%\fR or \fB%+\fR (current),
+\fB%\-\fR (previous) or \fB%\fIprefix\fR (the job whose command starts
+with \fIprefix\fR).  Leaving the shell with stopped jobs gives a warning
+first; jobs still running when the shell ends are sent a hang-up signal.
+.PP
+Background jobs read from \fB/dev/null\fR, so they never stop waiting
+for keyboard input, and may write to the console.  When a background job
+ends or stops, it is reported straight away, even at an idle prompt.
+.PP
+Builtins in a pipeline, and lists such as \fBa && b &\fR, run in a new
+\fBmsh\fR; like in other shells, \fBcd dir &\fR does not change the
+shell's own directory.
+.SH GEM PROGRAMS
+GEM programs (\fB.PRG\fR, \fB.APP\fR, \fB.GTP\fR) run like any other
+program: \fBxload\fR waits until the program ends, \fBxload &\fR runs it as
+a background job that \fBjobs\fR lists and \fBkill\fR can end.  They are
+protected from ^Z and from being stopped by job control (a GEM program
+stopped while it holds the screen would freeze every window), and read
+nothing from the keyboard of the console.
+.PP
+\fBopen\fR \fIprogram\fR [\fIargs\fR] instead hands the program to the AES to
+start, exactly like a double click on the desktop: it runs on its own,
+in the shell's current directory and environment, and is not a job.
+.SH RUNNING PROGRAMS
+A command name without a path is looked up in the directories of
+\fB$PATH\fR, which may be written TOS style (\fBc:\\bin;d:\\tools\fR) or
+Unix style (\fB/bin:/usr/bin\fR).  If there is no file with exactly that
+name, \fB.ttp .tos .prg .app\fR and \fB.gtp\fR are tried, so
+\fBls\fR finds \fBLS.TTP\fR.
+.PP
+As in other Unix shells, an unknown command gives
+\fBmsh: \fIname\fB: command not found\fR and exit status 127; a path that
+does not exist gives \fBNo such file or directory\fR (127); a directory
+or a file that cannot be run gives \fBIs a directory\fR or
+\fBPermission denied\fR (126).  Messages always appear in the console
+window.
+.SH BUILTINS
+.TP 18
+.BR cd " [\fIdir\fR|\-]"
+change directory
+.TP
+.B pwd
+print the current directory
+.TP
+.BR echo " [\-n] [\-e] \fIargs\fR"
+print arguments (\fB\-e\fR understands \\n \\t \\e)
+.TP
+.BR export " [\fIN\fR=\fIv\fR...]"
+set variables, or list them all
+.TP
+.BI unset " names"
+remove variables
+.TP
+.B set
+list variables
+.TP
+.BR alias " [\fIn\fR=\fItext\fR]"
+define or list aliases (\fBunalias\fR removes)
+.TP
+.BI type " names"
+show whether a name is an alias, builtin or program (also \fBwhich\fR)
+.TP
+.BI source " file"
+run the commands in \fIfile\fR (also \fB.\fR)
+.TP
+.BR history " [\-c] [\fIn\fR]"
+list earlier commands (the last \fIn\fR); \fB\-c\fR clears the history
+.TP
+.BR jobs " [\-l]"
+list jobs (\fB\-l\fR adds process IDs)
+.TP
+.BR fg " [\fI%job\fR]"
+continue a job in the foreground
+.TP
+.BR bg " [\fI%job\fR]"
+continue a stopped job in the background
+.TP
+.BR kill " [\-\fIsig\fR] \fIpid\fR|\fI%job\fR"
+send a signal (default TERM); \fBkill \-l\fR lists signal names
+.TP
+.BR wait " [\fI%job\fR|\fIpid\fR]"
+wait for background jobs
+.TP
+.B clear
+clear the window
+.TP
+.BI open " prog args"
+let the AES start a program on its own (see GEM PROGRAMS)
+.TP
+.BR exit " [\fIn\fR]"
+leave the shell
+.TP
+.B help
+short summary
+.SH FILES
+.TP
+.B MSH.RC
+commands run when an interactive shell starts.  The first file found of
+\fB$HOME\\MSH.RC\fR, \fB$HOME/.mshrc\fR (on MiNT file systems with long
+names) and \fBMSH.RC\fR next to \fBMSH.TTP\fR is used, e.g.
+.nf
+    alias ll='ls \-l'
+    export PS1='\\w> '
+.fi
+.SH ENVIRONMENT
+.TP
+.B PS1
+the prompt.  \fB\\w\fR is the directory (with \fB~\fR for \fB$HOME\fR),
+\fB\\W\fR its last part, \fB\\u\fR the user, \fB\\h\fR the host, \fB\\$\fR
+\fB$\fR (or \fB#\fR for root), \fB\\n\fR a new line, \fB\\e\fR escape.
+Default: \fBmsh:\\w\\$\fR.
+.TP
+.B PATH HOME
+as described above; set them in MSTerm with \fBFile > Environment\fR.
+.TP
+.B MSTERM
+set by MSTerm; \fBmsh\fR then shows the current directory, or the
+running command, as the tab and window title.
+.SH LIMITATIONS
+There are no control structures (\fBif\fR, \fBfor\fR, \fBwhile\fR) or
+functions.  Job control needs a terminal: in MSTerm's safe (pipe) mode there is
+no ^Z, and ^C goes to everything the shell is running.  Line editing,
+history and completion work in both modes.
+.SH SEE ALSO
+.BR amsh (1),
+.BR msterm (1),
+.BR man (1),
+.BR less (1)

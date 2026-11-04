@@ -1,0 +1,12 @@
+.TH POPCD A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+PopCD \- back to the directory saved by PUSHCD
+.SH TEMPLATE
+.B PopCD
+(no arguments)
+.SH DESCRIPTION
+Goes back to the directory saved by PUSHCD.
+.PP
+PopCD is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBPopCD ?\fR shows the template and asks for the arguments.
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

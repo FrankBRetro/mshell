@@ -1,0 +1,16 @@
+.TH MOVE A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+Move \- move files (also across drives)
+.SH TEMPLATE
+.B Move
+FROM/M/A,TO/A,QUIET/S
+.SH DESCRIPTION
+Moves files or directories into TO \- also to another drive (copying and deleting).
+.PP
+Move is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBMove ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Move #?.txt TO WORK:docs
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

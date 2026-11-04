@@ -1,0 +1,18 @@
+.TH UPTIME 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+uptime \- how long the system has been running
+.SH SYNOPSIS
+.B uptime
+.SH DESCRIPTION
+.B uptime
+prints the time, how long the computer has been running since it was
+switched on or reset, the number of shells running (the "users"), and
+the load average for the last 1, 5 and 15 minutes.
+.PP
+The time since reset comes from FreeMiNT, or on any TOS from the
+200 Hz system timer.  The load average needs FreeMiNT; it is left out
+otherwise.
+.SH SEE ALSO
+.BR w (1),
+.BR top (1),
+.BR ps (1)

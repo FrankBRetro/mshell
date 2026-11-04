@@ -1,0 +1,19 @@
+.TH INSTALL A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+Install \- check or switch off floppy boot code
+.SH TEMPLATE
+.B Install
+DRIVE/A,NOBOOT/S,CHECK/S,FFS/S
+.SH DESCRIPTION
+CHECK reports whether a disk's boot sector is executable (boot code \- or a boot sector virus). Without CHECK, switches executable boot code on a floppy off, which removes such a virus.
+.PP
+Install is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBInstall ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+Atari disks need no boot code, so unlike the Amiga's INSTALL it never writes any.
+.SH EXAMPLE
+.nf
+Install DF0: CHECK
+Install DF0:
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

@@ -1,0 +1,29 @@
+.TH MKDIR 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+mkdir \- make directories
+.SH SYNOPSIS
+.B mkdir
+[\fB\-pv\fR] [\fB\-m\fR \fImode\fR] \fIdir\fR...
+.SH DESCRIPTION
+.B mkdir
+creates each named directory.  Remember that TOS drives only accept
+8.3 names (up to 8 characters, a dot, and 3 more).
+.SH OPTIONS
+.TP
+.B \-p
+Also create missing parent directories, and do not complain if the
+directory already exists.
+.TP
+.BI \-m " mode"
+Give the new directory this octal mode (on MiNT file systems that
+keep permissions).
+.TP
+.B \-v
+Print each directory as it is created.
+.SH EXAMPLES
+.TP
+.B mkdir \-p c:\\work\\src\\gem
+create the whole path at once
+.SH SEE ALSO
+.BR rm (1),
+.BR chmod (1)

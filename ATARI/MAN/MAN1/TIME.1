@@ -1,0 +1,33 @@
+.TH TIME 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+time \- time how long a command takes
+.SH SYNOPSIS
+.B time
+[\fB\-p\fR] \fIcommand\fR [\fIargs\fR...]
+.SH DESCRIPTION
+.B time
+runs the command and, when it finishes, prints on the error output:
+.TP 8
+.B real
+the elapsed (wall clock) time
+.TP
+.B user
+processor time spent in the program
+.TP
+.B sys
+processor time spent in the MiNT kernel for it
+.PP
+The exit status is the command's.
+.SH OPTIONS
+.TP
+.B \-p
+POSIX format: seconds with two decimals.
+.SH EXAMPLES
+.TP
+.B time gzip \-9 big.tar
+how long the compression takes
+.SH NOTES
+\fBtime\fR times one program.  To time a pipeline, time a shell
+running it: \fBtime msh \-c 'ls \-R / | wc'\fR.
+.SH SEE ALSO
+.BR top (1)

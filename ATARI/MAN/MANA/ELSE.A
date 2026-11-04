@@ -1,0 +1,12 @@
+.TH ELSE A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+Else \- IF ... ELSE ... ENDIF
+.SH TEMPLATE
+.B Else
+(no arguments)
+.SH DESCRIPTION
+Starts the part of an IF block that runs when the condition was false. See IF.
+.PP
+Else is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBElse ?\fR shows the template and asks for the arguments.
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

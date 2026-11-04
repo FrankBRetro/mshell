@@ -1,0 +1,42 @@
+.TH DU 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+du \- estimate disk space used by files and directories
+.SH SYNOPSIS
+.B du
+[\fB\-achks\fR] [\fB\-d\fR \fIdepth\fR] [\fIfile\fR...]
+.SH DESCRIPTION
+.B du
+adds up the space used by each named file or directory (the current
+directory if none), including everything inside directories, and prints
+a line for every directory it visits.  Sizes are in kilobytes; on TOS
+drives each file counts as its size rounded up to a whole kilobyte.
+.SH OPTIONS
+.TP
+.B \-s
+Summary: one total per argument only.
+.TP
+.B \-a
+Show files as well as directories.
+.TP
+.BI \-d " depth"
+Only show directories at most \fIdepth\fR levels below each argument
+(\fB\-d 0\fR is like \fB\-s\fR).
+.TP
+.B \-c
+Print a grand total at the end.
+.TP
+.B \-h
+Human-readable sizes (\fB12K\fR, \fB3.4M\fR).
+.TP
+.B \-k
+Kilobytes (the default).
+.SH EXAMPLES
+.TP
+.B du \-sh *
+how big is each thing here
+.TP
+.B du \-d 1 c:\\
+the size of each top-level folder on drive C
+.SH SEE ALSO
+.BR df (1),
+.BR ls (1)

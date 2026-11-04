@@ -1,0 +1,32 @@
+.TH DF 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+df \- report free disk space
+.SH SYNOPSIS
+.B df
+[\fB\-hk\fR] [\fIdrive\fR|\fIpath\fR...]
+.SH DESCRIPTION
+.B df
+shows the size, used space, free space and percentage used of each
+drive.  Without arguments it lists every drive from \fBC:\fR to
+\fBZ:\fR (except MiNT's \fBU:\fR, which contains all the others).
+Floppy drives \fBA:\fR and \fBB:\fR are only shown when named, so an
+empty drive does not hold things up.
+.PP
+An argument may be a drive (\fBa:\fR), a TOS path (\fBd:\\games\fR) or a
+MiNT path (\fB/d/games\fR); the drive holding it is shown.
+.SH OPTIONS
+.TP
+.B \-h
+Human-readable sizes (\fB12M\fR, \fB1.5G\fR).
+.TP
+.B \-k
+Sizes in 1K blocks (the default).
+.SH EXAMPLES
+.TP
+.B df \-h
+all hard-disk partitions
+.TP
+.B df a:
+space left on the floppy
+.SH SEE ALSO
+.BR du (1)

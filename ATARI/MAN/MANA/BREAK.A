@@ -1,0 +1,17 @@
+.TH BREAK A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+Break \- send a break (^C) to a process
+.SH TEMPLATE
+.B Break
+PROCESS/A/N,ALL/S,C/S,D/S,E/S,F/S
+.SH DESCRIPTION
+Sends a break to process PROCESS (a number from STATUS). C (the default) sends ^C (SIGINT), D sends SIGQUIT, E and F send SIGUSR1 and SIGUSR2.
+.PP
+Break is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBBreak ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Run Wait 100
+Break 23
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

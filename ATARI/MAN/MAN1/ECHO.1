@@ -1,0 +1,35 @@
+.TH ECHO 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+echo \- print a line of text
+.SH SYNOPSIS
+.B echo
+[\fB\-neE\fR] [\fIstring\fR...]
+.SH DESCRIPTION
+.B echo
+writes its arguments, separated by spaces and followed by a new line.
+.PP
+\fBmsh\fR has an \fBecho\fR builtin that behaves the same; \fBECHO.TTP\fR
+is for scripts and other shells.
+.SH OPTIONS
+.TP
+.B \-n
+Do not print the final new line.
+.TP
+.B \-e
+Interpret backslash escapes: \fB\\n\fR new line, \fB\\t\fR tab,
+\fB\\r\fR return, \fB\\e\fR escape, \fB\\a\fR bell, \fB\\b\fR backspace,
+\fB\\0\fInnn\fR octal character, \fB\\\\\fR backslash, \fB\\c\fR stop
+here (no new line).
+.TP
+.B \-E
+Do not interpret escapes (the default).
+.SH EXAMPLES
+.TP
+.B echo \-e '\\ep reverse \\eq'
+print in reverse video (VT52)
+.TP
+.B echo $PATH
+show the search path
+.SH SEE ALSO
+.BR cat (1),
+.BR msh (1)

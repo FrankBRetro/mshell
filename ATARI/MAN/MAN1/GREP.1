@@ -1,0 +1,120 @@
+.TH GREP 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+grep \- print lines that match a pattern
+.SH SYNOPSIS
+.B grep
+[\fB\-EFivwxcnlLhHqrs\fR] [\fB\-e\fR \fIpattern\fR] [\fB\-f\fR \fIfile\fR] \fIpattern\fR [\fIfile\fR...]
+.SH DESCRIPTION
+.B grep
+searches each file (standard input if none, or with \fB\-\fR) for lines
+that match \fIpattern\fR and prints them.  With more than one file, each
+line is prefixed by its file name.  TOS line ends (CR LF) are handled.
+.SH PATTERNS
+Patterns are regular expressions:
+.TP 12
+.B c
+any ordinary character matches itself
+.TP
+.B .
+any character
+.TP
+.B [abc] [a\-z]
+one of the listed characters; \fB[^...]\fR any other character.
+Classes such as \fB[[:digit:]]\fR, \fB[[:alpha:]]\fR, \fB[[:space:]]\fR work
+inside brackets.
+.TP
+.B * 
+the previous item any number of times (including none)
+.TP
+.B ^ $
+start / end of the line
+.TP
+.B \\< \\> \\b
+start or end of a word
+.TP
+.B \\w \\s \\d
+a word character, a blank, a digit (\fB\\W \\S \\D\fR: anything else)
+.TP
+.B \\c
+the character \fIc\fR itself, e.g. \fB\\.\fR for a full stop
+.PP
+With \fB\-E\fR (extended patterns) these are also operators; in basic
+patterns write them with a backslash:
+.TP 12
+.B + ?
+one or more / zero or one of the previous item (basic: \fB\\+ \\?\fR)
+.TP
+.B {n,m}
+between \fIn\fR and \fIm\fR times (basic: \fB\\{n,m\\}\fR)
+.TP
+.B a|b
+\fIa\fR or \fIb\fR (basic: \fBa\\|b\fR)
+.TP
+.B ( )
+grouping (basic: \fB\\( \\)\fR)
+.PP
+Back-references (\fB\\1\fR) are not supported.
+.SH OPTIONS
+.TP
+.B \-E
+Extended regular expressions.
+.TP
+.B \-F
+Fixed strings: the pattern is plain text.
+.TP
+.BI \-e " pattern"
+Use \fIpattern\fR (may be given several times; any may match).
+.TP
+.BI \-f " file"
+Read patterns from \fIfile\fR, one per line.
+.TP
+.B \-i
+Ignore upper/lower case.
+.TP
+.B \-v
+Print lines that do \fInot\fR match.
+.TP
+.B \-w
+Match whole words only.
+.TP
+.B \-x
+Match whole lines only.
+.TP
+.B \-c
+Print only a count of matching lines.
+.TP
+.B \-n
+Print line numbers.
+.TP
+.B \-l
+Print only the names of files with matches (\fB\-L\fR: without).
+.TP
+.BR \-h ", " \-H
+Never / always print file names.
+.TP
+.B \-r
+Search directories recursively (the current one if no file is given).
+.TP
+.B \-q
+Quiet: print nothing, exit 0 at the first match.
+.TP
+.B \-s
+No messages about missing or unreadable files.
+.SH EXIT STATUS
+0 if a line matched, 1 if none did, 2 if there was an error.
+.SH EXAMPLES
+.TP
+.B grep \-in "error" *.log
+case-blind search with line numbers
+.TP
+.B ps | grep \-v msh
+the process list without shells
+.TP
+.B grep \-rl TODO src
+which source files still contain TODO
+.TP
+.B grep \-E '^(int|void) +[a\-z_]+\\(' *.c
+function definitions
+.SH SEE ALSO
+.BR xargs (1),
+.BR less (1)

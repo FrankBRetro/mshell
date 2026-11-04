@@ -1,0 +1,16 @@
+.TH FILESIZE A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+FileSize \- size of files in bytes
+.SH TEMPLATE
+.B FileSize
+FILE/A/M
+.SH DESCRIPTION
+Prints the size of files in bytes.
+.PP
+FileSize is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBFileSize ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+FileSize big.dat
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

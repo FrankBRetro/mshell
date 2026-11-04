@@ -1,0 +1,66 @@
+.TH LS 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+ls \- list directory contents
+.SH SYNOPSIS
+.B ls
+[\fB\-1aACdFhlrRStU\fR] [\fIfile\fR...]
+.SH DESCRIPTION
+For each directory argument \fBls\fR lists its contents; for each file
+argument it shows the file itself.  With no arguments it lists the
+current directory.  Names are sorted alphabetically and, on a terminal,
+shown in columns that fit the window width.
+.SH OPTIONS
+.TP
+.B \-a
+Show all entries, including those whose names start with a dot.
+.TP
+.B \-A
+Like \fB\-a\fR but without \fB.\fR and \fB..\fR.
+.TP
+.B \-l
+Long format: mode, links, owner, group, size, date and name.
+.TP
+.B \-h
+With \fB\-l\fR, show sizes as 1.5K, 23M and so on.
+.TP
+.B \-1
+One name per line (the default when output is not a terminal).
+.TP
+.B \-C
+Columns, even when output is not a terminal.
+.TP
+.B \-F
+Append a type mark: \fB/\fR directory, \fB*\fR executable, \fB@\fR link,
+\fB|\fR pipe.
+.TP
+.B \-d
+List directories themselves, not their contents.
+.TP
+.B \-R
+List subdirectories recursively.
+.TP
+.B \-t
+Sort by modification time, newest first.
+.TP
+.B \-S
+Sort by size, largest first.
+.TP
+.B \-r
+Reverse the sort order.
+.TP
+.B \-U
+Do not sort; list in directory order.
+.SH EXAMPLES
+.TP
+.B ls \-lh u:\\proc
+see every running process and how much memory it owns
+.TP
+.B ls \-ltr | less
+oldest files first, a page at a time
+.SH NOTES
+On TOS (FAT) drives the owner is always 0 and permissions are
+derived from the read-only flag and the file extension.
+.SH SEE ALSO
+.BR cp (1),
+.BR less (1),
+.BR msh (1)
