@@ -1,0 +1,17 @@
+.TH SETDATE A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+SetDate \- set a file's date
+.SH TEMPLATE
+.B SetDate
+FILE/A,DATE,TIME,ALL/S
+.SH DESCRIPTION
+Sets the date of files (default: now). ALL works through directories.
+.PP
+SetDate is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBSetDate ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+SetDate #?.c
+SetDate notes.txt 01\-Jan\-26 12:00
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

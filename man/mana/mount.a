@@ -1,0 +1,16 @@
+.TH MOUNT A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+Mount \- list devices
+.SH TEMPLATE
+.B Mount
+DEVICE/M,FROM/K
+.SH DESCRIPTION
+Without arguments, lists the drives. Mounting devices is done by MiNT itself, so MOUNT can't add any.
+.PP
+Mount is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBMount ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Mount
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

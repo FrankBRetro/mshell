@@ -1,0 +1,23 @@
+.TH IF A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+If \- conditional
+.SH TEMPLATE
+.B If
+NOT/S,WARN/S,ERROR/S,FAIL/S,,EQ/K,GT/K,GE/K,VAL/S,EXISTS/K
+.SH DESCRIPTION
+Runs the following lines only if the condition holds, up to ELSE or ENDIF. Conditions: WARN, ERROR, FAIL (the last return code was at least 5, 10, 20), a EQ b, a GT b, a GE b (text, or numbers with VAL), EXISTS name. NOT turns the condition round. IF blocks can be nested and also work typed in at the prompt.
+.PP
+If is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBIf ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+If EXISTS RAM:temp
+  Delete RAM:temp ALL
+EndIf
+If $count GT 10 VAL
+  Echo "many"
+Else
+  Echo "few"
+EndIf
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

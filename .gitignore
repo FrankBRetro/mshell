@@ -1,0 +1,4 @@
+ATARI/
+host/
+*.o
+.DS_Store

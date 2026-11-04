@@ -1,0 +1,116 @@
+.TH FIND 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+find \- search for files in a directory tree
+.SH SYNOPSIS
+.B find
+[\fB\-H\fR|\fB\-L\fR] [\fIpath\fR...] [\fIexpression\fR]
+.SH DESCRIPTION
+.B find
+walks the directory trees under each \fIpath\fR (the current directory
+if none) and evaluates \fIexpression\fR for every file and directory.
+Without an action, matching names are printed.
+.PP
+On case-insensitive (TOS) drives \fB\-name\fR ignores case, so
+\fB\-name '*.c'\fR finds \fBMAIN.C\fR.
+.SH TESTS
+Numbers can be written \fB+\fIn\fR (more than), \fB\-\fIn\fR (less than) or \fIn\fR (exactly).
+.TP 18
+.BI \-name " pattern"
+the file name matches (\fB* ? [..]\fR; quote the pattern)
+.TP
+.BI \-iname " pattern"
+the same, ignoring case
+.TP
+.BI \-path " pattern"
+the whole path matches (\fB\-ipath\fR ignores case)
+.TP
+.BI \-type " c"
+\fBf\fR file, \fBd\fR directory, \fBl\fR symbolic link, \fBp\fR pipe, \fBc b\fR devices
+.TP
+.BI \-size " n" [ckMG]
+size in 512-byte blocks, or bytes (c), KB, MB, GB
+.TP
+.BI \-mtime " n"
+modified \fIn\fR days ago (\fB\-atime\fR: accessed)
+.TP
+.BI \-mmin " n"
+modified \fIn\fR minutes ago
+.TP
+.BI \-newer " file"
+modified more recently than \fIfile\fR
+.TP
+.B \-empty
+an empty file or directory
+.TP
+.BI \-perm " mode"
+permissions are exactly \fImode\fR (\fB\-\fImode\fR: at least these, \fB/\fImode\fR: any of these)
+.TP
+.BI \-user " name"
+owned by \fIname\fR
+.TP
+.BI \-links " n"
+has \fIn\fR links
+.TP
+.BI \-maxdepth " n"
+descend at most \fIn\fR levels (\fB\-mindepth\fR: act only below \fIn\fR)
+.TP
+.B \-true \-false
+always / never
+.SH ACTIONS
+.TP 18
+.B \-print
+print the path (the default)
+.TP
+.B \-print0
+print it followed by a NUL (for \fBxargs \-0\fR)
+.TP
+.B \-ls
+print details, like \fBls \-dils\fR
+.TP
+.BI \-exec " cmd " {} " ;"
+run \fIcmd\fR for each file, \fB{}\fR replaced by its path (quote the \fB;\fR)
+.TP
+.BI \-exec " cmd " {} " +"
+run \fIcmd\fR with many paths at once
+.TP
+.BI \-ok " cmd " {} " ;"
+like \fB\-exec\fR, but ask first
+.TP
+.B \-delete
+delete the file or (empty) directory
+.TP
+.B \-prune
+do not descend into this directory
+.TP
+.B \-quit
+stop at once
+.SH OPERATORS
+.TP 18
+.B ( expr )
+grouping (quote the brackets: \fB\\(\fR and \fB\\)\fR)
+.TP
+.B ! expr \fR or \fB \-not expr
+negation
+.TP
+.B expr expr \fR or \fB expr \-a expr
+both (the default)
+.TP
+.B expr \-o expr
+either
+.SH EXAMPLES
+.TP
+.B find . \-name '*.bak' \-delete
+remove all backup files
+.TP
+.B find c:\\ \-size +1M \-ls
+large files on drive C
+.TP
+.B find src \-name '*.c' \-exec grep \-l main {} +
+which C files mention main
+.TP
+.B find . \-name .git \-prune \-o \-type f \-print
+all files except those under .git
+.SH SEE ALSO
+.BR ls (1),
+.BR xargs (1),
+.BR grep (1)

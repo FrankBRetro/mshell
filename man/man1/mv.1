@@ -1,0 +1,38 @@
+.TH MV 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+mv \- move or rename files
+.SH SYNOPSIS
+.B mv
+[\fB\-finv\fR] \fIsource dest\fR
+.br
+.B mv
+[\fB\-finv\fR] \fIsource\fR... \fIdirectory\fR
+.SH DESCRIPTION
+.B mv
+renames \fIsource\fR to \fIdest\fR, or moves each \fIsource\fR into an
+existing \fIdirectory\fR.  Directories are moved with their contents.
+.PP
+Within one drive this is a quick rename.  Between drives (for example
+from \fBU:\\RAM\fR to \fBC:\fR) the files are copied, keeping their
+dates, and the originals are deleted only once the copy has succeeded.
+.PP
+An existing destination file is replaced.  On TOS drives, \fBmv readme
+README\fR changes only the case of the name.
+.SH OPTIONS
+.TP
+.B \-f
+Do not ask before overwriting (the default).
+.TP
+.B \-i
+Ask before overwriting an existing file.
+.TP
+.B \-n
+Never overwrite an existing file.
+.TP
+.B \-v
+Print each file as it is moved.
+.SH EXIT STATUS
+0 if everything was moved, 1 if anything failed, 2 for bad usage.
+.SH SEE ALSO
+.BR cp (1),
+.BR rm (1)

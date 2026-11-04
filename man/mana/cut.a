@@ -1,0 +1,18 @@
+.TH CUT A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+Cut \- cut characters or words from a string
+.SH TEMPLATE
+.B Cut
+STRING/A,C=CHAR/K,W=WORD/K,S=SEPARATOR/K
+.SH DESCRIPTION
+Prints part of STRING: CHAR n\-m characters, or WORD n\-m words separated by SEPARATOR (default space). n\- means to the end, \-m from the start.
+.PP
+Cut is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBCut ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Cut "one two three" WORD 2
+Cut abcdef CHAR 2\-4
+Cut "a:b:c" WORD 3 SEPARATOR :
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

@@ -1,0 +1,17 @@
+.TH MAKEDIR A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+MakeDir \- make directories
+.SH TEMPLATE
+.B MakeDir
+NAME/M/A,ALL/S
+.SH DESCRIPTION
+Makes directories. ALL also makes the missing parents.
+.PP
+MakeDir is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBMakeDir ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+MakeDir WORK:new
+MakeDir a/b/c ALL
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

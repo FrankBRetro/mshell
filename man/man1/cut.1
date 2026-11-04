@@ -1,0 +1,50 @@
+.TH CUT 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+cut \- print selected parts of lines
+.SH SYNOPSIS
+.B cut \-b
+\fIlist\fR [\fIfile\fR...]
+.br
+.B cut \-c
+\fIlist\fR [\fIfile\fR...]
+.br
+.B cut \-f
+\fIlist\fR [\fB\-d\fR \fIdelim\fR] [\fB\-s\fR] [\fB\-\-output\-delimiter=\fIstr\fR] [\fIfile\fR...]
+.SH DESCRIPTION
+.B cut
+prints only the selected bytes, characters or fields of each line.
+A \fIlist\fR is numbers and ranges separated by commas, counted from 1:
+\fB3\fR, \fB1,4\fR, \fB2\-5\fR, \fB7\-\fR (7 to the end), \fB\-3\fR (1 to 3).
+.SH OPTIONS
+.TP
+.BI \-b " list"
+Select bytes.
+.TP
+.BI \-c " list"
+Select characters (the same as bytes here).
+.TP
+.BI \-f " list"
+Select fields, separated by tabs or the \fB\-d\fR character.
+Lines without the delimiter are printed whole, unless \fB\-s\fR.
+.TP
+.BI \-d " c"
+The field delimiter (default tab).
+.TP
+.B \-s
+Leave out lines that contain no delimiter.
+.TP
+.BI \-\-output\-delimiter= str
+Join the output fields with \fIstr\fR.
+.TP
+.B \-\-complement
+Select everything except the list.
+.SH EXAMPLES
+.TP
+.B cut \-d: \-f1 /etc/passwd
+user names
+.TP
+.B ls \-l | cut \-c1\-10
+just the permission column
+.SH SEE ALSO
+.BR sort (1),
+.BR grep (1)

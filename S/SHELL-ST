@@ -1,0 +1,13 @@
+; Shell-Startup - run by every new AmigaDOS-style shell (msh -A).
+; It lives in SYS:S (the S folder next to MSH.TTP); on TOS drives the
+; name "Shell-Startup" is shortened to SHELL-ST.
+;
+; SYS: is the MSHELL folder, ENV: holds the global variables (SETENV),
+; RAM: is the temporary folder.  Single letters such as C: are drives;
+; S: (this folder), L: and T: work when there is no such drive.
+
+Prompt "%N.%S> "
+Alias Clear "Echo NOLINE *"*EE*""
+Alias XCopy "Copy CLONE []"
+Alias Edit "Ed []"
+Alias ll "List []"

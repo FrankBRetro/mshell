@@ -1,0 +1,45 @@
+.TH MAN 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+man \- display manual pages
+.SH SYNOPSIS
+.B man
+[\fB\-w\fR] [\fIsection\fR] \fIname\fR
+.br
+.B man \-k
+\fIkeyword\fR
+.SH DESCRIPTION
+.B man
+finds the manual page for \fIname\fR, formats it for the width of the
+window and shows it through the pager.  Headings and option names are
+highlighted.
+.PP
+Pages are troff \fB\-man\fR source files named
+\fIdir\fB\\MAN\fIs\fB\\\fIname.s\fR, or ready-formatted text in
+\fIdir\fB\\CAT\fIs\fB\\\fIname.s\fR.  Sections are searched in the
+order 1, 8, 2, 3, 5, 4, 6, 7 unless one is given.
+.SH OPTIONS
+.TP
+.B \-w
+Print the file name of the page instead of showing it.
+.TP
+.BI \-k " keyword"
+List pages whose NAME line contains \fIkeyword\fR.
+.SH ENVIRONMENT
+.TP
+.B MANPATH
+directories to search, separated by \fB;\fR (TOS style) or \fB:\fR.
+After these, \fBman\fR looks in \fBMAN\fR next to \fBMAN.TTP\fR, in
+\fB..\\MAN\fR, and in \fB/usr/share/man\fR and \fB/usr/man\fR.
+.TP
+.B PAGER
+program used to show the page; default \fBless\fR.  Set it to an
+empty string to print straight to the window.
+.PP
+Both can be set from the MSTerm \fBFile > Environment\fR dialog.
+.SH SUPPORTED MACROS
+.B .TH .SH .SS .PP .LP .P .TP .IP .RS .RE .br .sp .nf .fi .B .I .BR
+.B .RB .IR .RI .BI .IB
+and the escapes \fB\\fB \\fI \\fR \\fP \\\- \\e \\(em \\(bu\fR.
+.SH SEE ALSO
+.BR less (1),
+.BR msh (1)

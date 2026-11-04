@@ -1,0 +1,19 @@
+.TH RESIDENT A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+Resident \- list or add resident commands
+.SH TEMPLATE
+.B Resident
+NAME,FILE,REMOVE/S,ADD/S,REPLACE/S,PURE=FORCE/S,SYSTEM/S
+.SH DESCRIPTION
+Without arguments, lists the resident (built\-in) commands. NAME FILE ADD makes NAME run FILE without a path search; REMOVE takes it away again.
+.PP
+Resident is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBResident ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+All AmigaDOS commands are built into msh, so they are always "resident".
+.SH EXAMPLE
+.nf
+Resident
+Resident gcc C:GNU/BIN/GCC.TTP ADD
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

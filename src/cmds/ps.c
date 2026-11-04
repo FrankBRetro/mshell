@@ -1,0 +1,123 @@
+/*
+ * MSH tools - Copyright (c) 2026 Francis C Bullen
+ * Released under the MIT License; see the file LICENSE.
+ *
+ * SPDX-License-Identifier: MIT
+ */
+/*
+ * ps - report process status
+ *   ps [-flw] [-p pid[,pid...]]
+ */
+#include "common.h"
+#include "procinfo.h"
+
+static int f_long, f_full, f_wide;
+static int *only;
+static int n_only;
+
+static int cmp_pid(const void *a, const void *b)
+{
+	return ((const procinfo *)a)->pid - ((const procinfo *)b)->pid;
+}
+
+static void fmt_time(unsigned long ticks, int have, char *out)
+{
+	unsigned long s;
+	if (!have) { strcpy(out, "-"); return; }
+	s = ticks / proc_hz();
+	if (s >= 3600) sprintf(out, "%lu:%02lu:%02lu", s / 3600, (s / 60) % 60, s % 60);
+	else sprintf(out, "%lu:%02lu", s / 60, s % 60);
+}
+
+static void fmt_mem(long m, char *out)
+{
+	if (m < 0) strcpy(out, "-");
+	else if (m < 10L * 1024 * 1024) sprintf(out, "%ldK", (m + 1023) / 1024);
+	else sprintf(out, "%ldM", (m + 512L * 1024) / (1024L * 1024));
+}
+
+static void usage(void)
+{
+	fprintf(stderr, "usage: ps [-flw] [-p pid[,pid...]]\n");
+	exit(2);
+}
+
+static void add_pids(const char *s)
+{
+	char *copy = strdup(s), *t;
+	for (t = strtok(copy, ", "); t; t = strtok(0, ", ")) {
+		only = realloc(only, (n_only + 1) * sizeof(int));
+		only[n_only++] = atoi(t);
+	}
+	free(copy);
+}
+
+int main(int argc, char **argv)
+{
+	procinfo *p;
+	int n, i, k, width;
+
+	for (i = 1; i < argc; i++) {
+		const char *o;
+		if (argv[i][0] != '-') {
+			/* "ps 12" is accepted as "ps -p 12" */
+			add_pids(argv[i]);
+			continue;
+		}
+		if (!strcmp(argv[i], "--help")) usage();
+		for (o = argv[i] + 1; *o; o++) {
+			switch (*o) {
+			case 'l': f_long = 1; break;
+			case 'f': f_full = 1; break;
+			case 'w': f_wide = 1; break;
+			case 'e': case 'A': case 'a': case 'x': break;   /* always all */
+			case 'p':
+				if (o[1]) { add_pids(o + 1); o += strlen(o) - 1; }
+				else if (i + 1 < argc) add_pids(argv[++i]);
+				else usage();
+				break;
+			default: fprintf(stderr, "ps: unknown option -%c\n", *o); usage();
+			}
+		}
+	}
+
+	n = proc_list(&p);
+	if (n < 0) {
+		fprintf(stderr, "ps: cannot read the process table (is this MiNT?)\n");
+		return 1;
+	}
+	qsort(p, n, sizeof *p, cmp_pid);
+	width = (f_wide || !isatty(1)) ? 10000 : term_size(1, 0);
+
+	if (f_long) printf("  PID  PPID  PGRP S PRI  NI     TIME    MEM COMMAND\n");
+	else printf("  PID  PPID S     TIME    MEM COMMAND\n");
+
+	for (i = 0; i < n; i++) {
+		char line[512], tm[32], mem[16], pp[12], pg[12];
+		const char *cmd;
+		int len;
+		if (n_only) {
+			for (k = 0; k < n_only && only[k] != p[i].pid; k++) ;
+			if (k == n_only) continue;
+		}
+		fmt_time(p[i].ticks, p[i].have_ticks, tm);
+		fmt_mem(p[i].mem, mem);
+		if (p[i].have_parent) { sprintf(pp, "%d", p[i].ppid); sprintf(pg, "%d", p[i].pgrp); }
+		else { strcpy(pp, "-"); strcpy(pg, "-"); }
+		cmd = (f_full && p[i].cmdline[0]) ? p[i].cmdline : p[i].name;
+		if (f_long) {
+			char pri[12], ni[12];
+			if (p[i].have_parent) { sprintf(pri, "%d", p[i].pri); sprintf(ni, "%d", p[i].nice); }
+			else { strcpy(pri, "-"); strcpy(ni, "-"); }
+			len = snprintf(line, sizeof line, "%5d %5s %5s %c %3s %3s %8s %6s %s",
+			               p[i].pid, pp, pg, p[i].state, pri, ni, tm, mem, cmd);
+		} else {
+			len = snprintf(line, sizeof line, "%5d %5s %c %8s %6s %s",
+			               p[i].pid, pp, p[i].state, tm, mem, cmd);
+		}
+		if (len > width - 1 && width > 1) line[width - 1] = 0;
+		puts(line);
+	}
+	free(p);
+	return 0;
+}

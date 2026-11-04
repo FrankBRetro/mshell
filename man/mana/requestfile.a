@@ -1,0 +1,18 @@
+.TH REQUESTFILE A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+RequestFile \- GEM file selector
+.SH TEMPLATE
+.B RequestFile
+DRAWER,FILE/K,PATTERN/K,TITLE/K,POSITIVE/K,NEGATIVE/K,ACCEPTPATTERN/K,REJECTPATTERN/K,SAVEMODE/S,MULTISELECT/S,DRAWERSONLY/S,NOICONS/S,PUBSCREEN/K,INITIALVOLUME/K
+.SH DESCRIPTION
+Shows the GEM file selector and prints the chosen file (in quotes). DRAWER is the starting directory, FILE the starting name, PATTERN the files shown, TITLE the title. DRAWERSONLY prints only the directory. Return code 5 if cancelled.
+.PP
+RequestFile is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBRequestFile ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+MULTISELECT is not possible with the GEM file selector.
+.SH EXAMPLE
+.nf
+RequestFile DRAWER WORK: PATTERN #?.txt TITLE "Pick a file"
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

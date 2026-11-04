@@ -1,0 +1,18 @@
+.TH WAIT A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+Wait \- wait some seconds or until a time
+.SH TEMPLATE
+.B Wait
+TIME/N,SEC=SECS/S,MIN=MINS/S,UNTIL/K
+.SH DESCRIPTION
+Waits TIME seconds (or minutes with MIN), or UNTIL a time of day (HH:MM). ^C stops it.
+.PP
+Wait is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBWait ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Wait 5
+Wait 2 MIN
+Wait UNTIL 18:00
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

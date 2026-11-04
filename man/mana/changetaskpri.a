@@ -1,0 +1,16 @@
+.TH CHANGETASKPRI A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+ChangeTaskPri \- change a process's priority
+.SH TEMPLATE
+.B ChangeTaskPri
+PRI=PRIORITY/A/N,PROCESS/K/N
+.SH DESCRIPTION
+Changes the priority of a process (the shell itself, or PROCESS from STATUS). AmigaDOS priorities go from \-128 to 127 with 0 normal; they are turned into MiNT nice values from 20 to \-20.
+.PP
+ChangeTaskPri is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBChangeTaskPri ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+ChangeTaskPri \-5 PROCESS 23
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

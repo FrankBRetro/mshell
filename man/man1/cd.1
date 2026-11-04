@@ -1,0 +1,45 @@
+.TH CD 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+cd \- change the working directory
+.SH SYNOPSIS
+.B cd
+[\fIdir\fR | \fB\-\fR]
+.br
+.B cd
+[\fB\-q\fR] \fIdir\fR
+.br
+.B cd
+\fIdir command\fR [\fIargs\fR...]
+.SH DESCRIPTION
+Typed at the \fBmsh\fR prompt, \fBcd\fR is a shell builtin: it changes
+the shell's directory to \fIdir\fR, to \fB$HOME\fR when no argument is
+given, or back to the previous directory with \fB\-\fR.  It updates
+\fBPWD\fR and \fBOLDPWD\fR.
+.PP
+A separate program can never change the directory of the shell that
+started it, so the stand-alone \fBCD.TTP\fR does something useful
+instead:
+.TP
+.B cd \fIdir\fR
+checks that \fIdir\fR can be entered and prints its full path.  The
+exit status is 0 if it can, 1 if not.  \fB\-q\fR suppresses the output.
+.TP
+.B cd \fIdir command\fR ...
+runs \fIcommand\fR with \fIdir\fR as its working directory, like
+\fB(cd dir; command)\fR in other shells.
+.PP
+To reach the stand-alone version from \fBmsh\fR, give its path, for
+example \fBc:\\bin\\cd.ttp u:\\ram make\fR.
+.SH EXAMPLES
+.TP
+.B cd c:\\atari\\src
+go to a TOS directory
+.TP
+.B cd /u/ram
+the same style with MiNT paths
+.TP
+.B cd \-
+return to the previous directory
+.SH SEE ALSO
+.BR msh (1),
+.BR ls (1)

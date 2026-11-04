@@ -1,0 +1,16 @@
+.TH UNALIAS A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+UnAlias \- remove an alias
+.SH TEMPLATE
+.B UnAlias
+NAME
+.SH DESCRIPTION
+Removes an alias.
+.PP
+UnAlias is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBUnAlias ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+UnAlias ll
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

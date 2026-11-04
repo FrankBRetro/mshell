@@ -1,0 +1,65 @@
+.TH SORT 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+sort \- sort lines of text
+.SH SYNOPSIS
+.B sort
+[\fB\-bcdfhnrsu\fR] [\fB\-k\fR \fIkey\fR]... [\fB\-t\fR \fIsep\fR] [\fB\-o\fR \fIfile\fR] [\fIfile\fR...]
+.SH DESCRIPTION
+.B sort
+writes the lines of all the files (standard input if none) in order.
+Lines are compared character by character unless keys or options say
+otherwise.  The sort is stable, and works in memory.
+.SH OPTIONS
+.TP
+.B \-n
+Numeric: compare numbers by value (\fB10\fR after \fB9\fR).
+.TP
+.B \-h
+Human sizes: \fB2K\fR < \fB1M\fR < \fB1G\fR.
+.TP
+.B \-r
+Reverse the order.
+.TP
+.B \-f
+Fold upper and lower case together.
+.TP
+.B \-d
+Dictionary order: only letters, digits and blanks count.
+.TP
+.B \-b
+Ignore leading blanks.
+.TP
+.B \-u
+Unique: output only the first of equal lines.
+.TP
+.BI \-t " c"
+Fields are separated by the character \fIc\fR (default: runs of blanks).
+.TP
+.BI \-k " key"
+Sort on a key:
+\fIfield\fR[\fB.\fIchar\fR][\fIopts\fR][\fB,\fIfield\fR[\fB.\fIchar\fR][\fIopts\fR]],
+fields counted from 1; \fIopts\fR are any of \fBbdfhnr\fR for this key
+only.  \fB\-k2\fR is from field 2 to the end of the line, \fB\-k2,2\fR is
+field 2 alone.  Several \fB\-k\fR are tried in turn.
+.TP
+.BI \-o " file"
+Write to \fIfile\fR, which may be one of the inputs.
+.TP
+.B \-c
+Only check that the input is sorted.
+.TP
+.B \-s
+Stable: lines equal on all keys keep their order (no last-resort compare).
+.SH EXAMPLES
+.TP
+.B sort \-t: \-k3n /etc/passwd
+the password file by user id
+.TP
+.B du \-a | sort \-rn | head
+the biggest things first
+.TP
+.B sort \-u names.txt \-o names.txt
+sort a file in place, removing duplicates
+.SH SEE ALSO
+.BR uniq (1),
+.BR cut (1)

@@ -1,0 +1,11 @@
+# MSH.RC - start-up file for msh.  msh runs the first it finds of
+# $HOME\MSH.RC, $HOME/.mshrc and MSH.RC next to MSH.TTP.
+# HOME can be set in MSTerm: File > Environment...
+
+alias ll='ls -l'
+alias la='ls -A'
+alias lh='ls -lh'
+alias ..='cd ..'
+
+# prompt: directory, then $  (for reverse video: '\ep\w\eq $ ')
+export PS1='\w $ '

@@ -1,0 +1,46 @@
+.TH CAT 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+cat \- concatenate and print files
+.SH SYNOPSIS
+.B cat
+[\fB\-AbeEnstTv\fR] [\fIfile\fR...]
+.SH DESCRIPTION
+.B cat
+copies each file to standard output, one after another.  A file name
+of \fB\-\fR, or no file at all, means standard input.  Use it to view
+short files, to join files (\fBcat a b > c\fR), or to start a pipe.
+.SH OPTIONS
+.TP
+.B \-n
+Number all output lines.
+.TP
+.B \-b
+Number only lines that are not empty.
+.TP
+.B \-s
+Squeeze runs of empty lines into one.
+.TP
+.B \-v
+Show control characters as \fB^X\fR and characters above 127 as \fBM\-x\fR.
+.TP
+.B \-E
+Show \fB$\fR at the end of each line.
+.TP
+.B \-T
+Show tabs as \fB^I\fR.
+.TP
+.B \-A
+The same as \fB\-vET\fR: show everything (TOS line ends appear as \fB^M$\fR).
+.TP
+.BR \-e ", " \-t
+The same as \fB\-vE\fR and \fB\-vT\fR.
+.SH EXAMPLES
+.TP
+.B cat readme.txt
+show a file
+.TP
+.B cat part1 part2 > whole
+join two files
+.SH SEE ALSO
+.BR less (1),
+.BR echo (1)

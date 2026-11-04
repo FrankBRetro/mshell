@@ -1,0 +1,61 @@
+.TH XARGS 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+xargs \- build and run command lines from standard input
+.SH SYNOPSIS
+.B xargs
+[\fB\-0prt\fR] [\fB\-n\fR \fImax\fR] [\fB\-L\fR \fIlines\fR] [\fB\-I\fR \fIrepl\fR] [\fB\-s\fR \fIsize\fR] [\fB\-d\fR \fIchar\fR] [\fIcommand\fR [\fIargs\fR...]]
+.SH DESCRIPTION
+.B xargs
+reads words from standard input and runs \fIcommand\fR with its
+\fIargs\fR followed by as many of those words as fit, as many times as
+needed.  The default command is \fBecho\fR.
+.PP
+Words are separated by blanks and new lines.  Quotes ('...' or "...")
+and a backslash keep blanks inside a word.  The command is found on
+\fB$PATH\fR like in \fBmsh\fR, so \fBgrep\fR finds \fBGREP.TTP\fR.
+.SH OPTIONS
+.TP
+.BI \-n " max"
+At most \fImax\fR words per command.
+.TP
+.BI \-L " lines"
+At most \fIlines\fR input lines per command.
+.TP
+.BI \-I " repl"
+Run the command once per input line, replacing \fIrepl\fR (often
+\fB{}\fR) in the arguments by the whole line.
+.TP
+.BI \-s " size"
+At most \fIsize\fR characters per command line (default 4096).
+.TP
+.B \-0
+Words are separated by NUL characters only.
+.TP
+.BI \-d " char"
+Words are separated by \fIchar\fR only (\fB\\n\fR for new line).
+.TP
+.B \-r
+Do not run the command at all if there is no input.
+.TP
+.B \-t
+Show each command (on the error output) before running it.
+.TP
+.B \-p
+Ask before running each command.
+.SH EXIT STATUS
+0 if every command succeeded; 123 if any exited with status 1\-125;
+124 if one exited with 255; 125 if one was killed; 126 or 127 if the
+command could not be run or found.
+.SH EXAMPLES
+.TP
+.B ls *.c | xargs grep \-l main
+which C files contain "main"
+.TP
+.B cat list.txt | xargs \-I {} cp {} a:\\
+copy every file named in a list to the floppy
+.TP
+.B echo 1 2 3 4 | xargs \-n 2
+prints "1 2" and "3 4"
+.SH SEE ALSO
+.BR grep (1),
+.BR msh (1)

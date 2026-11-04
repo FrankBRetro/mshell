@@ -1,0 +1,227 @@
+/*
+ * MSH tools - Copyright (c) 2026 Francis C Bullen
+ * Released under the MIT License; see the file LICENSE.
+ *
+ * SPDX-License-Identifier: MIT
+ */
+/*
+ * procinfo.c - process information for ps and top
+ *
+ * MiNT / MultiTOS:
+ *   U:\PROC lists every process as NAME.PID; its size is the memory
+ *   the process owns.  This exists in every MiNT, including MultiTOS.
+ *   FreeMiNT additionally has U:\KERN\<pid>\STAT (Linux /proc style),
+ *   which gives parent pid, state, priority and CPU time, and
+ *   U:\KERN\LOADAVG, U:\KERN\UPTIME and U:\KERN\MEMINFO.
+ *   Without U:\KERN, ps/top show what U:\PROC gives and '-' elsewhere.
+ *
+ * Other systems (used to test the code on a development host) read /proc.
+ */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <dirent.h>
+#include <unistd.h>
+#include <sys/types.h>
+#include <sys/stat.h>
+#include "procinfo.h"
+
+#ifdef __MINT__
+#include <osbind.h>
+#include <mintbind.h>
+
+static long read_hz200(void) { return *(volatile long *)0x4baL; }
+#define PROC_DIR   "u:\\proc"
+#define KERN_FMT   "u:\\kern\\%d\\%s"
+#define KERN_FILE  "u:\\kern\\%s"
+/* FreeMiNT keeps process times in milliseconds; kernfs reports them in
+ * 200 Hz ticks.  Only the TIME column depends on this value. */
+#define MINT_HZ    200
+#else
+#define PROC_DIR   "/proc"
+#define KERN_FMT   "/proc/%d/%s"
+#define KERN_FILE  "/proc/%s"
+#endif
+
+int read_text(const char *path, char *buf, int max)
+{
+	FILE *f = fopen(path, "r");
+	int n;
+	if (!f) return -1;
+	n = fread(buf, 1, max - 1, f);
+	fclose(f);
+	if (n < 0) n = 0;
+	buf[n] = 0;
+	return n;
+}
+
+long proc_hz(void)
+{
+#ifdef __MINT__
+	return MINT_HZ;
+#else
+	long hz = sysconf(_SC_CLK_TCK);
+	return hz > 0 ? hz : 100;
+#endif
+}
+
+/* parse "pid (comm) S ppid pgrp session tty tpgid flags ... utime stime ..." */
+static void parse_stat(procinfo *p, const char *s)
+{
+	const char *lp = strchr(s, '('), *rp = strrchr(s, ')');
+	char *f[48];
+	char tmp[1024];
+	int n = 0;
+	if (!lp || !rp || rp < lp) return;
+	if (!p->name[0]) {
+		int l = rp - lp - 1;
+		if (l > (int)sizeof p->name - 1) l = sizeof p->name - 1;
+		memcpy(p->name, lp + 1, l);
+		p->name[l] = 0;
+	}
+	strncpy(tmp, rp + 1, sizeof tmp - 1);
+	tmp[sizeof tmp - 1] = 0;
+	{
+		char *t = strtok(tmp, " \t\n");
+		while (t && n < 48) { f[n++] = t; t = strtok(0, " \t\n"); }
+	}
+	if (n < 17) return;
+	p->state = f[0][0];
+	p->ppid = atoi(f[1]);
+	p->pgrp = atoi(f[2]);
+	p->tty = atoi(f[4]);
+	p->ticks = strtoul(f[11], 0, 10) + strtoul(f[12], 0, 10);
+	p->pri = atoi(f[15]);
+	p->nice = atoi(f[16]);
+	p->have_ticks = 1;
+	p->have_parent = 1;
+#ifndef __MINT__
+	if (n > 21) p->mem = atol(f[21]) * sysconf(_SC_PAGESIZE);
+#endif
+}
+
+static void read_cmdline(procinfo *p)
+{
+	char path[64], buf[256];
+	int n, i;
+	sprintf(path, KERN_FMT, p->pid, "cmdline");
+	n = read_text(path, buf, sizeof buf);
+	if (n <= 0) return;
+	for (i = 0; i < n - 1; i++) if (buf[i] == 0) buf[i] = ' ';
+	strncpy(p->cmdline, buf, sizeof p->cmdline - 1);
+	p->cmdline[sizeof p->cmdline - 1] = 0;
+}
+
+static void fill_kern(procinfo *p)
+{
+	char path[64], buf[1024];
+	sprintf(path, KERN_FMT, p->pid, "stat");
+	if (read_text(path, buf, sizeof buf) > 0) parse_stat(p, buf);
+	read_cmdline(p);
+}
+
+int proc_list(procinfo **list)
+{
+	DIR *d = opendir(PROC_DIR);
+	struct dirent *e;
+	procinfo *v = 0;
+	int n = 0, cap = 0;
+
+	if (!d) return -1;
+	while ((e = readdir(d)) != 0) {
+		procinfo p;
+		memset(&p, 0, sizeof p);
+		p.state = '?';
+		p.ppid = p.pgrp = -1;
+		p.mem = -1;
+#ifdef __MINT__
+		{
+			/* NAME.PID */
+			char *dot = strrchr(e->d_name, '.');
+			char full[300];
+			struct stat st;
+			int l;
+			if (!dot || !isdigit((unsigned char)dot[1])) continue;
+			p.pid = atoi(dot + 1);
+			l = dot - e->d_name;
+			if (l > (int)sizeof p.name - 1) l = sizeof p.name - 1;
+			memcpy(p.name, e->d_name, l);
+			p.name[l] = 0;
+			sprintf(full, "%s\\%s", PROC_DIR, e->d_name);
+			if (stat(full, &st) == 0) p.mem = st.st_size;
+		}
+#else
+		{
+			const char *s = e->d_name;
+			while (*s && isdigit((unsigned char)*s)) s++;
+			if (*s || !e->d_name[0]) continue;
+			p.pid = atoi(e->d_name);
+		}
+#endif
+		fill_kern(&p);
+		if (n == cap) {
+			procinfo *nv;
+			cap = cap ? cap * 2 : 64;
+			nv = realloc(v, cap * sizeof(procinfo));
+			if (!nv) break;
+			v = nv;
+		}
+		v[n++] = p;
+	}
+	closedir(d);
+	*list = v;
+	return n;
+}
+
+static long meminfo_value(const char *buf, const char *key)
+{
+	const char *p = strstr(buf, key);
+	if (!p) return -1;
+	p += strlen(key);
+	return atol(p);
+}
+
+void sys_info(sysinfo_t *si)
+{
+	char path[64], buf[2048];
+	si->load[0] = si->load[1] = si->load[2] = -1;
+	si->uptime = -1;
+	si->mem_total = si->mem_free = -1;
+	si->st_free = si->alt_free = -1;
+
+	sprintf(path, KERN_FILE, "loadavg");
+	if (read_text(path, buf, sizeof buf) > 0)
+		sscanf(buf, "%lf %lf %lf", &si->load[0], &si->load[1], &si->load[2]);
+	sprintf(path, KERN_FILE, "uptime");
+	if (read_text(path, buf, sizeof buf) > 0) si->uptime = atol(buf);
+	sprintf(path, KERN_FILE, "meminfo");
+	if (read_text(path, buf, sizeof buf) > 0) {
+		long t = meminfo_value(buf, "MemTotal:"), f = meminfo_value(buf, "MemFree:");
+		if (t > 0) { si->mem_total = t * 1024; si->mem_free = f >= 0 ? f * 1024 : -1; }
+		else {
+			/* older layout: "Mem: total used free" in bytes */
+			long a, b, c;
+			const char *m = strstr(buf, "Mem:");
+			if (m && sscanf(m + 4, "%ld %ld %ld", &a, &b, &c) == 3) { si->mem_total = a; si->mem_free = c; }
+		}
+	}
+#ifdef __MINT__
+	si->st_free = (long)Mxalloc(-1L, 0);
+	si->alt_free = (long)Mxalloc(-1L, 1);
+	/* FreeMiNT 1.15+: Suptime() gives uptime and load (fixed point x2048) */
+	if (si->uptime < 0 || si->load[0] < 0) {
+		long up = 0, ld[3] = { 0, 0, 0 };
+		if (Suptime(&up, ld) == 0) {
+			if (si->uptime < 0) si->uptime = up;
+			if (si->load[0] < 0) {
+				si->load[0] = ld[0] / 2048.0;
+				si->load[1] = ld[1] / 2048.0;
+				si->load[2] = ld[2] / 2048.0;
+			}
+		}
+	}
+	/* any TOS: the 200 Hz system timer counts from the last reset */
+	if (si->uptime < 0) si->uptime = Supexec(read_hz200) / 200;
+#endif
+}

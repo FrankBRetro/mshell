@@ -1,0 +1,26 @@
+.TH W 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+w \- show the shells that are running and what they are doing
+.SH SYNOPSIS
+.B w
+[\fB\-hs\fR]
+.SH DESCRIPTION
+.B w
+prints the \fBuptime\fR line, then one line per running \fBmsh\fR shell:
+the user (\fB$USER\fR), the shell's process ID, the CPU time and memory
+of what it is running, and the command it is running (\fB\-msh\fR when
+it is waiting at the prompt).
+.PP
+A MiNT system keeps no login records, so the shells stand in for
+logged-in users.  Seeing which command a shell is running needs
+FreeMiNT's \fBU:\\KERN\fR; on plain MultiTOS every shell shows \fB\-msh\fR.
+.SH OPTIONS
+.TP
+.B \-h
+No header.
+.TP
+.B \-s
+Short format: without time and memory.
+.SH SEE ALSO
+.BR uptime (1),
+.BR ps (1)

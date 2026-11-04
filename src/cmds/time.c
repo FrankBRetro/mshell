@@ -1,0 +1,77 @@
+/*
+ * MSH tools - Copyright (c) 2026 Francis C Bullen
+ * Released under the MIT License; see the file LICENSE.
+ *
+ * SPDX-License-Identifier: MIT
+ */
+/*
+ * time - run a command and report the time it took
+ *   time [-p] command [args...]
+ *
+ * Prints the elapsed (real) time and the processor time used by the
+ * command (user and system), on the error output, after it finishes.
+ * The exit status is the command's.
+ */
+#include "common.h"
+#include <signal.h>
+#include <sys/time.h>
+#include <sys/wait.h>
+#include <sys/resource.h>
+
+static double tv_sec(const struct timeval *t) { return t->tv_sec + t->tv_usec / 1e6; }
+
+static void show(const char *label, double s, int posix)
+{
+	if (posix) fprintf(stderr, "%s %.2f\n", label, s);
+	else fprintf(stderr, "%s\t%dm%.3fs\n", label, (int)(s / 60), s - 60 * (int)(s / 60));
+}
+
+int main(int argc, char **argv)
+{
+	struct timeval t0, t1;
+	struct rusage ru;
+	const char *prog;
+	pid_t pid;
+	int st = 0, posix = 0, code;
+	volatile int i = 1;
+
+	if (i < argc && !strcmp(argv[i], "-p")) { posix = 1; i++; }
+	if (i < argc && !strcmp(argv[i], "--")) i++;
+	if (i >= argc) {
+		fprintf(stderr, "usage: time [-p] command [args...]\n");
+		return 2;
+	}
+	prog = find_exe(argv[i]);
+	if (!prog) {
+		fprintf(stderr, "time: %s: command not found\n", argv[i]);
+		return 127;
+	}
+	gettimeofday(&t0, 0);
+	pid = vfork();
+	if (pid == 0) {
+		execv(prog, argv + i);
+		_exit(126);
+	}
+	if (pid < 0) { perror("time: fork"); return 1; }
+	/* ^C belongs to the command, not to us */
+	signal(SIGINT, SIG_IGN);
+	signal(SIGQUIT, SIG_IGN);
+	while (waitpid(pid, &st, 0) < 0) {
+		if (errno != EINTR) { perror("time: wait"); return 1; }
+	}
+	gettimeofday(&t1, 0);
+	memset(&ru, 0, sizeof ru);
+	getrusage(RUSAGE_CHILDREN, &ru);
+
+	fputc('\n', stderr);
+	show(posix ? "real" : "real", tv_sec(&t1) - tv_sec(&t0), posix);
+	show("user", tv_sec(&ru.ru_utime), posix);
+	show("sys", tv_sec(&ru.ru_stime), posix);
+
+	if (WIFEXITED(st)) code = WEXITSTATUS(st);
+	else if (WIFSIGNALED(st)) {
+		code = 128 + WTERMSIG(st);
+		fprintf(stderr, "time: command terminated by signal %d\n", WTERMSIG(st));
+	} else code = 1;
+	return code;
+}

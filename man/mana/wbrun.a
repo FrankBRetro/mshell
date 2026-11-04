@@ -1,0 +1,18 @@
+.TH WBRUN A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+WBRun \- start a program through the AES
+.SH TEMPLATE
+.B WBRun
+PROG/A,ARGS/M
+.SH DESCRIPTION
+Hands a program to the AES to start on its own, as a double click on the desktop would.
+.PP
+WBRun is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBWBRun ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+The same as msh's open.
+.SH EXAMPLE
+.nf
+WBRun C:GAMES/TETRIS.PRG
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

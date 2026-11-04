@@ -1,0 +1,16 @@
+.TH GETENV A "October 2026" "msh 1.2" "AmigaDOS commands"
+.SH NAME
+GetEnv \- show a global variable
+.SH TEMPLATE
+.B GetEnv
+NAME/A
+.SH DESCRIPTION
+Prints the value of a global variable (SETENV, or any environment variable).
+.PP
+GetEnv is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBGetEnv ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+GetEnv PATH
+.fi
+.SH SEE ALSO
+\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

@@ -1,0 +1,137 @@
+.TH VI 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+vi \- screen text editor
+.SH SYNOPSIS
+.B vi
+[\fB+\fIline\fR | \fB+\fR] [\fB\-R\fR] [\fIfile\fR]
+.SH DESCRIPTION
+.B vi
+is a small version of the classic Unix screen editor.  It starts in
+\fInormal mode\fR, where keys are commands; \fBi\fR, \fBa\fR, \fBo\fR and
+others enter \fIinsert mode\fR to type text, and \fBEsc\fR returns to
+normal mode.  Commands may take a count: \fB3dd\fR deletes three lines,
+\fB5j\fR moves down five.
+.PP
+\fB+\fIline\fR starts at that line (\fB+\fR alone: the last line).
+\fB\-R\fR is read-only: \fB:w\fR then needs \fB!\fR.
+TOS files with CR LF line ends are kept that way (\fB[dos]\fR is shown).
+.SH MOVING
+.TP 16
+.B h j k l
+left, down, up, right (or the arrow keys)
+.TP
+.B w b e
+next word, previous word, end of word (\fBW B E\fR: blank-separated words)
+.TP
+.B 0 ^ $
+start of line, first non-blank, end of line
+.TP
+.B gg G nG
+first line, last line, line \fIn\fR
+.TP
+.B H M L
+top, middle, bottom of the screen
+.TP
+.B ^F ^B ^D ^U
+page forward/back, half page down/up
+.TP
+.B f\fIc\fB F\fIc\fB t\fIc\fB T\fIc\fB ; ,
+find character \fIc\fR in the line; repeat; repeat backwards
+.TP
+.B %
+the matching bracket
+.TP
+.B /text ?text n N
+search forward/backward for text; repeat; repeat the other way
+.SH INSERTING
+.TP 16
+.B i a
+insert before / after the cursor
+.TP
+.B I A
+insert at the start / end of the line
+.TP
+.B o O
+open a new line below / above
+.TP
+.B s S C
+change a character / the whole line / to the end of the line
+.PP
+In insert mode: \fBBackspace\fR, \fBDelete\fR, arrows, \fB^W\fR deletes
+the word before the cursor, \fBEsc\fR ends.
+.SH CHANGING
+.TP 16
+.B x X
+delete the character under / before the cursor
+.TP
+.B dd D
+delete the line / to the end of the line
+.TP
+.B d\fImotion\fR
+delete over a motion: \fBdw d$ dG d3j dt.\fR ...
+.TP
+.B c\fImotion\fR cc
+change over a motion / the whole line (\fBcw\fR changes a word)
+.TP
+.B y\fImotion\fR yy Y
+yank (copy) over a motion / the line
+.TP
+.B p P
+put the yanked or deleted text after / before
+.TP
+.B r\fIc\fR
+replace the character with \fIc\fR
+.TP
+.B J
+join the next line to this one
+.TP
+.B ~
+switch upper/lower case
+.TP
+.B u ^R
+undo the last change; \fBu\fR again redoes it
+.TP
+.B .
+repeat the last change
+.SH EX COMMANDS
+Type \fB:\fR, the command, and Return.
+.TP 22
+.B :w \fR[\fIfile\fR]
+write
+.TP
+.B :q :q!
+quit; quit without saving
+.TP
+.B :wq :x ZZ
+write (if changed) and quit
+.TP
+.B :e \fIfile\fR \fB:e!
+edit another file; reload the current one
+.TP
+.B :r \fIfile\fR
+read a file in below the cursor
+.TP
+.B :\fIn\fR \fB:$
+go to line \fIn\fR / the last line
+.TP
+.B :\fIrange\fBd
+delete lines, e.g. \fB:5,10d\fR
+.TP
+.B :\fIrange\fBs/old/new/\fR[\fBg\fR]
+replace text (plain text, not patterns); \fB%\fR means every line
+.TP
+.B :set nu \fR/\fB nonu
+line numbers on / off
+.TP
+.B :set dos \fR/\fB unix
+save with CR LF / LF line ends
+.TP
+.B :f \fRor\fB ^G
+file name and size
+.SH LIMITATIONS
+No visual mode, no named registers, no marks, no \fB:!\fR shell
+commands; search and substitute use plain text, not regular
+expressions.  The whole file is kept in memory.
+.SH SEE ALSO
+.BR less (1),
+.BR msh (1)

@@ -1,0 +1,42 @@
+.TH UNIQ 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+uniq \- report or omit repeated lines
+.SH SYNOPSIS
+.B uniq
+[\fB\-cdDiu\fR] [\fB\-f\fR \fIfields\fR] [\fB\-s\fR \fIchars\fR] [\fB\-w\fR \fIchars\fR] [\fIinput\fR [\fIoutput\fR]]
+.SH DESCRIPTION
+.B uniq
+reads lines and writes them, merging adjacent identical lines into
+one.  Only \fIadjacent\fR lines are compared, so the input is usually
+sorted first: \fBsort file | uniq\fR.
+.SH OPTIONS
+.TP
+.B \-c
+Prefix each line with the number of times it occurred.
+.TP
+.B \-d
+Print only lines that are repeated (once each).
+.TP
+.B \-D
+Print every copy of repeated lines.
+.TP
+.B \-u
+Print only lines that are not repeated.
+.TP
+.B \-i
+Ignore case when comparing.
+.TP
+.BI \-f " n"
+Skip the first \fIn\fR fields (blank-separated) when comparing.
+.TP
+.BI \-s " n"
+Skip the first \fIn\fR characters (after the fields).
+.TP
+.BI \-w " n"
+Compare at most \fIn\fR characters.
+.SH EXAMPLES
+.TP
+.B sort words.txt | uniq \-c | sort \-rn
+how often each word occurs, most frequent first
+.SH SEE ALSO
+.BR sort (1)
