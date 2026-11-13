@@ -21,6 +21,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include <sys/wait.h>
+#include <fcntl.h>
 #include <signal.h>
 
 #define MAXDIRS 16
@@ -513,10 +514,10 @@ static void setup_dirs(const char *argv0)
 /* find a page; returns 1 = roff source, 2 = preformatted, 0 = none */
 static int find_page(const char *sec, const char *name, char *path, int max)
 {
-	/* section a: the AmigaDOS commands of msh's Amiga personality,
+	/* section a: the MeagREDOS commands of msh's MeagRE personality,
 	 * looked at first when that personality is in use */
 	const char *pers = getenv("MSH_PERSONALITY");
-	const char *secs = (pers && !strcasecmp(pers, "amiga")) ? "a18235467" : "18235467a";
+	const char *secs = (pers && !strcasecmp(pers, "meagre")) ? "a18235467" : "18235467a";
 	int d;
 	const char *s;
 	for (d = 0; d < nmandirs; d++) {
@@ -660,18 +661,46 @@ static void show(void)
 		for (ac = 0; t && ac < 15; t = strtok(0, " ")) av[ac++] = t;
 		av[ac] = 0;
 	}
-	if (ac == 0 || (prog = find_program(av[0])) == 0 || pipe(fd) < 0) {
+	if (ac == 0 || (prog = find_program(av[0])) == 0) {
 		fwrite(obuf, 1, olen, stdout);
 		return;
 	}
 	fflush(stdout);
-	pid = vfork();
-	if (pid == 0) {
-		dup2(fd[0], 0);
-		close(fd[0]);
-		close(fd[1]);
-		execv(prog, av);
-		_exit(127);
+	if (is_magic()) {
+		/* MagiC: no parallel Pexec, so the page goes through a file
+		 * which the pager reads as its standard input */
+		char tmp[300];
+		int t, s0;
+		long r = -1;
+		tp_tmpname(tmp, sizeof tmp, "MAN", 0);
+		t = open(tmp, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+		if (t < 0 || write(t, obuf, olen) != olen) {
+			if (t >= 0) { close(t); unlink(tmp); }
+			fwrite(obuf, 1, olen, stdout);
+			return;
+		}
+		close(t);
+		t = open(tmp, O_RDONLY);
+		s0 = dup(0);
+		if (t >= 0) { dup2(t, 0); close(t); r = tp_spawn(0, prog, av); }
+		if (s0 >= 0) { dup2(s0, 0); close(s0); }
+		unlink(tmp);
+		if (r < 0) fwrite(obuf, 1, olen, stdout);
+		return;
+	}
+	if (pipe(fd) < 0) {
+		fwrite(obuf, 1, olen, stdout);
+		return;
+	}
+	{
+		pid = vfork();
+		if (pid == 0) {
+			dup2(fd[0], 0);
+			close(fd[0]);
+			close(fd[1]);
+			execv(prog, av);
+			_exit(127);
+		}
 	}
 	close(fd[0]);
 	if (pid < 0) { close(fd[1]); fwrite(obuf, 1, olen, stdout); return; }
@@ -690,7 +719,7 @@ static void show(void)
 
 static void usage(void)
 {
-	fprintf(stderr, "usage: man [-w] [section] name   (section a: AmigaDOS commands)\n"
+	fprintf(stderr, "usage: man [-w] [section] name   (section a: MeagREDOS commands)\n"
 	                "       man -k keyword\n");
 	exit(2);
 }
@@ -724,7 +753,7 @@ int main(int argc, char **argv)
 
 	kind = find_page(sec, name, path, sizeof path);
 	if (!kind) {
-		/* AmigaDOS names are typed in any case: List, LIST */
+		/* MeagREDOS names are typed in any case: List, LIST */
 		static char low[128];
 		int k;
 		for (k = 0; name[k] && k < 127; k++) low[k] = tolower((unsigned char)name[k]);

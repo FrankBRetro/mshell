@@ -1,4 +1,4 @@
-.TH HISTORY A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH HISTORY A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 History \- show the command history
 .SH TEMPLATE
@@ -7,10 +7,10 @@ NUM/N,CLEAR/S
 .SH DESCRIPTION
 Lists the command history (NUM: the last NUM lines). CLEAR empties it. The history is kept in AMSH.HIS in your HOME folder. Up and down arrows and ^R search it while typing.
 .PP
-History is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBHistory ?\fR shows the template and asks for the arguments.
+History is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBHistory ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 History 20
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

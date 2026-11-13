@@ -45,6 +45,7 @@
 #include <sys/statvfs.h>
 #endif
 #include "../cmds/procinfo.h"
+#include "../cmds/tosproc.h"     /* MagiC: Pexec instead of vfork */
 #ifdef __MINT__
 #include <osbind.h>
 #include <mintbind.h>
@@ -180,11 +181,26 @@ static void lfree(strlist *l)
 	free(l->v);
 }
 
-/* AmigaDOS personality (the files in amiga/) */
-static int amiga_mode;
-static const char *amiga_prompt(void);
-static void amiga_title(void);
-static void amiga_complete_cmds(const char *base, strlist *out);
+/*
+ * This file builds two programs:
+ *   MSH.TTP  the bash-like MiNT shell
+ *   ASH.TTP  the MeagREDOS shell, with -DWITH_MEAGRE (the files in meagre/);
+ *            it uses the same line editor, job control and program
+ *            launching, with MeagREDOS commands, paths and scripts on top
+ */
+#ifdef WITH_MEAGRE
+#define SHELL_NAME "ash"
+static const int meagre_mode = 1;
+static const char *meagre_prompt(void);
+static void meagre_title(void);
+static void meagre_complete_cmds(const char *base, strlist *out);
+#else
+#define SHELL_NAME "msh"
+static const int meagre_mode = 0;
+static const char *meagre_prompt(void) { return ""; }
+static void meagre_title(void) { }
+static void meagre_complete_cmds(const char *base, strlist *out) { (void)base; (void)out; }
+#endif
 
 static int lcmp(const void *a, const void *b)
 {
@@ -816,9 +832,41 @@ static int apply_redirs(command *c)
 /* ------------------------------------------------------------------ */
 static void on_sigint(int sig) { (void)sig; got_int = 1; }
 
+/* waitpid() and kill() that also work under MagiC, where the shell
+ * talks to the kernel directly (Pwaitpid, Pkill) */
+static pid_t sh_waitpid(pid_t pid, int *st, int opts)
+{
+	if (is_magic()) return tp_wait(pid, st, (opts & WNOHANG) != 0);
+	return waitpid(pid, st, opts);
+}
+
+static int sh_kill(pid_t pid, int sig)
+{
+#ifdef __MINT__
+	if (is_magic()) {
+		long r = Pkill(pid, sig);
+		if (r < 0) { errno = ESRCH; return -1; }
+		return 0;
+	}
+#endif
+	return kill(pid, sig);
+}
+
 static void shell_signals(void)
 {
 	struct sigaction sa;
+#ifdef __MINT__
+	if (is_magic()) {
+		/* straight to the kernel: MiNTLib only registers handlers with
+		 * the kernel when it finds MiNT */
+		Psignal(SIGINT, (long)on_sigint);
+		Psignal(SIGQUIT, (long)on_sigint);
+		Psignal(SIGTSTP, (long)SIG_IGN);
+		Psignal(SIGTTOU, (long)SIG_IGN);
+		Psignal(SIGTTIN, (long)SIG_IGN);
+		return;
+	}
+#endif
 	memset(&sa, 0, sizeof sa);
 	sa.sa_handler = on_sigint;
 	sigaction(SIGINT, &sa, 0);
@@ -949,14 +997,14 @@ static int job_alive(job *j)
 static void kill_job(job *j, int sig)
 {
 	int i;
-	if (j->pgid > 0 && kill(-j->pgid, sig) == 0) return;
-	for (i = 0; i < j->npids; i++) if (j->pst[i] != P_DEAD) kill(j->pids[i], sig);
+	if (j->pgid > 0 && sh_kill(-j->pgid, sig) == 0) return;
+	for (i = 0; i < j->npids; i++) if (j->pst[i] != P_DEAD) sh_kill(j->pids[i], sig);
 }
 
 static void print_job(job *j, const char *state)
 {
 	char mark = j->id == cur_job ? '+' : j->id == prev_job ? '-' : ' ';
-	if (amiga_mode) {                /* RUN jobs are known by their process number */
+	if (meagre_mode) {                /* RUN jobs are known by their process number */
 		fprintf(stderr, "[CLI %d] %s\r\n", j->npids ? (int)j->pids[j->npids - 1] : 0, state);
 		return;
 	}
@@ -982,7 +1030,7 @@ static void wait_job(job *j)
 	for (i = 0; i < j->npids; i++) {
 		pid_t r;
 		if (j->pst[i] != P_RUN) continue;
-		do r = waitpid(j->pids[i], &st, WUNTRACED);
+		do r = sh_waitpid(j->pids[i], &st, WUNTRACED);
 		while (r < 0 && errno == EINTR);
 		if (r < 0) { j->pst[i] = P_DEAD; continue; }
 		job_update(j, i, st);
@@ -1054,7 +1102,7 @@ static int reap_jobs(int report)
 		if (!j->used || !j->background) continue;
 		for (k = 0; k < j->npids; k++) {
 			if (j->pst[k] == P_DEAD) continue;
-			if (waitpid(j->pids[k], &st, WNOHANG | WUNTRACED) == j->pids[k]) job_update(j, k, st);
+			if (sh_waitpid(j->pids[k], &st, WNOHANG | WUNTRACED) == j->pids[k]) job_update(j, k, st);
 		}
 		if (!job_alive(j)) {
 			if (report == 2 && !printed) put("\r\033K");        /* clear the prompt line */
@@ -1421,7 +1469,7 @@ static int b_kill(int argc, char **argv)
 				for (k = 0; k < j->npids; k++) if (j->pst[k] == P_STOP) j->pst[k] = P_RUN;
 				j->stopped = 0;
 			}
-		} else if (kill((pid_t)atoi(argv[i]), sig) < 0) {
+		} else if (sh_kill((pid_t)atoi(argv[i]), sig) < 0) {
 			fprintf(stderr, "kill: %s: %s\n", argv[i], strerror(errno));
 			r = 1;
 		}
@@ -1442,7 +1490,7 @@ static int b_wait(int argc, char **argv)
 					if (jobs[k].used && jobs[k].pids[0] == pid) j = &jobs[k];
 				if (!j) {
 					int st;
-					if (waitpid(pid, &st, 0) == pid) r = status_of(st);
+					if (sh_waitpid(pid, &st, 0) == pid) r = status_of(st);
 					else { fprintf(stderr, "wait: %s: not a child\n", argv[i]); r = 127; }
 					continue;
 				}
@@ -1658,11 +1706,43 @@ static char *command_text(command *c)
  * memory in and out for a forked child.  A builtin that has to run in a
  * child (in a pipeline or in the background) runs in a new "msh -c".
  */
+/* MagiC: run one program to completion (Pexec mode 0) with its standard
+ * handles pointed at in_fd/out_fd and its redirections applied.
+ * Returns the exit code (0 for a GEM program handed to the AES),
+ * -2 for a redirection error, or another negative error. */
+static long magic_start(const char *prog, char **argv, int in_fd, int out_fd, int null_in,
+                        command *c, char **rnames, int gem)
+{
+	int s0 = dup(0), s1 = dup(1), s2 = dup(2);
+	long r = -1;
+	if (in_fd >= 0) dup2(in_fd, 0);
+	else if (null_in) {
+		int fd = open("/dev/null", O_RDONLY);
+		if (fd >= 0) { dup2(fd, 0); close(fd); }
+	}
+	if (out_fd >= 0) dup2(out_fd, 1);
+	if (c && do_redirs(c, rnames) < 0) r = -2;
+	else if (prog) r = gem ? (gem_launch(prog, argv) < 0 ? -1 : 0) : tp_spawn(0, prog, argv);
+	if (s0 >= 0) { dup2(s0, 0); close(s0); }
+	if (s1 >= 0) { dup2(s1, 1); close(s1); }
+	if (s2 >= 0) { dup2(s2, 2); close(s2); }
+	return r;
+}
+
 static int run_pipeline(pipeline *pl, const char *text, int bg)
 {
+	int last_status = 127;     /* MagiC: the last command has no process */
 	int i, prev_rd = -1, status = 0;
+	char mtmp[2][300];         /* MagiC: the temporary files between stages */
 	job *j;
 	pid_t pgid = 0;
+
+	if (bg && is_magic()) {
+		/* MagiC has no parallel Pexec we can rely on: run it now */
+		fprintf(stderr, "%s: no background jobs under MagiC: running in the foreground\n", SHELL_NAME);
+		bg = 0;
+	}
+	mtmp[0][0] = mtmp[1][0] = 0;
 
 	/* single builtin (or bare redirection) in the foreground: in the shell */
 	if (pl->n == 1 && !bg) {
@@ -1716,7 +1796,17 @@ static int run_pipeline(pipeline *pl, const char *text, int bg)
 			else gem = is_gem_program(prog);
 		}
 		for (k = 0; k < c->nr; k++) if (c->r[k].type == T_LT) in_redirected = 1;
-		if (i < pl->n - 1 && pipe(pfd) < 0) {
+		if (i < pl->n - 1 && is_magic()) {
+			/* MagiC: the stages run one after another, through a file */
+			tp_tmpname(mtmp[i & 1], sizeof mtmp[0], "MSHP", i & 1);
+			pfd[1] = open(mtmp[i & 1], O_WRONLY | O_CREAT | O_TRUNC, 0666);
+			if (pfd[1] < 0) {
+				fprintf(stderr, "%s: cannot create %s\n", SHELL_NAME, mtmp[i & 1]);
+				restore_assigns(&saved);
+				lfree(&assigns); lfree(&args); free(prog); free(subtext);
+				break;
+			}
+		} else if (i < pl->n - 1 && pipe(pfd) < 0) {
 			perror("msh: pipe");
 			restore_assigns(&saved);
 			lfree(&assigns); lfree(&args); free(prog); free(subtext);
@@ -1729,8 +1819,27 @@ static int run_pipeline(pipeline *pl, const char *text, int bg)
 			break;
 		}
 		fflush(stdout); fflush(stderr);
-		pid = vfork();
-		if (pid == 0) {
+		if (is_magic()) {
+			long r = magic_start(prog, bf ? subargv : args.v, prev_rd, pfd[1],
+			                     gem && !in_redirected && prev_rd < 0, c, rnames, gem);
+			int st = !prog ? (args.n ? not_found_status : 0)
+			       : r == -2 ? 1 : r < 0 ? 126 : (int)(r & 0xff);
+			pid = -2;                            /* finished already */
+			if (r < 0 && r != -2 && prog)
+				fprintf(stderr, "%s: %s: cannot run (error %ld)\n", SHELL_NAME, prog, r);
+			if (i == pl->n - 1) last_status = st;
+			if (pfd[1] >= 0) {
+				/* the next stage reads what this one wrote */
+				close(pfd[1]);
+				pfd[1] = -1;
+				pfd[0] = open(mtmp[i & 1], O_RDONLY);
+			}
+			if (i > 0 && mtmp[(i - 1) & 1][0]) {
+				if (prev_rd >= 0) { close(prev_rd); prev_rd = -1; }
+				unlink(mtmp[(i - 1) & 1]);
+				mtmp[(i - 1) & 1][0] = 0;
+			}
+		} else if ((pid = vfork()) == 0) {
 			/* only system calls from here on: we share the shell's memory */
 			if (job_control || bg) {
 				setpgid(0, pgid);
@@ -1762,9 +1871,10 @@ static int run_pipeline(pipeline *pl, const char *text, int bg)
 			}
 			_exit(126);
 		}
-		if (pid < 0) perror("msh: vfork");
+		if (pid == -2) ;
+		else if (pid < 0) perror("msh: vfork");
 		else {
-			if (job_control || bg) {
+			if ((job_control || bg) && !is_magic()) {
 				if (!pgid) pgid = pid;
 				setpgid(pid, pgid);
 			}
@@ -1782,14 +1892,15 @@ static int run_pipeline(pipeline *pl, const char *text, int bg)
 		free(subtext);
 	}
 	if (prev_rd >= 0) close(prev_rd);
+	for (i = 0; i < 2; i++) if (mtmp[i][0]) unlink(mtmp[i]);
 
 	j->pgid = pgid;
-	if (j->npids == 0) { job_free(j); return 127; }
+	if (j->npids == 0) { job_free(j); return last_status; }
 	if (bg) {
 		j->background = 1;
 		job_current(j);
 		if (interactive) {
-			if (amiga_mode) fprintf(stderr, "[CLI %d]\n", (int)j->pids[j->npids - 1]);
+			if (meagre_mode) fprintf(stderr, "[CLI %d]\n", (int)j->pids[j->npids - 1]);
 			else fprintf(stderr, "[%d] %d\n", j->id, (int)j->pids[j->npids - 1]);
 		}
 		return 0;
@@ -1812,6 +1923,16 @@ static int spawn_background_shell(const char *text)
 	if (!j) { fprintf(stderr, "msh: too many jobs\n"); free(t); return 1; }
 	argv2[0] = "msh"; argv2[1] = "-c"; argv2[2] = t; argv2[3] = 0;
 	fflush(stdout); fflush(stderr);
+	if (is_magic()) {
+		/* no background jobs under MagiC: run it now */
+		long r;
+		fprintf(stderr, "%s: no background jobs under MagiC: running in the foreground\n", SHELL_NAME);
+		job_free(j);
+		r = magic_start(self_path, argv2, -1, -1, 0, 0, 0, 0);
+		free(t);
+		if (r < 0) { fprintf(stderr, "%s: cannot start %s (error %ld)\n", SHELL_NAME, self_path, r); return 1; }
+		return (int)(r & 0xff);
+	}
 	pid = vfork();
 	if (pid == 0) {
 		int fd;
@@ -1934,7 +2055,7 @@ static const char *make_prompt(void)
 	const char *ps1 = getenv("PS1"), *p;
 	char cwd[256], *home = getenv("HOME");
 	str o;
-	if (amiga_mode) return amiga_prompt();
+	if (meagre_mode) return meagre_prompt();
 	if (!ps1) ps1 = "msh:\\w\\$ ";
 	if (!getcwd(cwd, sizeof cwd)) strcpy(cwd, "?");
 	sinit(&o);
@@ -2011,6 +2132,13 @@ static int key_waiting(int ms)
 	int i, any = 0;
 	for (i = 0; i < MAXJOBS; i++) if (jobs[i].used && jobs[i].background) any = 1;
 	if (!any) return 1;                         /* nothing to watch: just read */
+#ifdef __MINT__
+	if (is_magic()) {
+		/* MagiC: Fselect straight away (handles 0-31 only, ours is 0) */
+		long m = 1L << tty_fd;
+		return Fselect(ms, &m, 0L, 0L) != 0;
+	}
+#endif
 	FD_ZERO(&fds);
 	FD_SET(tty_fd, &fds);
 	tv.tv_sec = ms / 1000;
@@ -2119,7 +2247,7 @@ static void completions(const char *word, int mode, strlist *out)
 		/* builtins and programs on PATH, executable extension dropped */
 		char pdir[256];
 		const char *path = getenv("PATH");
-		if (amiga_mode) amiga_complete_cmds(base, out);
+		if (meagre_mode) meagre_complete_cmds(base, out);
 		else for (i = 0; builtins[i].name; i++)
 			if (!strncmp(builtins[i].name, base, strlen(base))) ladd(out, xstrdup(builtins[i].name));
 		for (i = 0; i < n_alias; i++)
@@ -2327,7 +2455,7 @@ static int read_line(char *buf, int max)
 		return n;
 	}
 
-	if (title_ok && amiga_mode) amiga_title();
+	if (title_ok && meagre_mode) meagre_title();
 	else if (title_ok) {
 		char cwd[256], *home = getenv("HOME");
 		if (!getcwd(cwd, sizeof cwd)) strcpy(cwd, "msh");
@@ -2513,12 +2641,14 @@ static int hist_expand(const char *in, char *out, int max)
 }
 
 /* ------------------------------------------------------------------ */
-/* the AmigaDOS personality                                            */
+/* the MeagREDOS personality                                            */
 /* ------------------------------------------------------------------ */
-#include "amiga/core.c"
-#include "amiga/shell.c"
-#include "amiga/files.c"
-#include "amiga/system.c"
+#ifdef WITH_MEAGRE
+#include "meagre/core.c"
+#include "meagre/shell.c"
+#include "meagre/files.c"
+#include "meagre/system.c"
+#endif
 
 /* ------------------------------------------------------------------ */
 /* scripts and main                                                    */
@@ -2543,8 +2673,7 @@ static int run_file(const char *path, int quiet)
 
 static void usage(void)
 {
-	fprintf(stderr, "usage: msh [-i] [-A] [-c command] [script [args...]]\n"
-	                "       -A  AmigaDOS personality (also MSH_PERSONALITY=amiga)\n");
+	fprintf(stderr, "usage: " SHELL_NAME " [-i] [-c command] [script [args...]]\n");
 	exit(2);
 }
 
@@ -2556,11 +2685,10 @@ int main(int argc, char **argv)
 
 	for (i = 1; i < argc && argv[i][0] == '-'; i++) {
 		if (!strcmp(argv[i], "-i")) force_i = 1;
-		else if (!strcmp(argv[i], "-A")) amiga_mode = 1;
-		else if (!strcmp(argv[i], "-M")) amiga_mode = -1;
+		else if (!strcmp(argv[i], "-A") && meagre_mode) ;     /* accepted from older versions */
 		else if (!strcmp(argv[i], "-c") && i + 1 < argc) cmd = argv[++i];
 		else if (!strcmp(argv[i], "--")) { i++; break; }
-		else if (!strcmp(argv[i], "--version")) { puts("msh " VERSION); return 0; }
+		else if (!strcmp(argv[i], "--version")) { puts(SHELL_NAME " " VERSION); return 0; }
 		else usage();
 	}
 	pos_args = argv + i - 1;
@@ -2574,23 +2702,19 @@ int main(int argc, char **argv)
 			/* only if $SHELL is this shell (it may be a parent's bash) */
 			const char *sh = getenv("SHELL"), *b = sh, *p;
 			for (p = sh; *p; p++) if (*p == '/' || *p == '\\') b = p + 1;
-			if (!strncasecmp(b, "msh", 3) || !strncasecmp(b, "amsh", 4)) self_path = find_program(sh);
+			if (!strncasecmp(b, SHELL_NAME, 3)) self_path = find_program(sh);
 		}
-		if (!self_path) self_path = find_program("msh");
+		if (!self_path) self_path = find_program(SHELL_NAME);
 	}
 	shell_signals();
 	signal(SIGPIPE, SIG_DFL);
 	if (!getenv("PWD")) set_cwd_vars(0);
 
-	/* personality: -A, $MSH_PERSONALITY=amiga, or started as AMSH */
-	if (amiga_mode == 0) {
-		const char *pers = getenv("MSH_PERSONALITY"), *b = argv[0] ? argv[0] : "", *p;
-		for (p = b; *p; p++) if (*p == '/' || *p == '\\') b = p + 1;
-		if ((pers && !strcasecmp(pers, "amiga")) || !strncasecmp(b, "amsh", 4)) amiga_mode = 1;
-	}
-	if (amiga_mode < 0) amiga_mode = 0;
-	if (amiga_mode) {
-		amiga_init(argv[0] ? argv[0] : "msh");
+#ifdef WITH_MEAGRE
+	{
+		/* man looks at MeagREDOS pages (section a) first */
+		setenv("MSH_PERSONALITY", "meagre", 1);
+		meagre_init(argv[0] ? argv[0] : SHELL_NAME);
 		if (cmd) return a_run_line(cmd);
 		if (i < argc) {
 			str a;
@@ -2600,6 +2724,9 @@ int main(int argc, char **argv)
 			return a_execute_file(argv[i], a.s);
 		}
 	}
+#else
+	setenv("MSH_PERSONALITY", "mint", 1);
+#endif
 
 	if (cmd) return run_line(cmd);
 	if (i < argc) {
@@ -2634,7 +2761,9 @@ int main(int argc, char **argv)
 		setpgid(0, 0);
 		shell_pgid = getpgrp();
 		job_control = tcsetpgrp(tty_fd, shell_pgid) == 0 && tcgetpgrp(tty_fd) == shell_pgid;
-	} else if (interactive && getenv("MSTERM_PIPE")) {
+	} else if (interactive && (getenv("MSTERM_PIPE") || (is_magic() && getenv("MSTERM")))) {
+		/* (MagiC has no pseudo-terminals: an older MSTerm's "terminal"
+		 * there is a plain pipe too) */
 		use_editor = 2;            /* MSTerm safe mode: we edit, it forwards keys */
 	}
 #ifdef __MINT__
@@ -2648,17 +2777,18 @@ int main(int argc, char **argv)
 		const char *sl = getenv("SHLVL");
 		sprintf(lvl, "%d", sl ? atoi(sl) + 1 : 1);
 		setenv("SHLVL", lvl, 1);
-		setenv("SHELL", argv[0] && *argv[0] ? argv[0] : "msh", 0);
-		if (amiga_mode) {
-			const char *home = getenv("HOME");
-			/* history: $HOME\AMSH.HIS, else in SYS: */
-			if (home && *home) snprintf(hist_file, sizeof hist_file, "%s%sAMSH.HIS", home,
+		setenv("SHELL", argv[0] && *argv[0] ? argv[0] : SHELL_NAME, 1);
+#ifdef WITH_MEAGRE
+		{
+			/* history: $HOME\ASH.HIS, else in SYS: */
+			if (home && *home) snprintf(hist_file, sizeof hist_file, "%s%sASH.HIS", home,
 			                            (home[strlen(home) - 1] == '/' || home[strlen(home) - 1] == '\\') ? "" : "/");
-			else snprintf(hist_file, sizeof hist_file, "%sAMSH.HIS", a_base);
+			else snprintf(hist_file, sizeof hist_file, "%sASH.HIS", a_base);
 			load_history_file();
-			amiga_startup();
+			meagre_startup();
 			goto main_loop;
 		}
+#endif
 		/* start-up file (8.3 safe): first of $HOME\MSH.RC, $HOME/.mshrc
 		 * (for MiNT file systems with long names), MSH.RC next to MSH.TTP */
 		{
@@ -2696,7 +2826,9 @@ int main(int argc, char **argv)
 		load_history_file();
 	}
 
+#ifdef WITH_MEAGRE
 main_loop:
+#endif
 	for (;;) {
 		int n, h;
 		reap_jobs(interactive);
@@ -2711,7 +2843,7 @@ main_loop:
 			}
 			break;
 		}
-		if (amiga_mode) { strcpy(expanded, line); h = 0; }
+		if (meagre_mode) { strcpy(expanded, line); h = 0; }
 		else h = hist_expand(line, expanded, sizeof expanded);
 		if (h < 0) continue;
 		if (h > 0) { put(expanded); put("\n"); }
@@ -2727,14 +2859,20 @@ main_loop:
 			snprintf(t, sizeof t, "%.40s", s);
 			if (*t) set_title(t);
 		}
-		if (amiga_mode) {
+#ifdef WITH_MEAGRE
+		{
 			const char *s = expanded;
 			while (*s == ' ' || *s == '\t') s++;
 			if (*s) a_run_line(expanded);
-		} else run_line(expanded);
+		}
 	}
-	if (amiga_mode && interactive) printf("Process %d ending\n", a_cli_num);
-	leave(amiga_mode ? a_rc : last_status);
+	if (interactive) printf("Process %d ending\n", a_cli_num);
+	leave(a_rc);
+#else
+		run_line(expanded);
+	}
+	leave(last_status);
+#endif
 	return last_status;
 }
 

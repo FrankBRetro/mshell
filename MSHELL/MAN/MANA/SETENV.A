@@ -1,0 +1,17 @@
+.TH SETENV A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+SetEnv \- set or list global variables
+.SH TEMPLATE
+.B SetEnv
+NAME,SAVE/S,STRING/F
+.SH DESCRIPTION
+Sets a global variable: it goes into the environment of programs started from now on and into ENV:, so other shells see it. Without arguments, lists the environment. SAVE is accepted (ENV: is already kept on disk).
+.PP
+SetEnv is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBSetEnv ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+SetEnv EDITOR vi
+SetEnv
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

@@ -1,0 +1,18 @@
+.TH ALIAS A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Alias \- set or list aliases
+.SH TEMPLATE
+.B Alias
+NAME,STRING/F
+.SH DESCRIPTION
+Defines NAME as a short form of STRING. Typing NAME runs STRING; [] in STRING marks where the rest of the line goes, otherwise it is appended. With NAME only, shows that alias; with no arguments, lists all aliases. Aliases belong to the shell they are defined in; put them in SYS:S/Shell\-Startup to have them in every shell.
+.PP
+Alias is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBAlias ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Alias ll "List []"
+Alias xcopy "Copy CLONE []"
+Alias
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

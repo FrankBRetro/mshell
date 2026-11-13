@@ -1,0 +1,16 @@
+.TH UNSETENV A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+UnSetEnv \- remove a global variable
+.SH TEMPLATE
+.B UnSetEnv
+NAME,SAVE/S
+.SH DESCRIPTION
+Removes a global variable.
+.PP
+UnSetEnv is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBUnSetEnv ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+UnSetEnv EDITOR
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

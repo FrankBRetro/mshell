@@ -1,0 +1,18 @@
+.TH SKIP A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Skip \- jump to a LAB in a script
+.SH TEMPLATE
+.B Skip
+LABEL,BACK/S
+.SH DESCRIPTION
+In a script, continues after LAB LABEL further down (or from the start with BACK). Without a label, continues after the next ENDSKIP. Open IF blocks are left.
+.PP
+Skip is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBSkip ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Skip done
+Echo "not shown"
+Lab done
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

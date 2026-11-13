@@ -1,4 +1,4 @@
-.TH ED A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH ED A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 Ed \- edit a file ($EDITOR or vi)
 .SH TEMPLATE
@@ -7,12 +7,12 @@ FROM/A,SIZE/N,WITH/K,WINDOW/K,TABS/N,WIDTH=COLS/N,HEIGHT=ROWS/N
 .SH DESCRIPTION
 Edits a file with the editor in $EDITOR, or vi.
 .PP
-Ed is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBEd ?\fR shows the template and asks for the arguments.
+Ed is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBEd ?\fR shows the template and asks for the arguments.
 .SH ON MiNT
-The Amiga's own Ed screen editor is not provided.
+The MeagRE's own Ed screen editor is not provided.
 .SH EXAMPLE
 .nf
 Ed S:Shell\-Startup
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

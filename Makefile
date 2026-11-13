@@ -4,24 +4,27 @@
 #
 # MSH tools for MultiTOS / MiNT
 #
-#   make                    build everything straight into ATARI/
+#   make                    build everything straight into MSHELL/
 #   make OUT=/path/MSHELL   ... somewhere else, e.g. a Hatari GEMDOS drive
 #   make host               build the shell and commands natively (for
 #                           testing on Linux/macOS; MSTERM needs GEM)
 #   make clean
 #
 # The install tree uses TOS 8.3 upper-case names throughout and is meant
-# to be copied to the Atari as C:\MSHELL\ATARI (MSTERM.INF assumes that path):
+# to be copied to the Atari as C:\APPS\MSHELL (MSTERM.INF assumes that path):
 #
 #   $(OUT)/MSTERM.PRG    GEM console
-#   $(OUT)/MSTERM.INF    settings: PATH=C:\MSHELL\ATARI\BIN, MANPATH=C:\MSHELL\ATARI\MAN
-#   $(OUT)/MSH.TTP       shell
-#   $(OUT)/MSH.RC        start-up file (bash-like personality)
-#   $(OUT)/S/SHELL-ST    Shell-Startup (AmigaDOS personality)
-#   $(OUT)/ENV/          global variables of the AmigaDOS personality
+#   $(OUT)/MSTERM*.RSC   its menus and dialogs (English; DE, FR, IT, ES)
+#   $(OUT)/MCPU.PRG      CPU time accounting under MagiC (AUTO folder or start it)
+#   $(OUT)/MSTERM.INF    settings: PATH=C:\APPS\MSHELL\BIN, MANPATH=C:\APPS\MSHELL\MAN
+#   $(OUT)/MSH.TTP       bash-like shell
+#   $(OUT)/MSH.RC        start-up file of MSH
+#   $(OUT)/ASH.TTP       MeagREDOS shell
+#   $(OUT)/S/SHELL-ST    Shell-Startup of ASH
+#   $(OUT)/ENV/          global variables of ASH
 #   $(OUT)/BIN/*.TTP     the commands
 #   $(OUT)/MAN/MAN1/*.1  manual pages
-#   $(OUT)/MAN/MANA/*.A  manual pages of the AmigaDOS commands (8.3 names)
+#   $(OUT)/MAN/MANA/*.A  manual pages of the MeagREDOS commands (8.3 names)
 #
 # Needs: m68k-atari-mint-gcc, MiNTLib and GEMlib (GNU make).
 
@@ -30,16 +33,16 @@ CFLAGS  = -O2 -fomit-frame-pointer -Wall
 LDFLAGS = -s
 GEMLIB  = -lgem
 
-OUT     = ATARI
+OUT     = MSHELL
 BIN     = $(OUT)/BIN
 MAN     = $(OUT)/MAN/MAN1
 MANA    = $(OUT)/MAN/MANA
 C       = src/cmds
-AMIGA   = $(wildcard src/shell/amiga/*.c)
+MEAGRE  = $(wildcard src/shell/meagre/*.c)
 
 # commands made from one source file
 SIMPLE  = cp rm mv ls cat echo pwd mkdir chmod du df grep xargs cd man less \
-          find sort uniq cut time vi
+          find sort uniq cut time vi selftest
 # commands that use the compression library
 ZTOOLS  = gzip tar zip
 # commands that read the process table
@@ -56,18 +59,36 @@ TOOLS   = $(foreach t,$(SIMPLE) $(ZTOOLS) $(PTOOLS),$(BIN)/$(call uc,$(t)).TTP) 
 PAGES   = $(foreach p,$(wildcard man/man1/*.1),$(MAN)/$(call uc,$(notdir $(p))))
 APAGES  = $(foreach p,$(wildcard man/mana/*.a),$(MANA)/$(call uc8,$(basename $(notdir $(p)))).A)
 
-all: $(OUT)/LICENSE $(OUT)/MSTERM.PRG $(OUT)/MSH.TTP $(OUT)/MSH.RC $(OUT)/MSTERM.INF $(OUT)/S/SHELL-ST \
+RSCS    = $(OUT)/MSTERM.RSC $(OUT)/MSTERMDE.RSC $(OUT)/MSTERMFR.RSC $(OUT)/MSTERMIT.RSC $(OUT)/MSTERMES.RSC
+
+all: $(OUT)/LICENSE $(OUT)/MSTERM.PRG $(OUT)/MCPU.PRG $(RSCS) $(OUT)/MSH.TTP $(OUT)/ASH.TTP $(OUT)/MSH.RC $(OUT)/MSTERM.INF $(OUT)/S/SHELL-ST \
      $(OUT)/ENV $(TOOLS) $(PAGES) $(APAGES)
 
 $(OUT) $(BIN) $(MAN) $(MANA) $(OUT)/S $(OUT)/ENV:
 	mkdir -p $@
 
 # --- programs ------------------------------------------------------------
-$(OUT)/MSTERM.PRG: src/term/msterm.c src/term/font6x8.c | $(OUT)
+$(OUT)/MSTERM.PRG: src/term/msterm.c src/term/font6x8.c src/term/msterm_r.h | $(OUT)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ src/term/msterm.c src/term/font6x8.c $(GEMLIB)
 
-$(OUT)/MSH.TTP: src/shell/msh.c $(AMIGA) $(C)/procinfo.c $(C)/procinfo.h | $(OUT)
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ src/shell/msh.c $(C)/procinfo.c $(GEMLIB)
+# MSTerm's menus and dialogs: one resource file per language (English,
+# German, French, Italian, Spanish), laid out and checked against the
+# AES limits by tools/mkrsc.py, which also writes src/term/msterm_r.h
+$(OUT)/MSTERM.RSC: tools/mkrsc.py | $(OUT)
+	python3 tools/mkrsc.py $(OUT) src/term
+$(filter-out $(OUT)/MSTERM.RSC,$(RSCS)) src/term/msterm_r.h: $(OUT)/MSTERM.RSC ;
+
+# MCPU.PRG: CPU time accounting for MagiC (resident; read by ps and top)
+$(OUT)/MCPU.PRG: src/cpu/mcpu.c $(C)/mcpu.h | $(OUT)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ src/cpu/mcpu.c
+
+# MSH.TTP and ASH.TTP come from the same shell source; ASH adds the
+# MeagREDOS commands in src/shell/meagre/ (-DWITH_MEAGRE)
+$(OUT)/MSH.TTP: src/shell/msh.c $(C)/tosproc.h | $(OUT)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ src/shell/msh.c $(GEMLIB)
+
+$(OUT)/ASH.TTP: src/shell/msh.c $(C)/tosproc.h $(MEAGRE) $(C)/procinfo.c $(C)/procinfo.h $(C)/mcpu.h | $(OUT)
+	$(CC) $(CFLAGS) -DWITH_MEAGRE $(LDFLAGS) -o $@ src/shell/msh.c $(C)/procinfo.c $(GEMLIB)
 
 $(OUT)/S/SHELL-ST: S/SHELL-ST | $(OUT)/S
 	cp S/SHELL-ST $@
@@ -78,23 +99,23 @@ $(OUT)/LICENSE: LICENSE | $(OUT)
 $(OUT)/MSH.RC: msh.rc | $(OUT)
 	cp msh.rc $@
 
-# replaced unless MSTerm has saved its own settings in it (FONT= line)
-$(OUT)/MSTERM.INF: msterm.inf | $(OUT)
-	grep -q '^FONT=' $@ 2>/dev/null || cp msterm.inf $@
+# only installed when there is none: after that it holds your settings
+$(OUT)/MSTERM.INF: | $(OUT)
+	test -f $@ || cp msterm.inf $@
 
 # --- commands ------------------------------------------------------------
 define SIMPLE_RULE
-$(BIN)/$(call uc,$(1)).TTP: $(C)/$(1).c $(C)/common.h | $(BIN)
+$(BIN)/$(call uc,$(1)).TTP: $(C)/$(1).c $(C)/common.h $(C)/tosproc.h | $(BIN)
 	$$(CC) $$(CFLAGS) $$(LDFLAGS) -o $$@ $(C)/$(1).c
 endef
 
 define ZTOOL_RULE
-$(BIN)/$(call uc,$(1)).TTP: $(C)/$(1).c $(C)/zlite.c $(C)/zlite.h $(C)/archutil.h $(C)/common.h | $(BIN)
+$(BIN)/$(call uc,$(1)).TTP: $(C)/$(1).c $(C)/zlite.c $(C)/zlite.h $(C)/archutil.h $(C)/common.h $(C)/tosproc.h | $(BIN)
 	$$(CC) $$(CFLAGS) $$(LDFLAGS) -o $$@ $(C)/$(1).c $(C)/zlite.c
 endef
 
 define PTOOL_RULE
-$(BIN)/$(call uc,$(1)).TTP: $(C)/$(1).c $(C)/procinfo.c $(C)/procinfo.h $(C)/common.h | $(BIN)
+$(BIN)/$(call uc,$(1)).TTP: $(C)/$(1).c $(C)/procinfo.c $(C)/procinfo.h $(C)/mcpu.h $(C)/common.h $(C)/tosproc.h | $(BIN)
 	$$(CC) $$(CFLAGS) $$(LDFLAGS) -o $$@ $(C)/$(1).c $(C)/procinfo.c
 endef
 
@@ -120,7 +141,7 @@ $(MANA)/$(call uc8,$(basename $(notdir $(1)))).A: $(1) | $(MANA)
 endef
 $(foreach p,$(wildcard man/mana/*.a),$(eval $(call APAGE_RULE,$(p))))
 
-# the AmigaDOS pages are made from the command table: python3 tools/mkamigaman.py
+# the MeagREDOS pages are made from the command table: python3 tools/mkmeagreman.py
 
 # --- native test build ---------------------------------------------------
 HOSTCC     = cc
@@ -128,7 +149,8 @@ HOSTCFLAGS = -O2 -Wall -Wno-unused-result
 
 host:
 	mkdir -p host
-	$(HOSTCC) $(HOSTCFLAGS) -o host/msh src/shell/msh.c $(C)/procinfo.c
+	$(HOSTCC) $(HOSTCFLAGS) -o host/msh src/shell/msh.c
+	$(HOSTCC) $(HOSTCFLAGS) -DWITH_MEAGRE -o host/ash src/shell/msh.c $(C)/procinfo.c
 	for t in $(SIMPLE); do $(HOSTCC) $(HOSTCFLAGS) -o host/$$t $(C)/$$t.c || exit 1; done
 	for t in $(ZTOOLS); do $(HOSTCC) $(HOSTCFLAGS) -o host/$$t $(C)/$$t.c $(C)/zlite.c || exit 1; done
 	for t in $(PTOOLS); do $(HOSTCC) $(HOSTCFLAGS) -o host/$$t $(C)/$$t.c $(C)/procinfo.c || exit 1; done

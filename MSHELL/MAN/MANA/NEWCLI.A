@@ -1,0 +1,16 @@
+.TH NEWCLI A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+NewCLI \- open a new shell (MSTerm tab)
+.SH TEMPLATE
+.B NewCLI
+WINDOW,FROM
+.SH DESCRIPTION
+Opens a new shell in a new MSTerm tab.
+.PP
+NewCLI is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBNewCLI ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+NewCLI
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

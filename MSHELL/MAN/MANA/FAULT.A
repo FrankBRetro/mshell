@@ -1,0 +1,16 @@
+.TH FAULT A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Fault \- explain error numbers
+.SH TEMPLATE
+.B Fault
+/N/M
+.SH DESCRIPTION
+Explains MeagREDOS error numbers.
+.PP
+Fault is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBFault ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Fault 205 216
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

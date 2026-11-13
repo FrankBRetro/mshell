@@ -320,13 +320,9 @@ static int run_cmd(char **argv)
 	int st;
 	if (!prog) { fprintf(stderr, "find: %s: command not found\n", argv[0]); errors = 1; return 0; }
 	fflush(stdout);
-	pid = vfork();
-	if (pid == 0) {
-		execv(prog, argv);
-		_exit(127);
-	}
-	if (pid < 0) { perror("find: fork"); errors = 1; return 0; }
-	while (waitpid(pid, &st, 0) < 0 && errno == EINTR) ;
+	(void)pid;
+	st = tp_run_wait(prog, argv);           /* vfork + exec, or Pexec under MagiC */
+	if (st < 0) { perror("find: exec"); errors = 1; return 0; }
 	return WIFEXITED(st) && WEXITSTATUS(st) == 0;
 }
 

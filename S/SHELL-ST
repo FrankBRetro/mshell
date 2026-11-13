@@ -1,4 +1,4 @@
-; Shell-Startup - run by every new AmigaDOS-style shell (msh -A).
+; Shell-Startup - run by every new MeagREDOS shell (ASH.TTP).
 ; It lives in SYS:S (the S folder next to MSH.TTP); on TOS drives the
 ; name "Shell-Startup" is shortened to SHELL-ST.
 ;

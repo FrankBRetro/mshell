@@ -1,0 +1,46 @@
+diff --git a/kernel/dos/dev_pipe.s b/kernel/dos/dev_pipe.s
+index 5a3395c..ea4e0c8 100644
+--- a/kernel/dos/dev_pipe.s
++++ b/kernel/dos/dev_pipe.s
+@@ -133,13 +133,21 @@ upipe_open:
+ *
+ 
+ upipe_close:
+- movem.l  a4/a5/a6,-(sp)
++ movem.l  a3/a4/a5/a6,-(sp)
++ move.l   a0,a3                    ; FD, der geschlossen wird
+  move.l   fd_multi1(a0),a5
+  move.l   fd_xdata(a5),a4          ; UPIPE *
+ 
+  lea      upipe_pipe(a4),a6        ; PIPE *
+  bsr      pipe_wakeup              ; falls jemand noch wartet!
+ _upipe_close:
++* dosdev_close ruft uns bei JEDEM Schliessen auf, auch wenn der FD
++* durch Fdup/Fforce/Pexec noch weitere Referenzen hat. Der Pipe-
++* Zaehler zaehlt aber nur die Fopen()s: also nur beim letzten
++* Schliessen des FD herunterzaehlen, sonst wird die Pipe freigegeben,
++* obwohl sie noch benutzt wird.
++ cmpi.w   #1,fd_refcnt(a3)
++ bgt.b    upc_ok                   ; FD bleibt noch offen
+  subq.w   #1,upipe_refcnt(a4)      ; == bipipe_refcnt
+  bgt.b    upc_ok                   ; Referenzzaehler noch nicht 0
+  move.l   a4,a0
+@@ -164,7 +172,7 @@ _upipe_close:
+ upc_ok:
+  moveq    #0,d0
+ upc_ende:
+- movem.l  (sp)+,a4/a5/a6
++ movem.l  (sp)+,a3/a4/a5/a6
+  rts
+ 
+ 
+@@ -541,7 +549,8 @@ bipop_eaccdn:
+ *
+ 
+ bipipe_close:
+- movem.l  a4/a5/a6,-(sp)
++ movem.l  a3/a4/a5/a6,-(sp)
++ move.l   a0,a3                    ; FD, der geschlossen wird
+  move.l   fd_multi1(a0),a5
+  move.l   fd_xdata(a5),a4          ; UPIPE *
+ 

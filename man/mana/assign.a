@@ -1,4 +1,4 @@
-.TH ASSIGN A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH ASSIGN A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 Assign \- logical device names
 .SH TEMPLATE
@@ -7,9 +7,9 @@ NAME,TARGET/M,LIST/S,EXISTS/S,DISMOUNT/S,DEFER/S,PATH/S,ADD/S,REMOVE/S,VOLS/S,DI
 .SH DESCRIPTION
 Gives a directory a logical device name, so NAME: can be used in any path. Without arguments (or with LIST) shows volumes, assigned directories and devices. ASSIGN NAME: on its own removes an assign. ADD adds another directory to a multi\-directory assign, REMOVE takes one away, EXISTS tests whether NAME is assigned (return code 5 if not). DEFER and PATH skip the check that the directory exists.
 .PP
-Assign is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBAssign ?\fR shows the template and asks for the arguments.
+Assign is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBAssign ?\fR shows the template and asks for the arguments.
 .SH ON MiNT
-Assigns are kept in ASSIGN.LST in the MSHELL folder, so every shell sees them, and they survive a reboot (on the Amiga they did not). Single\-letter names are drives (C: is drive C) and can't be assigned; when there is no drive S:, L: or T:, those names mean SYS:S (scripts), SYS:L and RAM: as on the Amiga. Built in are SYS: (the MSHELL folder), ENV: and ENVARC: (SYS:ENV), RAM: (the temporary folder), DF0: DF1: (drives A: B:) and DH0: DH1: ... (drives C: D: ...). A volume name (disk label) followed by a colon also works.
+Assigns are kept in ASSIGN.LST in the MSHELL folder, so every shell sees them, and they survive a reboot (on the MeagRE they did not). Single\-letter names are drives (C: is drive C) and can't be assigned; when there is no drive S:, L: or T:, those names mean SYS:S (scripts), SYS:L and RAM: as on the MeagRE. Built in are SYS: (the MSHELL folder), ENV: and ENVARC: (SYS:ENV), RAM: (the temporary folder), DF0: DF1: (drives A: B:) and DH0: DH1: ... (drives C: D: ...). A volume name (disk label) followed by a colon also works.
 .SH EXAMPLE
 .nf
 Assign WORK: C:\ePROJECTS
@@ -18,4 +18,4 @@ Assign WORK:
 Assign EXISTS WORK:
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

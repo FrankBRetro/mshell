@@ -1,4 +1,4 @@
-.TH PUSHCD A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH PUSHCD A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 PushCD \- save the directory and change to DIR
 .SH TEMPLATE
@@ -7,11 +7,11 @@ DIR
 .SH DESCRIPTION
 Saves the current directory on a stack and changes to DIR. POPCD comes back, SWAPCD swaps.
 .PP
-PushCD is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBPushCD ?\fR shows the template and asks for the arguments.
+PushCD is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBPushCD ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 PushCD RAM:
 PopCD
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

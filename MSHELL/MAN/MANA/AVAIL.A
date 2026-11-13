@@ -1,0 +1,17 @@
+.TH AVAIL A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Avail \- free memory
+.SH TEMPLATE
+.B Avail
+CHIP/S,FAST/S,TOTAL/S,FLUSH/S
+.SH DESCRIPTION
+Shows free memory. chip is ST RAM, fast is TT or other alternate RAM. CHIP, FAST or TOTAL print just that number of free bytes.
+.PP
+Avail is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBAvail ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Avail
+Avail TOTAL
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

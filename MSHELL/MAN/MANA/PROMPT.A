@@ -1,0 +1,17 @@
+.TH PROMPT A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Prompt \- set the prompt (%N %S %R)
+.SH TEMPLATE
+.B Prompt
+PROMPT
+.SH DESCRIPTION
+Sets the prompt. %N is the CLI number, %S the current directory, %R the last return code. Without an argument, the default "%N.%S> ".
+.PP
+Prompt is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBPrompt ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Prompt "%N.%S> "
+Prompt "%R %S> "
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

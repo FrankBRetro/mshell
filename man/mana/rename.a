@@ -1,4 +1,4 @@
-.TH RENAME A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH RENAME A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 Rename \- rename files
 .SH TEMPLATE
@@ -7,7 +7,7 @@ FROM/A/M,TO=AS/A,QUIET/S
 .SH DESCRIPTION
 Renames a file or directory, or moves files into a directory on the same drive.
 .PP
-Rename is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBRename ?\fR shows the template and asks for the arguments.
+Rename is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBRename ?\fR shows the template and asks for the arguments.
 .SH ON MiNT
 MOVE also moves to other drives.
 .SH EXAMPLE
@@ -16,4 +16,4 @@ Rename old.txt AS new.txt
 Rename #?.c TO src
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

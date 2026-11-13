@@ -1,0 +1,19 @@
+.TH RENAME A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Rename \- rename files
+.SH TEMPLATE
+.B Rename
+FROM/A/M,TO=AS/A,QUIET/S
+.SH DESCRIPTION
+Renames a file or directory, or moves files into a directory on the same drive.
+.PP
+Rename is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBRename ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+MOVE also moves to other drives.
+.SH EXAMPLE
+.nf
+Rename old.txt AS new.txt
+Rename #?.c TO src
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

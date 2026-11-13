@@ -1,4 +1,4 @@
-.TH ICONX A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH ICONX A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 IconX \- run a script
 .SH TEMPLATE
@@ -7,10 +7,10 @@ FILE/A
 .SH DESCRIPTION
 Runs a script, as IconX did for Workbench icons.
 .PP
-IconX is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBIconX ?\fR shows the template and asks for the arguments.
+IconX is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBIconX ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 IconX S:Start\-Work
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

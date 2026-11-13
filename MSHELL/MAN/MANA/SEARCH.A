@@ -1,0 +1,18 @@
+.TH SEARCH A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Search \- search files for text
+.SH TEMPLATE
+.B Search
+FROM/M,SEARCH/A,ALL/S,NONUM/S,QUIET/S,QUICK/S,FILE/S,PATTERN/S
+.SH DESCRIPTION
+Searches files (default: the current directory) for a text and prints the matching lines with their numbers. ALL searches sub\-directories, NONUM leaves out the line numbers, QUIET prints only the names of matching files, FILE searches the file names instead, PATTERN treats SEARCH as a pattern. Return code 5 if nothing was found.
+.PP
+Search is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBSearch ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Search #?.c printf
+Search WORK: "TODO" ALL
+Search WORK: #?.txt FILE PATTERN ALL
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

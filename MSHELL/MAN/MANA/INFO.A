@@ -1,0 +1,17 @@
+.TH INFO A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Info \- disk information
+.SH TEMPLATE
+.B Info
+DEVICE
+.SH DESCRIPTION
+Shows the drives with size, used and free space and the volume name. Floppies are shown when asked for (INFO DF0:).
+.PP
+Info is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBInfo ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Info
+Info A:
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

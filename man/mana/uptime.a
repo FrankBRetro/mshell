@@ -1,4 +1,4 @@
-.TH UPTIME A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH UPTIME A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 Uptime \- time since the system started
 .SH TEMPLATE
@@ -7,10 +7,10 @@ Uptime \- time since the system started
 .SH DESCRIPTION
 Shows how long the system has been running.
 .PP
-Uptime is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBUptime ?\fR shows the template and asks for the arguments.
+Uptime is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBUptime ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 Uptime
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

@@ -24,6 +24,8 @@ static int sort_by = SORT_CPU;
 static int vt52;
 static struct termios saved;
 static int raw_on;
+static int pipe_term;      /* MSTerm without a pseudo-terminal (MagiC, safe mode):
+                            * the screen and the keys come through pipes */
 
 typedef struct { int pid; unsigned long ticks; } sample;
 static sample *prev;
@@ -191,6 +193,21 @@ static void show(int batch, double elapsed, int first)
 /* wait up to secs for a key; returns the key or 0 */
 static int wait_key(double secs)
 {
+#ifdef __MINT__
+	if (pipe_term) {
+		/* the keys come down a pipe: poll it (MagiC's Fselect only sleeps
+		 * safely without handles) */
+		long waited = 0, ms = (long)(secs * 1000);
+		for (;;) {
+			unsigned char c;
+			if (Finstat(0) > 0 && read(0, &c, 1) == 1) return c;
+			if (waited >= ms) return 0;
+			Fselect(50, 0L, 0L, 0L);
+			waited += 50;
+		}
+	}
+#endif
+{
 	fd_set fds;
 	struct timeval tv;
 	unsigned char c;
@@ -200,6 +217,7 @@ static int wait_key(double secs)
 	tv.tv_usec = (long)((secs - (long)secs) * 1e6);
 	if (select(1, &fds, 0, 0, &tv) > 0 && read(0, &c, 1) == 1) return c;
 	return 0;
+}
 }
 
 static void usage(void)
@@ -229,8 +247,18 @@ int main(int argc, char **argv)
 		} else usage();
 	}
 	if (delay < 0.2) delay = 0.2;
-	if (!isatty(1)) batch = 1;
-	if (!batch) { raw_mode(1); fputs(vt52 ? "\033f" : "\033[?25l", stdout); }
+	if (!isatty(1)) {
+		/* not a terminal - unless it is MSTerm's pipe, which is one too */
+		struct stat st;
+		if (getenv("MSTERM") && fstat(1, &st) == 0 && S_ISFIFO(st.st_mode)
+		    && fstat(0, &st) == 0 && S_ISFIFO(st.st_mode)) pipe_term = 1;
+		else batch = 1;
+	}
+	if (!batch) {
+		raw_mode(1);
+		if (pipe_term) fputs("\033]777;raw\007", stdout);   /* MSTerm: send keys as typed */
+		fputs(vt52 ? "\033f" : "\033[?25l", stdout);
+	}
 
 	/* first sample to have a baseline for %CPU */
 	last = now_secs();
@@ -259,6 +287,7 @@ int main(int argc, char **argv)
 	}
 	if (!batch) {
 		fputs(vt52 ? "\033e" : "\033[?25h", stdout);
+		if (pipe_term) fputs("\033]777;cooked\007", stdout);
 		fflush(stdout);
 		raw_mode(0);
 	}

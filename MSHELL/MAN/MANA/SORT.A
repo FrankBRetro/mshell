@@ -1,0 +1,19 @@
+.TH SORT A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Sort \- sort the lines of a file
+.SH TEMPLATE
+.B Sort
+FROM/A,TO/A,COLSTART/K/N,CASE/S,NUMERIC/S
+.SH DESCRIPTION
+Sorts the lines of FROM into TO, without regard to case unless CASE is given. COLSTART n sorts on the text from column n; NUMERIC sorts numbers by value.
+.PP
+Sort is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBSort ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+The Unix sort program is still there under its full name when you need a filter.
+.SH EXAMPLE
+.nf
+Sort names TO names.sorted
+Sort scores TO top NUMERIC
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

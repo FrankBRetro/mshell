@@ -1,0 +1,17 @@
+.TH TYPE A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Type \- show the contents of files
+.SH TEMPLATE
+.B Type
+FROM/A/M,TO/K,OPT/K,HEX/S,NUMBER/S
+.SH DESCRIPTION
+Shows the contents of files. HEX (OPT H) shows a hex dump, NUMBER (OPT N) numbers the lines. TO writes to a file.
+.PP
+Type is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBType ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Type readme.txt
+Type prog.ttp HEX
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

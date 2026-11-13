@@ -1,4 +1,4 @@
-.TH JOBS A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH JOBS A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 Jobs \- list background jobs
 .SH TEMPLATE
@@ -7,12 +7,12 @@ OPT/F
 .SH DESCRIPTION
 Lists the background jobs (started with RUN, or stopped with ^Z). \-l adds process numbers.
 .PP
-Jobs is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBJobs ?\fR shows the template and asks for the arguments.
+Jobs is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBJobs ?\fR shows the template and asks for the arguments.
 .SH ON MiNT
-Not an AmigaDOS command.
+Not an MeagREDOS command.
 .SH EXAMPLE
 .nf
 Jobs
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

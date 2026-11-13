@@ -1,0 +1,19 @@
+.TH ECHO A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Echo \- print text
+.SH TEMPLATE
+.B Echo
+/M,NOLINE/S,FIRST/K/N,LEN/K/N,TO/K
+.SH DESCRIPTION
+Prints its arguments, separated by spaces. NOLINE leaves out the newline. FIRST n starts at the n\-th character, LEN n prints n characters (LEN alone: the last n). TO writes to a file. In quoted strings *N is a newline, *E is ESC and *" a quote.
+.PP
+Echo is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBEcho ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Echo "Hello"
+Echo "Two*Nlines"
+Echo abcdef FIRST 2 LEN 3
+Echo "*EE" NOLINE
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

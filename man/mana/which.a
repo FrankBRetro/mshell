@@ -1,4 +1,4 @@
-.TH WHICH A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH WHICH A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 Which \- where a command comes from
 .SH TEMPLATE
@@ -7,11 +7,11 @@ FILE/A,NORES/S,RES/S,ALL/S
 .SH DESCRIPTION
 Shows where a command comes from: INTERNAL (part of the shell), RES (a built\-in resident command) or the program file. ALL shows every match; RES and NORES look only at resident commands or only at files.
 .PP
-Which is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBWhich ?\fR shows the template and asks for the arguments.
+Which is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBWhich ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 Which List
 Which grep
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

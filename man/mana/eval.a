@@ -1,4 +1,4 @@
-.TH EVAL A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH EVAL A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 Eval \- integer arithmetic
 .SH TEMPLATE
@@ -7,7 +7,7 @@ VALUE1/A,OP,VALUE2/M,TO/K,LFORMAT/K
 .SH DESCRIPTION
 Integer arithmetic. Operators: + \- * / mod & | xor eqv << >> lsh rsh and the prefixes \- ~ not; parentheses group. Numbers may be decimal, hex (0x1F or #x1F), octal (#17) or a character ('a). LFORMAT formats the result: %N decimal, %X hex, %O octal, %C character, *N newline. TO writes to a file.
 .PP
-Eval is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBEval ?\fR shows the template and asks for the arguments.
+Eval is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBEval ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 Eval 3 + 4 * 2
@@ -15,4 +15,4 @@ Eval 0x1F LFORMAT="%N*N"
 Set n `Eval $n + 1`
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

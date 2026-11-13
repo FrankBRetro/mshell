@@ -1,0 +1,16 @@
+.TH UNSET A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+UnSet \- remove a local variable
+.SH TEMPLATE
+.B UnSet
+NAME
+.SH DESCRIPTION
+Removes a local variable.
+.PP
+UnSet is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBUnSet ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+UnSet count
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

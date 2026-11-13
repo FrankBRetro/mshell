@@ -1,0 +1,54 @@
+.TH SELFTEST 1 "November 2026" "MSH tools" "User Commands"
+.SH NAME
+selftest \- check that every MSHELL command starts and works
+.SH SYNOPSIS
+.B selftest
+[\fB\-kv\fR] [\fB\-l\fR \fIlogfile\fR] [\fIcommand\fR...]
+.SH DESCRIPTION
+.B selftest
+runs each MSHELL command once or twice with simple arguments, in a
+scratch folder with a few small files, and checks its exit code, a piece
+of its output and any file it should make or remove.  It also runs
+\fBmsh\fR and \fBash\fR with \fB\-c\fR: a builtin, an external command,
+a pipeline and a redirection.  Each test prints \fBok\fR or \fBFAIL\fR
+with the reason and the first lines of the output; a summary follows.
+.PP
+With command names, only those commands' tests run
+(\fBselftest ls msh\fR).
+.PP
+The scratch folder is \fBSTEST.TMP\fR in \fB$TMPDIR\fR, \fB$TMP\fR,
+\fB$TEMP\fR or the current folder, and is removed afterwards.
+The commands are taken from \fBselftest\fR's own folder (\fBBIN\fR), the
+shells from the folder above it, then from \fB$PATH\fR.
+.SH THE LOG
+Every step goes to \fBSELFTEST.LOG\fR in the current folder.  The log is
+opened and closed again for each line, so after a crash or a hang its
+last line shows how far it got: a \fBRUN\fR line with no \fBok\fR or
+\fBFAIL\fR after it names the command that crashed or hung, with the
+program file that was started.
+.SH OPTIONS
+.TP
+.B \-k
+keep the scratch folder, to look at what the commands made
+.TP
+.B \-v
+show the output of every test, not only of the failed ones
+.TP
+\fB\-l\fR \fIlogfile\fR
+log to this file instead; \fB\-l \-\fR for no log
+.SH EXIT STATUS
+The number of failed tests: 0 when everything passed.
+.SH EXAMPLES
+.TP
+.B selftest
+test everything
+.TP
+.B selftest \-v ps top
+the process commands only, showing their output
+.SH NOTES
+\fBvi\fR is only checked to start: without a terminal it refuses with
+exit code 1, which is what the test expects.  \fBless\fR, \fBman\fR and
+\fBtop\fR write plainly when their output isn't a terminal.
+.SH SEE ALSO
+.BR msh (1),
+.BR ash (1)

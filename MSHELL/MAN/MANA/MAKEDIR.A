@@ -1,0 +1,17 @@
+.TH MAKEDIR A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+MakeDir \- make directories
+.SH TEMPLATE
+.B MakeDir
+NAME/M/A,ALL/S
+.SH DESCRIPTION
+Makes directories. ALL also makes the missing parents.
+.PP
+MakeDir is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBMakeDir ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+MakeDir WORK:new
+MakeDir a/b/c ALL
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

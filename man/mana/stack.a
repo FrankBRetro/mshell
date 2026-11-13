@@ -1,4 +1,4 @@
-.TH STACK A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH STACK A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 Stack \- show or set the stack size
 .SH TEMPLATE
@@ -7,10 +7,10 @@ SIZE/N
 .SH DESCRIPTION
 Shows or sets the stack size. MiNT programs have their stack size built in, so the value is only remembered, for scripts that set it.
 .PP
-Stack is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBStack ?\fR shows the template and asks for the arguments.
+Stack is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBStack ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 Stack 20000
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

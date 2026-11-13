@@ -1,0 +1,17 @@
+.TH BREAK A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Break \- send a break (^C) to a process
+.SH TEMPLATE
+.B Break
+PROCESS/A/N,ALL/S,C/S,D/S,E/S,F/S
+.SH DESCRIPTION
+Sends a break to process PROCESS (a number from STATUS). C (the default) sends ^C (SIGINT), D sends SIGQUIT, E and F send SIGUSR1 and SIGUSR2.
+.PP
+Break is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBBreak ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Run Wait 100
+Break 23
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

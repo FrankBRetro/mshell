@@ -1,4 +1,4 @@
-.TH LIST A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH LIST A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 List \- list files with details
 .SH TEMPLATE
@@ -7,7 +7,7 @@ DIR/M,P=PAT/K,KEYS/S,DATES/S,NODATES/S,TO/K,SUB/K,SINCE/K,UPTO/K,QUICK/S,BLOCK/S
 .SH DESCRIPTION
 Lists files with their size, protection bits, date and time, and file notes. DIR may be directories, files or patterns. P/PAT shows only names matching a pattern, SUB names containing a text, SINCE and UPTO limit the dates, FILES and DIRS the kind. ALL lists sub\-directories too. QUICK lists names only, NOHEAD leaves out the header and footer, DATES shows dates as dd\-mmm\-yy instead of Today/Yesterday/weekday, NODATES leaves them out, BLOCK shows sizes in blocks, KEYS the file numbers. TO writes to a file. LFORMAT gives the format of each line: %N name, %L length, %D date, %T time, %A protection, %C comment, %B blocks, %K key, %P directory, %F full name, %E extension, %M name without extension.
 .PP
-List is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBList ?\fR shows the template and asks for the arguments.
+List is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBList ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 List
@@ -16,4 +16,4 @@ List WORK: ALL FILES
 List LFORMAT="Copy %N TO RAM:"  >RAM:script
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

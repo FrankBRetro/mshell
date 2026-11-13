@@ -32,6 +32,11 @@
 #include <gem.h>
 #include <osbind.h>
 #include <mintbind.h>
+#include <mint/basepage.h>          /* _base: MagiC pipe workaround */
+#include "msterm_r.h"                /* resource numbers (tools/mkrsc.py) */
+#ifndef OF_HIDETREE
+#define OF_HIDETREE 0x0080
+#endif
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -109,6 +114,8 @@ typedef struct session {
 	int used;
 	struct win *win;
 	char title[40];
+	char kind[12];                /* the shell: MSH, ASH or the own program's name */
+	int mcol;                     /* this tab uses the MeagRE colours */
 	int activity;                 /* output while not the visible tab */
 
 	/* text buffer: ring of sb_lines lines, each `width` cells wide */
@@ -153,7 +160,7 @@ typedef struct win {
 	GRECT prev;
 	char title[80];
 	int last_slpos, last_slsize;
-	int amiga;                    /* uses the Amiga colours when active */
+	int meagre;                    /* uses the MeagRE colours when active */
 } win;
 
 static session sess[MAXSESS];
@@ -178,12 +185,12 @@ static unsigned short *rowbm;     /* 1-plane bitmap for one text row */
 static int rowbm_words;
 #define RB_ROWS 32                /* rows of rowbm (bitmap fonts up to 16, doubled) */
 
-/* a bitmap font loaded from a file (View > Amiga font...): an Amiga
+/* a bitmap font loaded from a file (View > MeagRE font...): an MeagRE
  * diskfont such as FONTS:topaz/8, or a raw 8x8 / 8x16 font dump */
 static unsigned short ff_rows[256][16];  /* glyph rows, leftmost pixel = bit 15 */
 static int ff_w, ff_h;                    /* cell size in font pixels */
 static int ff_loaded, ff_dbl;             /* ff_dbl: each row drawn twice */
-static int ff_dbl_pref = -1;              /* AMIGAFONTDOUBLE: -1 auto, 0, 1 */
+static int ff_dbl_pref = -1;              /* MEAGREFONTDOUBLE: -1 auto, 0, 1 */
 static char ff_path[256], ff_name[40];
 static short pix_w = 1, pix_h = 1;        /* pixel size in microns (aspect) */
 
@@ -191,25 +198,48 @@ static short pix_w = 1, pix_h = 1;        /* pixel size in microns (aspect) */
 static int inverse;
 static short fgc = 1, bgc = 0;
 
-/* Amiga colours.  The Workbench 1.3 Shell window is white text on
+/* MeagRE colours.  The Workbench 1.3 Shell window is white text on
  * blue with an orange cursor; the default palette entries are the
- * Amiga's 12-bit $RGB values (0-15 per gun): colour 0 $05A blue,
+ * MeagRE's 12-bit $RGB values (0-15 per gun): colour 0 $05A blue,
  * 1 $FFF white, 2 $002 black (dark blue), 3 $F80 orange.  They can be
- * changed in View > Amiga colours..., and each window can use them or
+ * changed in View > MeagRE colours..., and each window can use them or
  * not.  The hardware palette is shared by the whole screen and no AES
- * switches it per window, so MSTerm does: the Amiga colours are in the
+ * switches it per window, so MSTerm does: the MeagRE colours are in the
  * palette only while a window that uses them is the active (topped)
  * one, and that window alone is drawn with them. */
 static unsigned short pal12[4] = { 0x05A, 0xFFF, 0x002, 0xF80 };
 static const unsigned short pal_wb13[4] = { 0x05A, 0xFFF, 0x002, 0xF80 };
 static const unsigned short pal_wb20[4] = { 0xAAA, 0x000, 0xFFF, 0x68B };
-static int amiga_cols;            /* default for new windows (and saved) */
+static int meagre_cols;            /* default for new windows (and saved) */
 static int n_colours = 2;         /* pens the screen has */
-static short amiga_base;          /* first of the 4 pens used */
+static short meagre_base;          /* first of the 4 pens used */
 static short saved_rgb[4][3];
-static int pal_applied;           /* the Amiga colours are in the palette now */
+static int pal_applied;           /* the MeagRE colours are in the palette now */
+static int direct_colour;         /* high/true colour: no palette behind the pixels */
+static short scr_planes, scr_lut;   /* from vq_extnd, for the debug log */
 static struct win *pal_win;       /* the active window that uses them */
-static int draw_amiga;            /* drawing a window with the Amiga colours */
+static int draw_meagre;            /* drawing with coloured pens (MeagRE or a theme):
+                                    * the cursor is a coloured block */
+
+/* colour themes for the other (MSH) windows, on screens with 256 colours
+ * or more: the theme's background, text and cursor colours go into pens
+ * 240-242 (243-245: the preview in the Colour theme dialog) */
+#define N_THEMES     8              /* 0 System ... 7 Custom */
+#define THEME_CUSTOM 7
+#define THEME_BASE   240
+static const unsigned long theme_presets[THEME_CUSTOM][3] = {
+	{ 0x000000L, 0x000000L, 0x000000L },  /* System: the desktop's pens 0 and 1 */
+	{ 0xFDF6E3L, 0x3B3B3BL, 0x268BD2L },  /* Paper */
+	{ 0x002B36L, 0x93A1A1L, 0xB58900L },  /* Solarized */
+	{ 0x1E1E2EL, 0xCDD6F4L, 0xF5C2E7L },  /* Midnight */
+	{ 0x1C1200L, 0xFFB000L, 0xFFE0A0L },  /* Amber */
+	{ 0x001A0AL, 0x33FF66L, 0xB0FFB0L },  /* Phosphor */
+	{ 0x0B2942L, 0xD6DEEBL, 0x7FDBCAL },  /* Ocean */
+};
+static int theme_id;                     /* THEME= */
+static unsigned long theme_custom[3] = { 0x101820L, 0xE0E0E0L, 0xFFA040L };   /* THEMECOLOURS= */
+static short theme_saved[6][3];
+static int theme_saved_ok, theme_applied;
 static short cur_pen = 1;         /* cursor colour (0: XOR) */
 /* GDOS fonts */
 static int gdos_ok, n_sysfonts = 1, fonts_loaded, nfonts;
@@ -218,8 +248,31 @@ static char font_names[MAXFONTS][34];
 static short gdos_id = 1, gdos_pt = 10;
 static int prop_font;             /* proportional: draw char by char */
 static unsigned char adv[256];    /* advance widths of the GDOS font */
-static int use_pty = 1;           /* 0: plain pipes (PTY=0, -p, Shift at start) */
-static int amiga = 0;             /* shell personality: 0 MiNT (bash-like), 1 AmigaDOS */
+static int use_pty = 1;           /* 0: plain pipes (PTY=0, -p, Shift at start, MagiC) */
+static int on_magic;              /* MagiC: no pseudo-terminals, so always pipes */
+
+static long cookie_id, cookie_val;
+static long find_cookie_super(void)
+{
+	long *jar = *(long **)0x5a0L;
+	if (!jar) return 0;
+	for (; jar[0]; jar += 2) if (jar[0] == cookie_id) { cookie_val = jar[1]; return 1; }
+	return 0;
+}
+
+/* MagiC (the "MagX" cookie) has no pseudo-TTYs: Fcreate() of a pipe
+ * with the pseudo-TTY attribute just makes a two-way pipe, with no
+ * terminal behind it (MagiC 6 documentation, PIPES.TXT) */
+static int detect_magic(void)
+{
+	cookie_id = 0x4D616758L;              /* 'MagX' */
+	return Supexec(find_cookie_super) != 0;
+}
+/* the shell to run: MSH.TTP (bash-like), ASH.TTP (MeagRE shell, next to
+ * MSTERM.PRG) or the program in the "Own shell" setting */
+enum { SH_MSH, SH_ASH, SH_OWN };
+static int shell_kind = SH_MSH;
+static int meagre = 0;             /* shell_kind == SH_ASH: MeagRE font and look */
 static win *pending_newtab;       /* a shell asked for a new tab (NEWSHELL) */
 
 /* settings (see the Environment dialog) */
@@ -236,96 +289,69 @@ static void refresh(session *s);
 static void use_colours(struct win *w);
 
 /* ---------------------------------------------------------------- */
-/* menu bar, built at run time (no RSC file needed)                  */
+/* resources: MSTERM.RSC, or MSTERMDE/FR/IT/ES.RSC for the language    */
 /* ---------------------------------------------------------------- */
-enum {
-	M_ROOT, M_BAR, M_ACTIVE, T_DESK, T_FILE, T_EDIT, T_VIEW, M_SCREEN,
-	D_DESK, I_ABOUT, I_DSEP, I_ACC1, I_ACC2, I_ACC3, I_ACC4, I_ACC5, I_ACC6,
-	D_FILE, I_NEWWIN, I_NEWTAB, I_CLOSETAB, I_FSEP0, I_ENV, I_RESTART, I_FSEP1,
-	        I_CLEAR, I_FSEP, I_QUIT,
-	D_EDIT, I_COPY, I_PASTE, I_ESEP, I_SELALL,
-	D_VIEW, I_FSYS, I_FSYS8, I_F6X8, I_FGDOS, I_FFILE, I_VSEP, I_INVERSE, I_AMIGACOL, I_AMIGAEDIT, I_VSEP2,
-	        I_NEXTTAB, I_PREVTAB,
-	M_COUNT
-};
+static OBJECT *menu, *cdlg, *dlg, *fdlg, *adlg, *tdlg;
+static char lang[4];               /* LANG= in MSTERM.INF: en, de, fr, it, es */
 
-static OBJECT menu[M_COUNT];
-
-static const struct mdef {
-	short next, head, tail, type, flags, state;
-	long  spec;          /* used for boxes */
-	const char *text;    /* used for strings / titles */
-	short x, y, w, h;    /* character units (high byte = pixel offset) */
-} mdefs[M_COUNT] = {
-/* ROOT    */ { -1, M_BAR, M_SCREEN, G_IBOX, 0, 0, 0L, 0, 0, 0, 80, 25 },
-/* BAR     */ { M_SCREEN, M_ACTIVE, M_ACTIVE, G_BOX, 0, 0, 0x00001100L, 0, 0, 0, 80, 0x0201 },
-/* ACTIVE  */ { M_BAR, T_DESK, T_VIEW, G_IBOX, 0, 0, 0L, 0, 2, 0, 26, 0x0301 },
-/* T_DESK  */ { T_FILE, -1, -1, G_TITLE, 0, 0, 0L, " MSTerm ", 0, 0, 8, 0x0301 },
-/* T_FILE  */ { T_EDIT, -1, -1, G_TITLE, 0, 0, 0L, " File ", 8, 0, 6, 0x0301 },
-/* T_EDIT  */ { T_VIEW, -1, -1, G_TITLE, 0, 0, 0L, " Edit ", 14, 0, 6, 0x0301 },
-/* T_VIEW  */ { M_ACTIVE, -1, -1, G_TITLE, 0, 0, 0L, " View ", 20, 0, 6, 0x0301 },
-/* SCREEN  */ { M_ROOT, D_DESK, D_VIEW, G_IBOX, 0, 0, 0L, 0, 0, 0x0301, 80, 19 },
-/* D_DESK  */ { D_FILE, I_ABOUT, I_ACC6, G_BOX, 0, 0, 0x00FF1100L, 0, 2, 0, 22, 8 },
-/* ABOUT   */ { I_DSEP, -1, -1, G_STRING, 0, 0, 0L, "  About MSTerm...    ", 0, 0, 22, 1 },
-/* DSEP    */ { I_ACC1, -1, -1, G_STRING, 0, DISABLED, 0L, "----------------------", 0, 1, 22, 1 },
-/* ACC1..6 */ { I_ACC2, -1, -1, G_STRING, 0, 0, 0L, "  Desk Accessory 1  ", 0, 2, 22, 1 },
-              { I_ACC3, -1, -1, G_STRING, 0, 0, 0L, "  Desk Accessory 2  ", 0, 3, 22, 1 },
-              { I_ACC4, -1, -1, G_STRING, 0, 0, 0L, "  Desk Accessory 3  ", 0, 4, 22, 1 },
-              { I_ACC5, -1, -1, G_STRING, 0, 0, 0L, "  Desk Accessory 4  ", 0, 5, 22, 1 },
-              { I_ACC6, -1, -1, G_STRING, 0, 0, 0L, "  Desk Accessory 5  ", 0, 6, 22, 1 },
-              { D_DESK, -1, -1, G_STRING, 0, 0, 0L, "  Desk Accessory 6  ", 0, 7, 22, 1 },
-/* D_FILE  */ { D_EDIT, I_NEWWIN, I_QUIT, G_BOX, 0, 0, 0x00FF1100L, 0, 10, 0, 26, 11 },
-/* NEWWIN  */ { I_NEWTAB, -1, -1, G_STRING, 0, 0, 0L, "  New window         \007N ", 0, 0, 26, 1 },
-/* NEWTAB  */ { I_CLOSETAB, -1, -1, G_STRING, 0, 0, 0L, "  New tab            \007T ", 0, 1, 26, 1 },
-/* CLOSETAB*/ { I_FSEP0, -1, -1, G_STRING, 0, 0, 0L, "  Close tab          \007W ", 0, 2, 26, 1 },
-/* FSEP0   */ { I_ENV, -1, -1, G_STRING, 0, DISABLED, 0L, "--------------------------", 0, 3, 26, 1 },
-/* ENV     */ { I_RESTART, -1, -1, G_STRING, 0, 0, 0L, "  Environment...     \007E ", 0, 4, 26, 1 },
-/* RESTART */ { I_FSEP1, -1, -1, G_STRING, 0, 0, 0L, "  Restart shell      \007R ", 0, 5, 26, 1 },
-/* FSEP1   */ { I_CLEAR, -1, -1, G_STRING, 0, DISABLED, 0L, "--------------------------", 0, 6, 26, 1 },
-/* CLEAR   */ { I_FSEP, -1, -1, G_STRING, 0, 0, 0L, "  Clear scrollback   \007K ", 0, 7, 26, 1 },
-/* FSEP    */ { I_QUIT, -1, -1, G_STRING, 0, DISABLED, 0L, "--------------------------", 0, 8, 26, 1 },
-/* QUIT    */ { D_FILE, -1, -1, G_STRING, 0, 0, 0L, "  Quit                \007Q ", 0, 9, 26, 1 },
-/* D_EDIT  */ { D_VIEW, I_COPY, I_SELALL, G_BOX, 0, 0, 0x00FF1100L, 0, 16, 0, 22, 4 },
-/* COPY    */ { I_PASTE, -1, -1, G_STRING, 0, 0, 0L, "  Copy           \007C ", 0, 0, 22, 1 },
-/* PASTE   */ { I_ESEP, -1, -1, G_STRING, 0, 0, 0L, "  Paste          \007V ", 0, 1, 22, 1 },
-/* ESEP    */ { I_SELALL, -1, -1, G_STRING, 0, DISABLED, 0L, "----------------------", 0, 2, 22, 1 },
-/* SELALL  */ { D_EDIT, -1, -1, G_STRING, 0, 0, 0L, "  Select all     \007A ", 0, 3, 22, 1 },
-/* D_VIEW  */ { M_SCREEN, I_FSYS, I_PREVTAB, G_BOX, 0, 0, 0x00FF1100L, 0, 22, 0, 28, 12 },
-/* FSYS    */ { I_FSYS8, -1, -1, G_STRING, 0, 0, 0L, "  System font           \0071 ", 0, 0, 28, 1 },
-/* FSYS8   */ { I_F6X8, -1, -1, G_STRING, 0, 0, 0L, "  System font 8x8       \0072 ", 0, 1, 28, 1 },
-/* F6X8    */ { I_FGDOS, -1, -1, G_STRING, 0, 0, 0L, "  6x8 font              \0073 ", 0, 2, 28, 1 },
-/* FGDOS   */ { I_FFILE, -1, -1, G_STRING, 0, 0, 0L, "  GDOS font...          \007G ", 0, 3, 28, 1 },
-/* FFILE   */ { I_VSEP, -1, -1, G_STRING, 0, 0, 0L, "  Amiga font (Topaz)... \0074 ", 0, 4, 28, 1 },
-/* VSEP    */ { I_INVERSE, -1, -1, G_STRING, 0, DISABLED, 0L, "----------------------------", 0, 5, 28, 1 },
-/* INVERSE */ { I_AMIGACOL, -1, -1, G_STRING, 0, 0, 0L, "  Inverse colours       \007I ", 0, 6, 28, 1 },
-/* AMIGACOL*/ { I_AMIGAEDIT, -1, -1, G_STRING, 0, 0, 0L, "  Amiga colours         \007P ", 0, 7, 28, 1 },
-/* AMIGAED */ { I_VSEP2, -1, -1, G_STRING, 0, 0, 0L, "  Amiga colour settings...  ", 0, 8, 28, 1 },
-/* VSEP2   */ { I_NEXTTAB, -1, -1, G_STRING, 0, DISABLED, 0L, "----------------------------", 0, 9, 28, 1 },
-/* NEXTTAB */ { I_PREVTAB, -1, -1, G_STRING, 0, 0, 0L, "  Next tab         ^Tab ", 0, 10, 28, 1 },
-/* PREVTAB */ { D_VIEW, -1, -1, G_STRING, LASTOB, 0, 0L, "  Previous tab   ^\001Tab ", 0, 11, 28, 1 },
-};
-/* note: \007 is the Atari "Alternate" key symbol, \001 an up arrow (Shift) */
-
-static void build_menu(void)
+/* a free string from the resource (alerts and texts) */
+static const char *fstr(int n)
 {
-	int i;
-	for (i = 0; i < M_COUNT; i++) {
-		const struct mdef *d = &mdefs[i];
-		menu[i].ob_next = d->next;
-		menu[i].ob_head = d->head;
-		menu[i].ob_tail = d->tail;
-		menu[i].ob_type = d->type;
-		menu[i].ob_flags = d->flags;
-		menu[i].ob_state = d->state;
-		menu[i].ob_spec.index = d->text ? (long)d->text : d->spec;
-		menu[i].ob_x = d->x;
-		menu[i].ob_y = d->y;
-		menu[i].ob_width = d->w;
-		menu[i].ob_height = d->h;
-		rsrc_obfix(menu, i);
+	char **pp = 0;
+	if (!rsrc_gaddr(R_FRSTR, n, &pp) || !pp || !*pp) return "";
+	return *pp;
+}
+
+static short alert(short def, int n) { return form_alert(def, (char *)fstr(n)); }
+
+/* the language: LANG= in MSTERM.INF, else the _AKP cookie, else English */
+static const char *rsc_suffix(void)
+{
+	static const char *const by_akp[] = {
+		"", "DE", "FR", "", "ES", "IT", "", "FR", "DE"   /* US UK SE CH-F CH-D */
+	};
+	if (lang[0]) {
+		if (!strcasecmp(lang, "de")) return "DE";
+		if (!strcasecmp(lang, "fr")) return "FR";
+		if (!strcasecmp(lang, "it")) return "IT";
+		if (!strcasecmp(lang, "es")) return "ES";
+		return "";
 	}
+	cookie_id = 0x5F414B50L;              /* '_AKP': bits 8-15 = language */
+	if (Supexec(find_cookie_super)) {
+		int l = (int)((cookie_val >> 8) & 0xff);
+		if (l >= 0 && l < (int)(sizeof by_akp / sizeof by_akp[0])) return by_akp[l];
+	}
+	return "";
+}
+
+static int load_rsc(void)
+{
+	char path[300];
+	const char *suf = rsc_suffix();
+	int ok = 0;
+	if (*suf) {
+		sprintf(path, "%sMSTERM%s.RSC", app_dir, suf);
+		ok = rsrc_load(path) != 0;
+	}
+	if (!ok) {
+		sprintf(path, "%sMSTERM.RSC", app_dir);
+		ok = rsrc_load(path) != 0;
+	}
+	if (!ok) ok = rsrc_load("MSTERM.RSC") != 0;
+	if (!ok) {
+		form_alert(1, "[3][ MSTERM.RSC is missing. | It belongs next to | MSTERM.PRG. ][ Quit ]");
+		return -1;
+	}
+	rsrc_gaddr(R_TREE, TR_MENU, &menu);
+	rsrc_gaddr(R_TREE, TR_ENV, &dlg);
+	rsrc_gaddr(R_TREE, TR_COLOUR, &cdlg);
+	rsrc_gaddr(R_TREE, TR_FONT, &fdlg);
+	rsrc_gaddr(R_TREE, TR_ABOUT, &adlg);
+	rsrc_gaddr(R_TREE, TR_THEME, &tdlg);
 	menu[M_ROOT].ob_width = menu[M_BAR].ob_width = menu[M_SCREEN].ob_width =
 		desk_x + desk_w;
+	return 0;
 }
 
 /* ---------------------------------------------------------------- */
@@ -639,7 +665,7 @@ static void draw_row(session *s, int r, const GRECT *area)
 		unsigned short mask = file ? (unsigned short)(0xffffUL << (16 - ff_w)) : 0xFC00;
 		memset(rowbm, 0, (long)rowbm_words * 2 * H);
 		for (c = 0; c < ncols; c++) {
-			int inv = (at[c] & 1) ^ (c == cur && !draw_amiga) ^ is_sel(s, absl, c);
+			int inv = (at[c] & 1) ^ (c == cur && !draw_meagre) ^ is_sel(s, absl, c);
 			int bit = c * cw, w = bit >> 4, sh = bit & 15;
 			if (ch[c] == ' ' && !inv) continue;
 			for (yy = 0; yy < H; yy++) {
@@ -663,8 +689,8 @@ static void draw_row(session *s, int r, const GRECT *area)
 		pxy[4] = x; pxy[5] = y; pxy[6] = x + ncols * cw - 1; pxy[7] = y + H - 1;
 		col[0] = fgc; col[1] = bgc;
 		vrt_cpyfm(vdih, MD_REPLACE, pxy, &src, &scr, col);
-		if (cur >= 0 && draw_amiga) {
-			/* Amiga cursor: an orange block with the character in blue */
+		if (cur >= 0 && draw_meagre) {
+			/* MeagRE cursor: an orange block with the character in blue */
 			short p2[4];
 			int inv = (at[cur] & 1) ^ is_sel(s, absl, cur);
 			p2[0] = x + cur * cw; p2[1] = y; p2[2] = p2[0] + cw - 1; p2[3] = y + H - 1;
@@ -712,8 +738,8 @@ static void draw_row(session *s, int r, const GRECT *area)
 			}
 		}
 	}
-	if (cur >= 0 && draw_amiga) {
-		/* Amiga cursor: an orange block with the character in blue */
+	if (cur >= 0 && draw_meagre) {
+		/* MeagRE cursor: an orange block with the character in blue */
 		short pxy[4];
 		char one[2];
 		pxy[0] = x + cur * cell_w; pxy[1] = y;
@@ -1013,7 +1039,7 @@ static void snap(win *w, GRECT *r)
 	int th = win_tabh(w);
 	wind_calc(WC_WORK, wkind, r->g_x, r->g_y, r->g_w, r->g_h, &wx, &wy, &ww, &wh2);
 	/* The window may be any size, so it can reach the screen edge (as
-	 * an Amiga Shell window does); the text uses whole character cells
+	 * an MeagRE Shell window does); the text uses whole character cells
 	 * and the strip left over at the right and bottom is background. */
 	wh2 -= th;
 	if (ww > width * cell_w) ww = width * cell_w;       /* no wider than the buffers */
@@ -1134,10 +1160,10 @@ static unsigned short get_bits(const unsigned char *row, long off, int n)
 	return v;
 }
 
-/* An Amiga diskfont (e.g. FONTS:topaz/8): an AmigaDOS load file whose
+/* An MeagRE diskfont (e.g. FONTS:topaz/8): an MeagREDOS load file whose
  * first hunk holds  MOVEQ #-1,D0 / RTS, a DiskFontHeader and the
  * TextFont.  Its pointers, not yet relocated, are offsets into the hunk. */
-static int parse_amiga_font(const unsigned char *b, long len)
+static int parse_meagre_font(const unsigned char *b, long len)
 {
 	long p = 4, hunk, n, tf, lo, hi, data, modulo, ysize, xsize, i, nh;
 	unsigned flags;
@@ -1192,14 +1218,14 @@ static int load_font_file(const char *path, int loud)
 	unsigned char *b;
 	int ok = -1;
 	if (fd < 0) {
-		if (loud) form_alert(1, "[1][ Can't open the font file. ][ OK ]");
+		if (loud) alert(1, AL_FONTOPEN);
 		return -1;
 	}
 	len = Fseek(0, (short)fd, 2);
 	Fseek(0, (short)fd, 0);
 	b = (len > 0 && len < 200000L) ? malloc(len) : 0;
 	if (b && Fread((short)fd, len, b) == len) {
-		if (parse_amiga_font(b, len) == 0) ok = 0;
+		if (parse_meagre_font(b, len) == 0) ok = 0;
 		else if (len == 2048 || len == 4096) {
 			/* a raw 8x8 or 8x16 dump, 256 characters, one byte per row */
 			int h = (int)(len / 256), i, r;
@@ -1212,7 +1238,7 @@ static int load_font_file(const char *path, int loud)
 	Fclose((short)fd);
 	free(b);
 	if (ok < 0) {
-		if (loud) form_alert(1, "[1][ That is not a font MSTerm | can read: an Amiga diskfont | (FONTS:topaz/8 ...) or a raw | 8x8 / 8x16 font of 2048 or | 4096 bytes. ][ OK ]");
+		if (loud) alert(1, AL_FONTBAD);
 		return -1;
 	}
 	ff_loaded = 1;
@@ -1226,7 +1252,7 @@ static int load_font_file(const char *path, int loud)
 
 static void set_font(int mode);
 
-/* View > Amiga font...: pick a font file with the file selector */
+/* View > MeagRE font...: pick a font file with the file selector */
 static void font_file_dialog(void)
 {
 	static char dir[300], name[20];
@@ -1239,7 +1265,7 @@ static void font_file_dialog(void)
 			if (bs) { strncpy(name, bs + 1, sizeof name - 1); strcpy(bs + 1, "*.*"); }
 		} else sprintf(dir, "%sFONTS\\*.*", app_dir);
 	}
-	if (!fsel_exinput(dir, name, &btn, "Amiga font (e.g. topaz/8)") || btn != 1 || !name[0]) return;
+	if (!fsel_exinput(dir, name, &btn, "MeagRE font (e.g. topaz/8)") || btn != 1 || !name[0]) return;
 	strcpy(full, dir);
 	bs = strrchr(full, '\\');
 	if (bs) bs[1] = 0;
@@ -1263,7 +1289,7 @@ static void set_font(int mode)
 	if (mode == FONT_6X8) { cell_w = 6; cell_h = 8; }
 	else if (mode == FONT_FILE) {
 		/* doubled rows on square pixels (ST high, TT, graphics cards):
-		 * the Amiga's 640x256 pixels are about twice as tall as wide,
+		 * the MeagRE's 640x256 pixels are about twice as tall as wide,
 		 * like ST medium resolution */
 		ff_dbl = ff_dbl_pref >= 0 ? ff_dbl_pref : (pix_h * 10 < pix_w * 14 && desk_h >= 380);
 		if (ff_h * (ff_dbl ? 2 : 1) > RB_ROWS) ff_dbl = 0;
@@ -1285,16 +1311,34 @@ static void set_font(int mode)
 	for (i = 0; i < MAXWIN; i++) if (wins[i].used) reshape_win(&wins[i]);
 }
 
-/* text and background pens for drawing window w: the Amiga pens only
+/* text and background pens for drawing window w: the MeagRE pens only
  * for the active window that uses them, the normal ones elsewhere */
+static void meagre_palette(int on);
+static int theme_active(void);
+static void theme_palette(int on);
+
 static void use_colours(struct win *w)
 {
-	draw_amiga = w && w->amiga && w == pal_win && pal_applied;
-	if (draw_amiga) {
-		short blue = amiga_base, white = amiga_base + 1;
+	if (direct_colour) {
+		/* high colour: a pen's colour only affects what is drawn with it
+		 * from now on, so every MeagRE window keeps its colours; the pens
+		 * are set while we draw and put back after each round of events */
+		draw_meagre = w && w->meagre;
+		if (draw_meagre && !pal_applied) meagre_palette(1);
+	} else
+		draw_meagre = w && w->meagre && w == pal_win && pal_applied;
+	if (draw_meagre) {
+		short blue = meagre_base, white = meagre_base + 1;
 		fgc = inverse ? blue : white;
 		bgc = inverse ? white : blue;
-		cur_pen = amiga_base + 3;
+		cur_pen = meagre_base + 3;
+	} else if (w && theme_active()) {
+		short b = THEME_BASE;
+		if (!theme_applied) theme_palette(1);
+		fgc = inverse ? b : b + 1;
+		bgc = inverse ? b + 1 : b;
+		cur_pen = b + 2;
+		draw_meagre = 1;                 /* a coloured block cursor too */
 	} else {
 		fgc = inverse ? 0 : 1;
 		bgc = inverse ? 1 : 0;
@@ -1317,103 +1361,72 @@ static void pal_vdi(unsigned short rgb12, short *out)
 	out[2] = (short)((rgb12 & 15) * 1000L / 15);
 }
 
-/* put the Amiga colours into the palette (again, if they changed), or
+/* put the MeagRE colours into the palette (again, if they changed), or
  * the screen's own colours back */
-static void amiga_palette(int on)
+static void meagre_palette(int on)
 {
 	int i;
 	if (!on && !pal_applied) return;
 	for (i = 0; i < 4; i++) {
 		if (on) {
 			short rgb[3];
-			if (!pal_applied) vq_color(vdih, amiga_base + i, 0, saved_rgb[i]);
+			if (!pal_applied) vq_color(vdih, meagre_base + i, 0, saved_rgb[i]);
 			pal_vdi(pal12[i], rgb);
-			vs_color(vdih, amiga_base + i, rgb);
-		} else vs_color(vdih, amiga_base + i, saved_rgb[i]);
+			vs_color(vdih, meagre_base + i, rgb);
+		} else vs_color(vdih, meagre_base + i, saved_rgb[i]);
 	}
 	pal_applied = on;
 }
 
 /* follow the active window: called on window messages and regularly.
- * With 16 or more colours the Amiga colours go into four spare pens
+ * With 16 or more colours the MeagRE colours go into four spare pens
  * (12-15); with four (ST medium resolution) into the whole palette. */
 static void update_palette(void)
 {
-	win *top = top_win(), *want = top && top->amiga ? top : 0, *old = pal_win;
+	win *top = top_win(), *want = top && top->meagre ? top : 0, *old = pal_win;
 	static int shown = -1;
-	int chk = top ? top->amiga : amiga_cols;
+	int chk = top ? top->meagre : meagre_cols;
 	if (n_colours < 4) want = 0;
-	if (chk != shown) { menu_icheck(menu, I_AMIGACOL, chk); shown = chk; }
+	if (chk != shown) { menu_icheck(menu, I_MEAGRECOL, chk); shown = chk; }
+	if (direct_colour) return;             /* nothing to switch: see use_colours */
 	if (want == pal_win) return;
 	pal_win = want;
-	amiga_palette(want != 0);
+	meagre_palette(want != 0);
 	if (old && old->used) redraw_all(old);
 	if (want) redraw_all(want);
 }
 
-/* View > Amiga colours: switch them on or off for the top window */
-static void set_amiga_cols(int on)
+/* View > MeagRE colours: switch them on or off for the top window */
+static void set_meagre_cols(int on)
 {
 	win *w = top_win();
 	if (on && n_colours < 4) {
-		form_alert(1, "[1][ The Amiga colours need a | colour screen (4 or more | colours). ][ OK ]");
+		alert(1, AL_NEEDCOL);
 		return;
 	}
-	amiga_base = n_colours >= 16 ? 12 : 0;
-	amiga_cols = on;                    /* new windows follow the last choice */
+	meagre_base = n_colours >= 16 ? 12 : 0;
+	meagre_cols = on;                    /* new windows follow the last choice */
 	if (w) {
-		w->amiga = on;
-		if (w == pal_win && !on) { pal_win = 0; amiga_palette(0); }
+		w->meagre = on;
+		if (cur_sess(w)) cur_sess(w)->mcol = on;     /* the setting is the tab's */
+		if (w == pal_win && !on) { pal_win = 0; meagre_palette(0); }
 		redraw_all(w);
 	}
 	update_palette();
 }
 
-/* --- View > Amiga colour settings... --- */
-enum { CD_BOX, CD_TITLE, CD_NOTE, CD_BG, CD_TEXT, CD_CUR, CD_WB13, CD_WB20, CD_OK, CD_CANCEL, CD_COUNT };
-static OBJECT cdlg[CD_COUNT];
-static TEDINFO cted[3];
-static char c_text[3][4], c_tmpl[3][24], c_valid[4] = "XXX";
-static const char *c_label[3] = { "Background: $", "Text:       $", "Cursor:     $" };
+/* --- View > MeagRE colour settings... --- */
+static char c_text[3][4];
 static const int c_pen[3] = { 0, 1, 3 };
 
-static void cd_obj(int i, int type, int flags, int state, long spec, int x, int y, int w, int h)
-{
-	cdlg[i].ob_next = (i == CD_COUNT - 1) ? CD_BOX : i + 1;
-	cdlg[i].ob_head = cdlg[i].ob_tail = -1;
-	cdlg[i].ob_type = type;
-	cdlg[i].ob_flags = flags;
-	cdlg[i].ob_state = state;
-	cdlg[i].ob_spec.index = spec;
-	cdlg[i].ob_x = x; cdlg[i].ob_y = y; cdlg[i].ob_width = w; cdlg[i].ob_height = h;
-}
-
-static void build_colour_dialog(void)
+static void setup_colour_dialog(void)
 {
 	int i;
-	cd_obj(CD_BOX, G_BOX, 0, OUTLINED, 0x00021100L, 0, 0, 44, 13);
-	cdlg[CD_BOX].ob_next = -1;
-	cdlg[CD_BOX].ob_head = CD_TITLE;
-	cdlg[CD_BOX].ob_tail = CD_CANCEL;
-	cd_obj(CD_TITLE, G_STRING, 0, 0, (long)"MSTerm - Amiga colours", 2, 1, 22, 1);
-	cd_obj(CD_NOTE, G_STRING, 0, 0, (long)"Amiga $RGB values, 0-F for each gun", 2, 2, 38, 1);
 	for (i = 0; i < 3; i++) {
-		memset(&cted[i], 0, sizeof cted[i]);
-		sprintf(c_tmpl[i], "%s___", c_label[i]);
-		cted[i].te_ptext = c_text[i];
-		cted[i].te_ptmplt = c_tmpl[i];
-		cted[i].te_pvalid = c_valid;
-		cted[i].te_font = 3;
-		cted[i].te_color = 0x1180;
-		cted[i].te_txtlen = 4;
-		cted[i].te_tmplen = strlen(c_tmpl[i]) + 1;
-		cd_obj(CD_BG + i, G_FTEXT, EDITABLE, 0, (long)&cted[i], 4, 4 + i, 16, 1);
+		TEDINFO *t = cdlg[CD_BG + i].ob_spec.tedinfo;
+		t->te_ptext = c_text[i];
+		t->te_txtlen = 4;
 	}
-	cd_obj(CD_WB13, G_BUTTON, SELECTABLE | EXIT, 0, (long)"Workbench 1.3", 4, 8, 16, 1);
-	cd_obj(CD_WB20, G_BUTTON, SELECTABLE | EXIT, 0, (long)"Workbench 2.0", 23, 8, 16, 1);
-	cd_obj(CD_OK, G_BUTTON, SELECTABLE | DEFAULT | EXIT, 0, (long)"OK", 20, 11, 9, 1);
-	cd_obj(CD_CANCEL, G_BUTTON, SELECTABLE | EXIT | LASTOB, 0, (long)"Cancel", 31, 11, 10, 1);
-	for (i = 0; i < CD_COUNT; i++) rsrc_obfix(cdlg, i);
 }
 
 static void cd_fill(const unsigned short *p)
@@ -1445,7 +1458,7 @@ static void colour_dialog(void)
 	unsigned short np[4];
 	int i;
 	if (n_colours < 4) {
-		form_alert(1, "[1][ The Amiga colours need a | colour screen (4 or more | colours). ][ OK ]");
+		alert(1, AL_NEEDCOL);
 		return;
 	}
 	memcpy(np, pal12, sizeof np);
@@ -1465,7 +1478,7 @@ static void colour_dialog(void)
 			continue;
 		}
 		if (btn == CD_OK && cd_parse(np) < 0) {
-			form_alert(1, "[1][ Each colour is three hex | digits, 0-9 and A-F, | e.g. 05A. ][ OK ]");
+			alert(1, AL_HEX);
 			objc_draw(cdlg, CD_BOX, 8, x, y, w, h);
 			continue;
 		}
@@ -1476,8 +1489,333 @@ static void colour_dialog(void)
 	wind_update(END_UPDATE);
 	if (btn != CD_OK) return;
 	memcpy(pal12, np, sizeof pal12);
-	if (pal_applied) amiga_palette(1);           /* show the new colours now */
-	for (i = 0; i < MAXWIN; i++) if (wins[i].used && wins[i].amiga) redraw_all(&wins[i]);
+	if (pal_applied) meagre_palette(1);           /* show the new colours now */
+	for (i = 0; i < MAXWIN; i++) if (wins[i].used && wins[i].meagre) redraw_all(&wins[i]);
+}
+
+/* ---------------------------------------------------------------- */
+/* View > Colour theme...: a dialog in a window (it stays open)       */
+/* ---------------------------------------------------------------- */
+static short th_wh = -1;                 /* its window */
+static int th_sel;                       /* the theme chosen in it */
+static short th_edit, th_idx;            /* the field being edited, cursor */
+static int th_shown;                     /* the text cursor is drawn */
+static char th_text[3][8];
+
+static int theme_ok(void) { return n_colours >= 256; }
+static int theme_active(void) { return theme_ok() && theme_id > 0; }
+static const unsigned long *theme_rgb(int id)
+{
+	return id == THEME_CUSTOM ? theme_custom : theme_presets[id];
+}
+
+static void rgb24_vdi(unsigned long c, short *out)
+{
+	out[0] = (short)(((c >> 16) & 255) * 1000L / 255);
+	out[1] = (short)(((c >> 8) & 255) * 1000L / 255);
+	out[2] = (short)((c & 255) * 1000L / 255);
+}
+
+/* put colours into three pens: off 0 = the theme, 3 = the preview */
+static void theme_pens(int off, const unsigned long *rgb)
+{
+	int i;
+	if (!theme_saved_ok) {
+		for (i = 0; i < 6; i++) vq_color(vdih, THEME_BASE + i, 0, theme_saved[i]);
+		theme_saved_ok = 1;
+	}
+	for (i = 0; i < 3; i++) {
+		short v[3];
+		rgb24_vdi(rgb[i], v);
+		vs_color(vdih, THEME_BASE + off + i, v);
+	}
+}
+
+/* the theme's colours into its pens, or the pens' own colours back */
+static void theme_palette(int on)
+{
+	int i;
+	if (on) {
+		if (!theme_active()) return;
+		theme_pens(0, theme_rgb(theme_id));
+		theme_applied = 1;
+	} else {
+		if (!theme_saved_ok) return;
+		for (i = 0; i < 6; i++) vs_color(vdih, THEME_BASE + i, theme_saved[i]);
+		theme_applied = 0;
+	}
+}
+
+static void th_fields(int id)
+{
+	int i;
+	for (i = 0; i < 3; i++) {
+		unsigned long c;
+		if (id == 0) {                    /* System: show pens 0 and 1 */
+			short v[3];
+			vq_color(vdih, i == 0 ? 0 : 1, 0, v);
+			c = ((v[0] * 255L / 1000) << 16) | ((v[1] * 255L / 1000) << 8) | (v[2] * 255L / 1000);
+		} else c = theme_rgb(id)[i];
+		sprintf(th_text[i], "%06lX", c & 0xFFFFFFL);
+	}
+}
+
+/* the three fields as colours; -1 if one isn't six hex digits */
+static int th_parse(unsigned long *rgb)
+{
+	int i, k;
+	for (i = 0; i < 3; i++) {
+		unsigned long v = 0;
+		if (strlen(th_text[i]) != 6) return -1;
+		for (k = 0; k < 6; k++) {
+			int c = toupper((unsigned char)th_text[i][k]);
+			if (c >= '0' && c <= '9') v = v * 16 + (c - '0');
+			else if (c >= 'A' && c <= 'F') v = v * 16 + (c - 'A' + 10);
+			else return -1;
+		}
+		rgb[i] = v;
+	}
+	return 0;
+}
+
+static void th_radios(int id)
+{
+	int i;
+	th_sel = id;
+	for (i = 0; i < N_THEMES; i++) {
+		if (i == id) tdlg[TH_T0 + i].ob_state |= SELECTED;
+		else tdlg[TH_T0 + i].ob_state &= ~SELECTED;
+	}
+}
+
+static void th_cursor(int on)
+{
+	short top, d;
+	if (th_wh < 0 || !th_edit) return;
+	wind_get(0, WF_TOP, &top, &d, &d, &d);
+	if (on && !th_shown && top == th_wh) {
+		objc_edit(tdlg, th_edit, 0, &th_idx, ED_INIT);
+		th_shown = 1;
+	} else if (!on && th_shown) {
+		if (top == th_wh) objc_edit(tdlg, th_edit, 0, &th_idx, ED_END);
+		th_shown = 0;
+	}
+}
+
+/* the preview: a few lines of a shell in the chosen colours */
+static void th_preview(const GRECT *clip)
+{
+	static const char *const lines[] = { "msh 1.2", "/dev/c $ ls", "bin  man  msh.rc", "/dev/c $ " };
+	short x, y, d, cw, ch, bg, fg, cur, pxy[4];
+	unsigned long rgb[3];
+	GRECT r;
+	int i;
+	objc_offset(tdlg, TH_PREVIEW, &x, &y);
+	r.g_x = x; r.g_y = y; r.g_w = tdlg[TH_PREVIEW].ob_width; r.g_h = tdlg[TH_PREVIEW].ob_height;
+	if (!rect_isect(clip, &r)) return;
+	if (th_sel == 0) { bg = 0; fg = 1; cur = 1; }
+	else {
+		if (th_sel != THEME_CUSTOM || th_parse(rgb) < 0)
+			memcpy(rgb, theme_rgb(th_sel), sizeof rgb);
+		theme_pens(3, rgb);
+		bg = THEME_BASE + 3; fg = bg + 1; cur = bg + 2;
+	}
+	set_clip(&r, 1);
+	fill_rect(x, y, tdlg[TH_PREVIEW].ob_width, tdlg[TH_PREVIEW].ob_height, bg);
+	vst_font(vdih, 1);
+	vst_height(vdih, char_h_aes >= 16 ? 13 : 6, &d, &d, &cw, &ch);
+	vst_effects(vdih, 0);
+	vst_alignment(vdih, 0, 5, &d, &d);
+	vswr_mode(vdih, MD_TRANS);
+	vst_color(vdih, fg);
+	for (i = 0; i < 4; i++) v_gtext(vdih, x + cw, y + ch / 2 + i * ch, (char *)lines[i]);
+	pxy[0] = x + cw + 9 * cw; pxy[1] = y + ch / 2 + 3 * ch;
+	pxy[2] = pxy[0] + cw - 1; pxy[3] = pxy[1] + ch - 1;
+	vswr_mode(vdih, MD_REPLACE);
+	vsf_interior(vdih, FIS_SOLID);
+	vsf_color(vdih, cur);
+	vr_recfl(vdih, pxy);
+	set_clip(&r, 0);
+	text_font();
+}
+
+static void th_redraw(const GRECT *area)
+{
+	GRECT r;
+	wind_update(BEG_UPDATE);
+	graf_mouse(M_OFF, 0);
+	th_cursor(0);
+	wind_get(th_wh, WF_FIRSTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+	while (r.g_w > 0 && r.g_h > 0) {
+		GRECT c = r;
+		if (rect_isect(area, &c)) {
+			objc_draw(tdlg, TH_BOX, 8, c.g_x, c.g_y, c.g_w, c.g_h);
+			th_preview(&c);
+		}
+		wind_get(th_wh, WF_NEXTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+	}
+	th_cursor(1);
+	graf_mouse(M_ON, 0);
+	wind_update(END_UPDATE);
+}
+
+static void th_redraw_obj(int obj)
+{
+	GRECT r;
+	objc_offset(tdlg, obj, &r.g_x, &r.g_y);
+	r.g_x -= 3; r.g_y -= 3;
+	r.g_w = tdlg[obj].ob_width + 6; r.g_h = tdlg[obj].ob_height + 6;
+	th_redraw(&r);
+}
+
+static void th_place(void)
+{
+	short x, y, w, h;
+	wind_get(th_wh, WF_WORKXYWH, &x, &y, &w, &h);
+	tdlg[TH_BOX].ob_x = x;
+	tdlg[TH_BOX].ob_y = y;
+}
+
+static void theme_close(void)
+{
+	if (th_wh < 0) return;
+	th_shown = 0;
+	wind_close(th_wh);
+	wind_delete(th_wh);
+	th_wh = -1;
+	if (theme_saved_ok) {                     /* the preview pens back */
+		int i;
+		for (i = 3; i < 6; i++) vs_color(vdih, THEME_BASE + i, theme_saved[i]);
+	}
+}
+
+static int save_inf(void);
+static void redraw_all(struct win *w);
+
+/* Apply (and Save): the chosen theme for all MSH windows */
+static void th_apply(int save)
+{
+	int i;
+	if (th_sel == THEME_CUSTOM && th_parse(theme_custom) < 0) {
+		alert(1, AL_HEX6);
+		return;
+	}
+	theme_id = th_sel;
+	theme_applied = 0;
+	if (!direct_colour) {
+		if (theme_id) theme_palette(1);
+		else { theme_palette(0); }
+	}
+	for (i = 0; i < MAXWIN; i++) if (wins[i].used && !wins[i].meagre) redraw_all(&wins[i]);
+	if (save && save_inf() < 0) alert(1, AL_INF);
+}
+
+static void th_button(int obj)
+{
+	tdlg[obj].ob_state |= SELECTED;
+	th_redraw_obj(obj);
+	evnt_timer(80L);
+	tdlg[obj].ob_state &= ~SELECTED;
+	th_redraw_obj(obj);
+	if (obj == TH_APPLY) th_apply(0);
+	else if (obj == TH_SAVE) th_apply(1);
+	else theme_close();
+}
+
+static void theme_dialog(void)
+{
+	short x, y, w, h, bx, by, bw, bh;
+	if (!theme_ok()) return;
+	if (th_wh >= 0) { wind_set(th_wh, WF_TOP, 0, 0, 0, 0); return; }
+	tdlg[TH_BOX].ob_state &= ~OUTLINED;          /* in a window: no outline */
+	tdlg[TH_TITLE].ob_flags |= OF_HIDETREE;          /* the window has the title */
+	tdlg[TH_BG].ob_spec.tedinfo->te_ptext = th_text[0];
+	tdlg[TH_FG].ob_spec.tedinfo->te_ptext = th_text[1];
+	tdlg[TH_CUR].ob_spec.tedinfo->te_ptext = th_text[2];
+	th_radios(theme_id);
+	th_fields(theme_id);
+	form_center(tdlg, &x, &y, &w, &h);
+	wind_calc(WC_BORDER, NAME | CLOSER | MOVER, tdlg[TH_BOX].ob_x, tdlg[TH_BOX].ob_y,
+	          tdlg[TH_BOX].ob_width, tdlg[TH_BOX].ob_height, &bx, &by, &bw, &bh);
+	if (by < desk_y) by = desk_y;
+	th_wh = wind_create(NAME | CLOSER | MOVER, bx, by, bw, bh);
+	if (th_wh < 0) { alert(1, AL_AESWIN); return; }
+	wind_set_str(th_wh, WF_NAME, tdlg[TH_TITLE].ob_spec.free_string);
+	wind_open(th_wh, bx, by, bw, bh);
+	th_place();
+	th_edit = TH_BG;
+	th_shown = 0;
+}
+
+/* a click in the theme window (when it is on top) */
+static void theme_click(short mx, short my)
+{
+	short obj = objc_find(tdlg, TH_BOX, 8, mx, my);
+	if (obj >= TH_T0 && obj < TH_T0 + N_THEMES) {
+		th_cursor(0);
+		th_radios(obj - TH_T0);
+		th_fields(th_sel);
+		th_redraw_obj(TH_BOX);
+	} else if (obj == TH_BG || obj == TH_FG || obj == TH_CUR) {
+		th_cursor(0);
+		th_edit = obj;
+		th_cursor(1);
+	} else if (obj == TH_APPLY || obj == TH_SAVE || obj == TH_CLOSE) th_button(obj);
+}
+
+/* a key for the theme window; 0 if it isn't one for it */
+static int theme_key(short key, short kstate)
+{
+	short next, kr;
+	if (kstate & K_ALT) return 0;                /* the menu shortcuts */
+	if ((key & 0xff) == 27) { theme_close(); return 1; }
+	th_cursor(1);
+	if (!form_keybd(tdlg, th_edit, th_edit, key, &next, &kr)) {
+		th_button(TH_APPLY);                     /* Return: the default button */
+		return 1;
+	}
+	if (kr) {
+		objc_edit(tdlg, th_edit, kr, &th_idx, ED_CHAR);
+		/* typing makes the colours the Custom theme */
+		if (th_sel != THEME_CUSTOM) {
+			th_radios(THEME_CUSTOM);
+			th_redraw_obj(TH_T0);                 /* the radio column(s) */
+			th_redraw_obj(TH_T0 + 4);
+			th_redraw_obj(TH_T0 + THEME_CUSTOM);
+		}
+		th_redraw_obj(TH_PREVIEW);
+	}
+	if (next && next != th_edit) {
+		th_cursor(0);
+		th_edit = next;
+		th_cursor(1);
+	}
+	return 1;
+}
+
+static void theme_message(short *msg)
+{
+	GRECT r;
+	switch (msg[0]) {
+	case WM_REDRAW:
+		r.g_x = msg[4]; r.g_y = msg[5]; r.g_w = msg[6]; r.g_h = msg[7];
+		th_redraw(&r);
+		break;
+	case WM_TOPPED:
+		wind_set(th_wh, WF_TOP, 0, 0, 0, 0);
+		th_cursor(1);
+		break;
+	case WM_UNTOPPED:
+		th_shown = 0;
+		break;
+	case WM_CLOSED:
+		theme_close();
+		break;
+	case WM_MOVED:
+		wind_set(th_wh, WF_CURRXYWH, msg[4], msg[5], msg[6], msg[7]);
+		th_place();
+		break;
+	}
 }
 
 /* ---------------------------------------------------------------- */
@@ -1515,6 +1853,72 @@ static char *build_env(const char *argv0, const char *args)
 	return blk;
 }
 
+/*
+ * MagiC pipe workaround.  The MagiC kernel (dev_pipe.s: upipe_close)
+ * counts a pipe down on EVERY close of one of its file descriptors,
+ * including the extra references made by Fdup, Fforce and Pexec
+ * inheritance, while only Fopen counts it up.  A pipe handed to a
+ * child as its standard handles is therefore freed after a few
+ * closes while the shell is still using it, and the next program
+ * that gets that memory crashes the system (a bus error in
+ * pipe_wakeup writing through a pointer made of environment text).
+ * So MSTerm keeps the count of its own pipes high, checking each
+ * step against what it expects to find, and lowers it to 1 when the
+ * shell has gone so the last close frees the pipe.  The structures
+ * are MagiC's (kernel/inc/basepage.inc, kernel.inc, structs.inc).
+ */
+#define MP_KEEP 0x4000
+static long mp_hdl, mp_set, mp_up, mp_was;
+static int debug_log;              /* DEBUG=1 in MSTERM.INF: MSTERM.LOG */
+
+static void mlog(const char *fmt, long a, long b, long c, long d)
+{
+	char path[300];
+	FILE *f;
+	if (!debug_log) return;
+	sprintf(path, "%sMSTERM.LOG", app_dir);
+	if ((f = fopen(path, "a")) == 0) return;
+	fprintf(f, fmt, a, b, c, d);
+	fclose(f);
+}
+
+static long mp_fix_super(void)
+{
+	long bp = (long)_base, pd, fd, proto, up;
+	pd = *(long *)(bp + 0x60);                          /* p_procdata */
+	if (!pd || (pd & 1) || *(long *)pd != 0x50726F63L)  /* pr_magic 'Proc' */
+		return 0;
+	fd = *(long *)(pd + 662 + mp_hdl * 6);              /* pr_handle[h].fh_fd */
+	if (!fd || (fd & 1)) return 0;
+	proto = *(long *)(fd + 0x30);                       /* fd_multi1 */
+	if (!proto || (proto & 1)) return 0;
+	up = *(long *)(proto + 0x48);                       /* fd_xdata: the UPIPE */
+	mp_up = up;
+	if (!up || (up & 1) || *(long *)up != bp) return 0; /* upipe_owner: us */
+	mp_was = *(short *)(up + 4);
+	if (mp_set) *(short *)(up + 4) = (short)mp_set;     /* upipe_refcnt */
+	else if (*(short *)(up + 4) < MP_KEEP) *(short *)(up + 4) = MP_KEEP;
+	return 1;
+}
+
+/* set = 0: keep pipe handle h alive; otherwise set its count to set */
+static void magic_pipe_count(long h, long set)
+{
+	if (!on_magic || h < 6 || h >= 32) return;
+	mp_hdl = h;
+	mp_set = set;
+	mp_up = mp_was = 0;
+	if (!Supexec(mp_fix_super) || set)
+		mlog("pipe handle %ld: UPIPE %lx count was %ld, set %ld\n", h, mp_up, mp_was, set);
+}
+
+static void magic_pipes_keep(session *s)
+{
+	if (!on_magic || s->tty_mode || s->child_gone) return;
+	magic_pipe_count(s->to_child, 0);
+	magic_pipe_count(s->from_child, 0);
+}
+
 static int start_child(session *s)
 {
 	char name[40], tail[128], num[16], *env;
@@ -1537,9 +1941,21 @@ static int start_child(session *s)
 		s->tty_mode = 1;
 		Fcntl(s->master, 1, F_SETFD);        /* close-on-exec */
 	} else {
-		if (Fpipe(p_in) < 0 || Fpipe(p_out) < 0) return -1;
+		long r1 = Fpipe(p_in), r2 = r1 < 0 ? -1 : Fpipe(p_out);
+		if (r1 < 0 || r2 < 0) {
+			char msg[80];
+			mlog("Fpipe failed: %ld %ld\n", r1, r2, 0, 0);
+			if (r1 >= 0) { Fclose(p_in[0]); Fclose(p_in[1]); }
+			sprintf(msg, "[Fpipe: error %ld]\r\n", r1 < 0 ? r1 : r2);
+			term_puts(s, msg);
+			s->child_gone = 1;
+			return -1;
+		}
 		s->to_child = p_in[1];
 		s->from_child = p_out[0];
+		/* before the Fforce/Fclose below count the pipes down */
+		magic_pipe_count(s->to_child, 0);
+		magic_pipe_count(s->from_child, 0);
 		Fcntl(s->to_child, 1, F_SETFD);
 		Fcntl(s->from_child, 1, F_SETFD);
 	}
@@ -1551,16 +1967,35 @@ static int start_child(session *s)
 	if (s->tty_mode) unsetenv("MSTERM_PIPE");
 	else setenv("MSTERM_PIPE", "1", 1);       /* msh edits lines itself */
 	sprintf(num, "%d", (int)(s - sess) + 1);
-	setenv("MSTERM_ID", num, 1);              /* AmigaDOS shells show it as the CLI number */
+	setenv("MSTERM_ID", num, 1);              /* MeagREDOS shells show it as the CLI number */
 	s->raw_keys = 0;
 	if (settings[S_STARTDIR][0] && chdir(settings[S_STARTDIR]) < 0) {
-		term_puts(s, "[cannot change to start directory ");
-		term_puts(s, settings[S_STARTDIR]);
-		term_puts(s, "]\r\n");
+		char msg[160];
+		sprintf(msg, fstr(TM_STARTDIR), settings[S_STARTDIR]);
+		term_puts(s, msg);
+		term_puts(s, "\r\n");
 	}
 	env = build_env(prog, prog_args);
+	{
+		/* the window title names the shell: its program name, upper case,
+		 * without the extension (MSH, ASH, ...) */
+		const char *b = prog, *p;
+		int k = 0;
+		for (p = prog; *p; p++) if (*p == '\\' || *p == '/' || *p == ':') b = p + 1;
+		while (b[k] && b[k] != '.' && k < (int)sizeof s->kind - 1) {
+			s->kind[k] = (char)toupper((unsigned char)b[k]);
+			k++;
+		}
+		s->kind[k] = 0;
+		/* ASH starts in the MeagRE colours, other shells in the normal ones;
+		 * View > MeagRE colours changes it for the tab */
+		s->mcol = !strcmp(s->kind, "ASH") && n_colours >= 4;
+		if (s->win && is_visible(s)) s->win->meagre = s->mcol;
+	}
 
 	o0 = Fdup(0); o1 = Fdup(1); o2 = Fdup(2);
+	mlog("start: Fdup 0/1/2 = %ld %ld %ld, pipes %ld\n", o0, o1, o2,
+	     s->tty_mode ? s->master : ((long)p_in[0] << 16 | (p_out[1] & 0xffff)));
 	if (s->tty_mode) {
 		/* Note: we must NOT make the pseudo-tty our own controlling
 		 * terminal (Fforce(-1, ...)).  Once the shell owns it, MiNT's job
@@ -1576,6 +2011,14 @@ static int start_child(session *s)
 	tail[126] = 0;
 	tail[0] = 127;                           /* arguments are in ARGV= */
 	s->child_pid = Pexec(PE_ASYNC, prog, tail, env);
+	mlog("started the shell: pid %ld, to_child %ld, from_child %ld\n", s->child_pid,
+	     s->to_child, s->from_child, 0);
+	if (on_magic && !s->tty_mode) {
+		magic_pipe_count(s->to_child, 0);
+		mlog("to_child UPIPE %lx count %ld\n", mp_up, mp_was, 0, 0);
+		magic_pipe_count(s->from_child, 0);
+		mlog("from_child UPIPE %lx count %ld\n", mp_up, mp_was, 0, 0);
+	}
 	Fforce(0, o0); Fforce(1, o1); Fforce(2, o2);
 	Fclose(o0); Fclose(o1); Fclose(o2);
 	if (s->tty_mode) Fclose(slave);
@@ -1584,23 +2027,47 @@ static int start_child(session *s)
 
 	if (s->child_pid < 0) {
 		char msg[300];
-		sprintf(msg, "Cannot start %s (error %ld)\r\n", prog, s->child_pid);
+		sprintf(msg, fstr(TM_CANTSTART), prog, s->child_pid);
 		term_puts(s, msg);
+		term_puts(s, "\r\n");
 		s->child_gone = 1;
 		return -1;
 	}
-	if (!s->tty_mode)
-		term_puts(s, "[no pseudo-tty available: using pipes, local line editing]\r\n");
+	if (!s->tty_mode && !on_magic)
+	{
+		term_puts(s, fstr(TM_NOPTY));
+		term_puts(s, "\r\n");
+	}
 	return 0;
 }
 
 static void stop_child(session *s)
 {
 	if (s->child_pid > 0 && !s->child_gone) {
-		Pkill(-s->child_pid, SIGHUP);
-		Pkill(s->child_pid, SIGHUP);
+		long r1 = Pkill(-s->child_pid, SIGHUP);
+		long r2 = Pkill(s->child_pid, SIGHUP);
+		mlog("stop: Pkill(-%ld) %ld, Pkill(%ld) %ld\n", s->child_pid, r1, s->child_pid, r2);
+		if (on_magic && !s->tty_mode) {
+			/* MagiC: wait (up to 2 s, then SIGKILL) for the shell to end, so
+			 * its pipes can be freed below; otherwise they stay in U:\PIPE
+			 * for good and in the end Fpipe() finds no room there */
+			int i;
+			for (i = 0; i < 40; i++) {
+				long r = Pwaitpid((short)s->child_pid, 1, 0L);    /* WNOHANG */
+				if (r < 0 || ((r >> 16) & 0xffff) == s->child_pid) { s->child_gone = 1; break; }
+				if (i == 20) Pkill(s->child_pid, SIGKILL);
+				evnt_timer(50L);
+			}
+			mlog("stop: shell %ld gone %ld after %ld waits\n", s->child_pid, s->child_gone, i, 0);
+		}
 	}
+	mlog("stop: closing %ld %ld (child gone %ld)\n", s->to_child, s->from_child, s->child_gone, 0);
 	if (s->master >= 0) Fclose(s->master);
+	if (s->child_gone) {
+		/* MagiC: nothing else uses the pipes now, so let our close free them */
+		magic_pipe_count(s->to_child, 1);
+		magic_pipe_count(s->from_child, 1);
+	}
 	if (s->to_child >= 0) Fclose(s->to_child);
 	if (s->from_child >= 0) Fclose(s->from_child);
 	s->master = s->to_child = s->from_child = -1;
@@ -1625,6 +2092,7 @@ static long drain(session *s)
 		if (n <= 0) break;
 		if (n > (long)sizeof buf) n = sizeof buf;
 		n = Fread(fd, n, buf);
+		mlog("session %ld: read %ld bytes from handle %ld\n", (long)(s - sess) + 1, n, fd, 0);
 		if (n <= 0) break;
 		term_write(s, buf, n);
 		total += n;
@@ -1664,8 +2132,9 @@ static void update_titles(win *w)
 	session *s = cur_sess(w);
 	int n = (int)(w - wins) + 1;
 	if (!s) return;
-	if (s->title[0]) snprintf(w->title, sizeof w->title, " %s %d: %s ", APPNAME, n, s->title);
-	else snprintf(w->title, sizeof w->title, " %s %d ", APPNAME, n);
+	const char *k = s->kind[0] ? s->kind : APPNAME;
+	if (s->title[0]) snprintf(w->title, sizeof w->title, " %s %d: %s ", k, n, s->title);
+	else snprintf(w->title, sizeof w->title, " %s %d ", k, n);
 	wind_set_str(w->wh, WF_NAME, w->title);
 }
 
@@ -1694,7 +2163,7 @@ static session *new_session(win *w)
 	s->filled = s->rows;
 	s->master = s->to_child = s->from_child = -1;
 	s->child_pid = -1;
-	strcpy(s->title, amiga ? "AmigaShell" : "msh");
+	s->title[0] = 0;
 	return s;
 }
 
@@ -1713,8 +2182,13 @@ static void switch_tab(win *w, int idx)
 	s = w->tab[idx];
 	s->activity = 0;
 	s->all_dirty = 1;
+	if (w->meagre != s->mcol) {
+		w->meagre = s->mcol;
+		if (w == pal_win && !w->meagre) { pal_win = 0; meagre_palette(0); }
+	}
 	w->last_slpos = w->last_slsize = -1;
 	update_titles(w);
+	update_palette();
 	redraw_all(w);
 	update_slider(w);
 	s->all_dirty = 0;
@@ -1730,12 +2204,12 @@ static int add_tab(win *w)
 	int had_bar = win_tabh(w) > 0;
 	GRECT text;
 	if (w->ntabs >= MAXTAB) {
-		form_alert(1, "[1][ This window already has | the maximum number of tabs. ][ OK ]");
+		alert(1, AL_MAXTABS);
 		return -1;
 	}
 	s = new_session(w);
 	if (!s) {
-		form_alert(1, "[3][ Not enough memory for | another shell. ][ OK ]");
+		alert(1, AL_NOMEMSH);
 		return -1;
 	}
 	w->tab[w->ntabs++] = s;
@@ -1790,17 +2264,17 @@ static int new_window(void)
 		else n++;
 	}
 	if (!w) {
-		form_alert(1, "[1][ No more windows available. ][ OK ]");
+		alert(1, AL_NOWIN);
 		return -1;
 	}
 	memset(w, 0, sizeof *w);
 	w->wh = wind_create(wkind, desk_x, desk_y, desk_w, desk_h);
 	if (w->wh < 0) {
-		form_alert(1, "[3][ The AES has no more windows. ][ OK ]");
+		alert(1, AL_AESWIN);
 		return -1;
 	}
 	w->used = 1;
-	w->amiga = amiga_cols && n_colours >= 4;
+	w->meagre = meagre_cols && n_colours >= 4;
 	w->last_slpos = w->last_slsize = -1;
 	wind_calc(WC_BORDER, wkind, desk_x, desk_y, 80 * cell_w, 25 * cell_h,
 	          &r.g_x, &r.g_y, &r.g_w, &r.g_h);
@@ -1856,7 +2330,7 @@ static void copy_selection(session *s)
 	clip_file(path);
 	f = fopen(path, "wb");
 	if (!f) {
-		form_alert(1, "[3][ Cannot write the clipboard | (SCRAP.TXT). ][ OK ]");
+		alert(1, AL_CLIP);
 		return;
 	}
 	for (l = l1; l <= l2; l++) {
@@ -2024,19 +2498,15 @@ static void mouse_select(win *w, short mx, short my, short clicks, short kstate)
 /* ---------------------------------------------------------------- */
 /* settings: environment for the shells, saved in MSTERM.INF         */
 /* ---------------------------------------------------------------- */
-static const char *s_label[S_COUNT] = {
-	"PATH:     ", "HOME:     ", "MANPATH:  ", "PAGER:    ",
-	"Shell:    ", "Start in: ", "Other:    "
-};
 static const char *s_key[S_COUNT] = {
 	"PATH", "HOME", "MANPATH", "PAGER", "SHELLPRG", "STARTDIR", "EXTRA"
 };
 
 /* Default settings: the shell's PATH and MANPATH are MSHELL's own
- * folders, assuming the installation in C:\MSHELL\ATARI, and are not
+ * folders, assuming the installation in C:\APPS\MSHELL, and are not
  * inherited from the desktop's environment.  MSTERM.INF (written by the
  * Environment dialog) overrides them. */
-#define INSTALL_DIR "C:\\MSHELL\\ATARI"
+#define INSTALL_DIR "C:\\APPS\\MSHELL"
 
 static void settings_from_env(void)
 {
@@ -2048,13 +2518,13 @@ static void settings_from_env(void)
 	strcpy(settings[S_PAGER], "less");
 }
 
-static int want_inverse = -1, want_amiga = -1;
+static int want_inverse = -1, want_meagre = -1;
 
 static void load_inf(void)
 {
 	FILE *f = fopen(inf_path, "r");
 	char line[400];
-	int i;
+	int i, have_kind = 0;
 	if (!f) return;
 	while (fgets(line, sizeof line, f)) {
 		char *eq, *e = line + strlen(line);
@@ -2068,19 +2538,30 @@ static void load_inf(void)
 		if (!strcmp(line, "GDOSPT")) gdos_pt = atoi(eq);
 		if (!strcmp(line, "SCROLLBACK")) sb_lines = atoi(eq);
 		if (!strcmp(line, "INVERSE")) want_inverse = atoi(eq);
-		if (!strcmp(line, "AMIGACOLOURS")) want_amiga = atoi(eq);
-		if (!strcmp(line, "AMIGAFONT")) { strncpy(ff_path, eq, sizeof ff_path - 1); ff_path[sizeof ff_path - 1] = 0; }
-		if (!strcmp(line, "AMIGAFONTDOUBLE")) ff_dbl_pref = atoi(eq);
-		if (!strcmp(line, "AMIGAPALETTE")) {
+		if (!strcmp(line, "MEAGRECOLOURS")) want_meagre = atoi(eq);
+		if (!strcmp(line, "MEAGREFONT")) { strncpy(ff_path, eq, sizeof ff_path - 1); ff_path[sizeof ff_path - 1] = 0; }
+		if (!strcmp(line, "MEAGREFONTDOUBLE")) ff_dbl_pref = atoi(eq);
+		if (!strcmp(line, "MEAGREPALETTE")) {
 			unsigned a, b2, c, d;
 			if (sscanf(eq, "%x,%x,%x,%x", &a, &b2, &c, &d) == 4) {
 				pal12[0] = a & 0xfff; pal12[1] = b2 & 0xfff; pal12[2] = c & 0xfff; pal12[3] = d & 0xfff;
 			}
 		}
 		if (!strcmp(line, "PTY")) use_pty = atoi(eq) != 0;
-		if (!strcmp(line, "PERSONALITY")) amiga = !strcasecmp(eq, "amiga");
+		if (!strcmp(line, "DEBUG")) debug_log = atoi(eq) != 0;
+		if (!strcmp(line, "THEME")) theme_id = atoi(eq);
+		if (!strcmp(line, "THEMECOLOURS"))
+			sscanf(eq, "%lx,%lx,%lx", &theme_custom[0], &theme_custom[1], &theme_custom[2]);
+		if (!strcmp(line, "LANG")) { strncpy(lang, eq, sizeof lang - 1); lang[sizeof lang - 1] = 0; }
+		if (!strcmp(line, "PERSONALITY")) {
+			shell_kind = !strcasecmp(eq, "meagre") ? SH_ASH : !strcasecmp(eq, "own") ? SH_OWN : SH_MSH;
+			have_kind = 1;
+		}
 	}
 	fclose(f);
+	/* older MSTERM.INF files: a shell program set meant "use it" */
+	if (!have_kind && settings[S_SHELL][0]) shell_kind = SH_OWN;
+	meagre = shell_kind == SH_ASH;
 }
 
 static int save_inf(void)
@@ -2092,10 +2573,13 @@ static int save_inf(void)
 	for (i = 0; i < S_COUNT; i++) fprintf(f, "%s=%s\n", s_key[i], settings[i]);
 	fprintf(f, "FONT=%d\nSCROLLBACK=%d\nINVERSE=%d\nPTY=%d\n", font_mode, sb_lines, inverse, use_pty);
 	fprintf(f, "GDOSFONT=%d\nGDOSPT=%d\n", gdos_id, gdos_pt);
-	fprintf(f, "AMIGAFONT=%s\nAMIGAFONTDOUBLE=%d\n", ff_path, ff_dbl_pref);
-	fprintf(f, "PERSONALITY=%s\n", amiga ? "amiga" : "mint");
-	fprintf(f, "AMIGACOLOURS=%d\nAMIGAPALETTE=%03X,%03X,%03X,%03X\n", amiga_cols,
+	fprintf(f, "MEAGREFONT=%s\nMEAGREFONTDOUBLE=%d\n", ff_path, ff_dbl_pref);
+	if (lang[0]) fprintf(f, "LANG=%s\n", lang);
+	fprintf(f, "PERSONALITY=%s\n", shell_kind == SH_ASH ? "meagre" : shell_kind == SH_OWN ? "own" : "mint");
+	fprintf(f, "MEAGRECOLOURS=%d\nMEAGREPALETTE=%03X,%03X,%03X,%03X\n", meagre_cols,
 	        pal12[0], pal12[1], pal12[2], pal12[3]);
+	fprintf(f, "THEME=%d\nTHEMECOLOURS=%06lX,%06lX,%06lX\n", theme_id,
+	        theme_custom[0] & 0xFFFFFFL, theme_custom[1] & 0xFFFFFFL, theme_custom[2] & 0xFFFFFFL);
 	fclose(f);
 	return 0;
 }
@@ -2108,7 +2592,7 @@ static void apply_settings(void)
 		if (settings[i][0]) setenv(s_key[i], settings[i], 1);
 		else unsetenv(s_key[i]);
 	}
-	setenv("MSH_PERSONALITY", amiga ? "amiga" : "mint", 1);
+	setenv("MSH_PERSONALITY", meagre ? "meagre" : "mint", 1);
 	strcpy(extra, settings[S_EXTRA]);
 	for (p = extra; (tok = strtok(p, " ")) != 0; p = 0) {
 		char *eq = strchr(tok, '=');
@@ -2116,68 +2600,24 @@ static void apply_settings(void)
 	}
 	if (!prog_from_cmdline) {
 		const char *env = getenv("MSHELL");
-		if (settings[S_SHELL][0]) strcpy(prog, settings[S_SHELL]);
+		if (shell_kind == SH_OWN && settings[S_SHELL][0]) strcpy(prog, settings[S_SHELL]);
+		else if (shell_kind == SH_ASH) sprintf(prog, "%sASH.TTP", app_dir);
 		else if (env && *env) { strncpy(prog, env, sizeof prog - 1); prog[sizeof prog - 1] = 0; }
 		else sprintf(prog, "%sMSH.TTP", app_dir);
 	}
 }
 
 /* --- the Environment dialog --- */
-enum { DL_BOX, DL_TITLE, DL_F0, DL_PLABEL = DL_F0 + S_COUNT, DL_PMINT, DL_PAMIGA, DL_NOTE,
-       DL_OK, DL_SAVE, DL_CANCEL, DL_COUNT };
-static OBJECT dlg[DL_COUNT];
-static TEDINFO ted[S_COUNT];
 static char d_text[S_COUNT][SLEN + 1];
-static char d_tmpl[S_COUNT][SLEN + 16];
-static char d_valid[SLEN + 1];
 
-static void dlg_obj(int i, int type, int flags, int state, long spec, int x, int y, int w, int h)
+static void setup_env_dialog(void)
 {
-	dlg[i].ob_next = (i == DL_COUNT - 1) ? DL_BOX : i + 1;
-	dlg[i].ob_head = dlg[i].ob_tail = -1;
-	dlg[i].ob_type = type;
-	dlg[i].ob_flags = flags;
-	dlg[i].ob_state = state;
-	dlg[i].ob_spec.index = spec;
-	dlg[i].ob_x = x; dlg[i].ob_y = y; dlg[i].ob_width = w; dlg[i].ob_height = h;
-}
-
-static void build_dialog(void)
-{
-	int i, w = SLEN + 14;
-	memset(d_valid, 'X', SLEN);
-	d_valid[SLEN] = 0;
-	dlg_obj(DL_BOX, G_BOX, 0, OUTLINED, 0x00021100L, 0, 0, w, S_COUNT + 9);
-	dlg[DL_BOX].ob_next = -1;
-	dlg[DL_BOX].ob_head = DL_TITLE;
-	dlg[DL_BOX].ob_tail = DL_CANCEL;
-	dlg_obj(DL_TITLE, G_STRING, 0, 0, (long)"MSTerm - shell environment", 2, 1, 26, 1);
+	int i;
 	for (i = 0; i < S_COUNT; i++) {
-		memset(&ted[i], 0, sizeof ted[i]);
-		strcpy(d_tmpl[i], s_label[i]);
-		memset(d_tmpl[i] + strlen(s_label[i]), '_', SLEN);
-		d_tmpl[i][strlen(s_label[i]) + SLEN] = 0;
-		ted[i].te_ptext = d_text[i];
-		ted[i].te_ptmplt = d_tmpl[i];
-		ted[i].te_pvalid = d_valid;
-		ted[i].te_font = 3;
-		ted[i].te_just = 0;
-		ted[i].te_color = 0x1180;
-		ted[i].te_thickness = 0;
-		ted[i].te_txtlen = SLEN + 1;
-		ted[i].te_tmplen = strlen(d_tmpl[i]) + 1;
-		dlg_obj(DL_F0 + i, G_FTEXT, EDITABLE, 0, (long)&ted[i], 2, 3 + i, w - 4, 1);
+		TEDINFO *t = dlg[DL_F0 + i].ob_spec.tedinfo;
+		t->te_ptext = d_text[i];
+		t->te_txtlen = SLEN + 1;
 	}
-	/* shell personality: two radio buttons */
-	dlg_obj(DL_PLABEL, G_STRING, 0, 0, (long)"Personality:", 2, S_COUNT + 4, 12, 1);
-	dlg_obj(DL_PMINT, G_BUTTON, SELECTABLE | RBUTTON, 0, (long)"MiNT (bash-like)", 15, S_COUNT + 4, 18, 1);
-	dlg_obj(DL_PAMIGA, G_BUTTON, SELECTABLE | RBUTTON, 0, (long)"AmigaDOS", 35, S_COUNT + 4, 12, 1);
-	dlg_obj(DL_NOTE, G_STRING, 0, 0,
-	        (long)"Shell empty = MSH.TTP next to MSTERM. Other: NAME=value ...", 2, S_COUNT + 6, w - 4, 1);
-	dlg_obj(DL_OK, G_BUTTON, SELECTABLE | DEFAULT | EXIT, 0, (long)"OK", w - 34, S_COUNT + 7, 8, 1);
-	dlg_obj(DL_SAVE, G_BUTTON, SELECTABLE | EXIT, 0, (long)"Save", w - 24, S_COUNT + 7, 8, 1);
-	dlg_obj(DL_CANCEL, G_BUTTON, SELECTABLE | EXIT | LASTOB, 0, (long)"Cancel", w - 14, S_COUNT + 7, 10, 1);
-	for (i = 0; i < DL_COUNT; i++) rsrc_obfix(dlg, i);
 }
 
 static void restart_session(session *s);
@@ -2187,8 +2627,9 @@ static void env_dialog(void)
 	short x, y, w, h, btn;
 	int i;
 	for (i = 0; i < S_COUNT; i++) strcpy(d_text[i], settings[i]);
-	dlg[DL_PMINT].ob_state = amiga ? 0 : SELECTED;
-	dlg[DL_PAMIGA].ob_state = amiga ? SELECTED : 0;
+	dlg[DL_PMINT].ob_state = shell_kind == SH_MSH ? SELECTED : 0;
+	dlg[DL_PMEAGRE].ob_state = shell_kind == SH_ASH ? SELECTED : 0;
+	dlg[DL_POWN].ob_state = shell_kind == SH_OWN ? SELECTED : 0;
 	wind_update(BEG_UPDATE);
 	wind_update(BEG_MCTRL);
 	form_center(dlg, &x, &y, &w, &h);
@@ -2203,17 +2644,21 @@ static void env_dialog(void)
 
 	for (i = 0; i < S_COUNT; i++) strcpy(settings[i], d_text[i]);
 	{
-		int was = amiga;
-		amiga = (dlg[DL_PAMIGA].ob_state & SELECTED) != 0;
-		/* the Amiga personality brings the Amiga font, if one is set */
-		if (amiga && !was && ff_loaded) set_font(FONT_FILE);
-		else if (!amiga && was && font_mode == FONT_FILE) set_font(desk_h < 300 ? FONT_SYS8 : FONT_SYS);
+		int was = meagre;
+		shell_kind = (dlg[DL_PMEAGRE].ob_state & SELECTED) ? SH_ASH :
+		             (dlg[DL_POWN].ob_state & SELECTED) ? SH_OWN : SH_MSH;
+		if (shell_kind == SH_OWN && !settings[S_SHELL][0]) {
+			alert(1, AL_OWNSHELL);
+		}
+		meagre = shell_kind == SH_ASH;
+		/* the MeagRE shell brings the MeagRE font, if one is set */
+		if (meagre && !was && ff_loaded) set_font(FONT_FILE);
+		else if (!meagre && was && font_mode == FONT_FILE) set_font(desk_h < 300 ? FONT_SYS8 : FONT_SYS);
 	}
 	if (btn == DL_SAVE && save_inf() < 0)
-		form_alert(1, "[3][ Could not write MSTERM.INF ][ OK ]");
+		alert(1, AL_INF);
 	apply_settings();
-	if (form_alert(1, "[2][ The new settings apply to shells | started from now on. | "
-	                  "Restart the shell in this tab? ][Restart|Later]") == 1)
+	if (alert(1, AL_RESTART) == 1)
 		restart_session(cur_sess(top_win()));
 }
 
@@ -2221,43 +2666,13 @@ static void env_dialog(void)
 /* ---------------------------------------------------------------- */
 /* GDOS font dialog                                                  */
 /* ---------------------------------------------------------------- */
-enum { FD_BOX, FD_TITLE, FD_FLABEL, FD_PREV, FD_NAME, FD_NEXT, FD_SLABEL, FD_MINUS,
-       FD_SIZE, FD_PLUS, FD_KIND, FD_NOTE, FD_OK, FD_CANCEL, FD_COUNT };
-static OBJECT fdlg[FD_COUNT];
-static char fd_name_txt[34], fd_size_txt[12], fd_kind_txt[40];
+static char fd_name_txt[34], fd_size_txt[16], fd_kind_txt[48];
 
-static void fd_obj(int i, int type, int flags, int state, long spec, int x, int y, int w, int h)
+static void setup_font_dialog(void)
 {
-	fdlg[i].ob_next = (i == FD_COUNT - 1) ? FD_BOX : i + 1;
-	fdlg[i].ob_head = fdlg[i].ob_tail = -1;
-	fdlg[i].ob_type = type;
-	fdlg[i].ob_flags = flags;
-	fdlg[i].ob_state = state;
-	fdlg[i].ob_spec.index = spec;
-	fdlg[i].ob_x = x; fdlg[i].ob_y = y; fdlg[i].ob_width = w; fdlg[i].ob_height = h;
-}
-
-static void build_font_dialog(void)
-{
-	int i;
-	fd_obj(FD_BOX, G_BOX, 0, OUTLINED, 0x00021100L, 0, 0, 48, 12);
-	fdlg[FD_BOX].ob_next = -1;
-	fdlg[FD_BOX].ob_head = FD_TITLE;
-	fdlg[FD_BOX].ob_tail = FD_CANCEL;
-	fd_obj(FD_TITLE, G_STRING, 0, 0, (long)"MSTerm - console font (GDOS)", 2, 1, 28, 1);
-	fd_obj(FD_FLABEL, G_STRING, 0, 0, (long)"Font:", 2, 3, 5, 1);
-	fd_obj(FD_PREV, G_BUTTON, TOUCHEXIT, 0, (long)"\004", 8, 3, 3, 1);   /* left arrow */
-	fd_obj(FD_NAME, G_BUTTON, 0, 0, (long)fd_name_txt, 12, 3, 30, 1);
-	fd_obj(FD_NEXT, G_BUTTON, TOUCHEXIT, 0, (long)"\003", 43, 3, 3, 1);  /* right arrow */
-	fd_obj(FD_SLABEL, G_STRING, 0, 0, (long)"Size:", 2, 5, 5, 1);
-	fd_obj(FD_MINUS, G_BUTTON, TOUCHEXIT, 0, (long)"-", 8, 5, 3, 1);
-	fd_obj(FD_SIZE, G_BUTTON, 0, 0, (long)fd_size_txt, 12, 5, 10, 1);
-	fd_obj(FD_PLUS, G_BUTTON, TOUCHEXIT, 0, (long)"+", 23, 5, 3, 1);
-	fd_obj(FD_KIND, G_STRING, 0, 0, (long)fd_kind_txt, 12, 7, 34, 1);
-	fd_obj(FD_NOTE, G_STRING, 0, 0, (long)"Fixed-width fonts suit a console best.", 2, 8, 44, 1);
-	fd_obj(FD_OK, G_BUTTON, SELECTABLE | DEFAULT | EXIT, 0, (long)"OK", 24, 10, 9, 1);
-	fd_obj(FD_CANCEL, G_BUTTON, SELECTABLE | EXIT | LASTOB, 0, (long)"Cancel", 36, 10, 10, 1);
-	for (i = 0; i < FD_COUNT; i++) rsrc_obfix(fdlg, i);
+	fdlg[FD_NAME].ob_spec.free_string = fd_name_txt;
+	fdlg[FD_SIZE].ob_spec.free_string = fd_size_txt;
+	fdlg[FD_KIND].ob_spec.free_string = fd_kind_txt;
 }
 
 /* next size the font really has, upwards (dir 1) or downwards (dir -1) */
@@ -2277,11 +2692,14 @@ static void fd_update(int idx, short pt)
 	short d;
 	strncpy(fd_name_txt, font_names[idx], 29);
 	fd_name_txt[29] = 0;
-	sprintf(fd_size_txt, "%d pt", pt);
+	sprintf(fd_size_txt, fstr(FS_PT), pt);
 	vst_font(vdih, font_ids[idx]);
 	vst_point(vdih, pt, &d, &d, &d, &d);
-	sprintf(fd_kind_txt, "%-12s (font %d of %d)", ascii_fixed() ? "fixed width" : "proportional",
-	        idx + 1, nfonts);
+	{
+		char of[32];
+		sprintf(of, fstr(FS_FONTOF), idx + 1, nfonts);
+		sprintf(fd_kind_txt, "%.18s %.26s", fstr(ascii_fixed() ? FS_FIXED : FS_PROP), of);
+	}
 }
 
 static void fd_redraw(int obj)
@@ -2298,15 +2716,14 @@ static void font_dialog(void)
 	short pt;
 
 	if (!gdos_ok) {
-		form_alert(1, "[1][ No GDOS is loaded. | | Install NVDI, SpeedoGDOS, FSMGDOS | "
-		              "or AMCGDOS to use other fonts. ][ OK ]");
+		alert(1, AL_NOGDOS);
 		return;
 	}
 	graf_mouse(BUSYBEE, 0);
 	load_gdos_fonts();
 	graf_mouse(ARROW, 0);
 	if (!nfonts) {
-		form_alert(1, "[1][ GDOS has no fonts to offer. | Check your ASSIGN.SYS | or font folder. ][ OK ]");
+		alert(1, AL_NOFONTS);
 		return;
 	}
 	idx = font_index(gdos_id);
@@ -2375,13 +2792,16 @@ static void restart_session(session *s)
 	s->view = 0;
 	s->sel_on = 0;
 	s->scrolled = 0;
-	strcpy(s->title, amiga ? "AmigaShell" : "msh");
-	term_puts(s, "\033p[shell restarted]\033q\r\n");
+	s->title[0] = 0;
+	term_puts(s, "\033p");
+	term_puts(s, fstr(TM_RESTARTED));
+	term_puts(s, "\033q\r\n");
 	start_child(s);
 	/* redraw the whole window: tab bar, title, text and slider */
 	if (s->win && is_visible(s)) {
 		s->win->last_slpos = s->win->last_slsize = -1;
 		update_titles(s->win);
+		update_palette();
 		redraw_all(s->win);
 		memset(s->dirty, 0, max_rows);
 		s->all_dirty = 0;
@@ -2414,8 +2834,11 @@ static void quit(void)
 	for (i = 0; i < MAXSESS; i++) if (sess[i].used) stop_child(&sess[i]);
 	for (i = 0; i < MAXWIN; i++)
 		if (wins[i].used) { wind_close(wins[i].wh); wind_delete(wins[i].wh); }
-	amiga_palette(0);                       /* the desktop's colours back */
+	meagre_palette(0);                       /* the desktop's colours back */
+	theme_close();
+	theme_palette(0);
 	menu_bar(menu, 0);
+	rsrc_free();
 	if (fonts_loaded) vst_unload_fonts(vdih, 0);
 	v_clsvwk(vdih);
 	appl_exit();
@@ -2426,18 +2849,25 @@ static void confirm_quit(void)
 {
 	int i, n = 0;
 	for (i = 0; i < MAXSESS; i++) if (sess[i].used && !sess[i].child_gone) n++;
-	if (n > 1 && form_alert(2, "[2][ Quit MSTerm and end | all running shells? ][Quit|Cancel]") != 1)
+	if (n > 1 && alert(2, AL_QUIT) != 1)
 		return;
 	quit();
 }
 
 static void about(void)
 {
-	form_alert(1, use_pty ?
-	           "[1][ MSTerm - GEM console for MiNT | | Windows, tabs, VT52, scroll-back, | "
-	           "copy & paste, system/6x8 fonts. ][ OK ]" :
-	           "[1][ MSTerm - GEM console for MiNT | | Running in plain-pipe mode | "
-	           "(no pseudo-terminals). ][ OK ]");
+	short x, y, w, h, btn;
+	adlg[AB_MODE].ob_spec.tedinfo->te_ptext = (char *)fstr(use_pty ? FS_AB_PTY : FS_AB_PIPE);
+	wind_update(BEG_UPDATE);
+	wind_update(BEG_MCTRL);
+	form_center(adlg, &x, &y, &w, &h);
+	form_dial(FMD_START, 0, 0, 0, 0, x, y, w, h);
+	objc_draw(adlg, AB_BOX, 8, x, y, w, h);
+	btn = form_do(adlg, 0) & 0x7fff;
+	adlg[btn].ob_state &= ~SELECTED;
+	form_dial(FMD_FINISH, 0, 0, 0, 0, x, y, w, h);
+	wind_update(END_MCTRL);
+	wind_update(END_UPDATE);
 }
 
 static void next_tab(win *w, int dir)
@@ -2452,6 +2882,7 @@ static void do_menu(short title, short item)
 	session *s = cur_sess(w);
 	switch (item) {
 	case I_ABOUT:    about(); break;
+	case I_THEME:    theme_dialog(); break;
 	case I_NEWWIN:   new_window(); break;
 	case I_NEWTAB:   if (w) add_tab(w); else new_window(); break;
 	case I_CLOSETAB: if (w) close_tab(w, w->cur); break;
@@ -2468,8 +2899,8 @@ static void do_menu(short title, short item)
 	case I_FFILE:    font_file_dialog(); break;
 	case I_FGDOS:    font_dialog(); break;
 	case I_INVERSE:  set_inverse(!inverse); break;
-	case I_AMIGACOL: { win *t = top_win(); set_amiga_cols(t ? !t->amiga : !amiga_cols); break; }
-	case I_AMIGAEDIT: colour_dialog(); break;
+	case I_MEAGRECOL: { win *t = top_win(); set_meagre_cols(t ? !t->meagre : !meagre_cols); break; }
+	case I_MEAGREEDIT: colour_dialog(); break;
 	case I_NEXTTAB:  next_tab(w, 1); break;
 	case I_PREVTAB:  next_tab(w, -1); break;
 	}
@@ -2496,12 +2927,13 @@ static void do_key(short key, short kstate)
 		case 0x2f: paste_clipboard(s); return;                   /* Alt-V */
 		case 0x1e: select_all(s); return;                        /* Alt-A */
 		case 0x17: set_inverse(!inverse); return;                /* Alt-I */
-		case 0x19: if (w) set_amiga_cols(!w->amiga); return;     /* Alt-P */
+		case 0x19: if (w) set_meagre_cols(!w->meagre); return;     /* Alt-P */
 		case 0x78: set_font(FONT_SYS); return;                   /* Alt-1 */
 		case 0x79: set_font(FONT_SYS8); return;                  /* Alt-2 */
 		case 0x7a: set_font(FONT_6X8); return;                   /* Alt-3 */
 		case 0x7b: if (ff_loaded) set_font(FONT_FILE); else font_file_dialog(); return; /* Alt-4 */
 		case 0x22: font_dialog(); return;                        /* Alt-G */
+		case 0x23: theme_dialog(); return;                       /* Alt-H */
 		}
 	}
 	if (!s) return;
@@ -2544,6 +2976,7 @@ static void do_message(short *msg)
 	win *w;
 	if (msg[0] == MN_SELECTED) { do_menu(msg[3], msg[4]); return; }
 	if (msg[0] == AP_TERM) quit();
+	if (th_wh >= 0 && msg[3] == th_wh) { theme_message(msg); return; }
 	w = find_win(msg[3]);
 	if (!w) return;
 	switch (msg[0]) {
@@ -2561,7 +2994,7 @@ static void do_message(short *msg)
 		break;
 	case WM_CLOSED:
 		if (w->ntabs > 1 &&
-		    form_alert(1, "[2][ Close this window and | all the shells in its tabs? ][Close|Cancel]") != 1)
+		    alert(1, AL_CLOSEWIN) != 1)
 			break;
 		close_window(w);
 		break;
@@ -2625,6 +3058,7 @@ static int poll_all(void)
 	for (i = 0; i < MAXSESS; i++) {
 		session *s = &sess[i];
 		if (!s->used) continue;
+		magic_pipes_keep(s);
 		if (s->paste_buf) { pump_paste(s); busy = 1; }
 		if (drain(s) > 0) busy = 1;
 	}
@@ -2636,8 +3070,9 @@ static int poll_all(void)
 			if (s->used && !s->child_gone && s->child_pid == pid) {
 				drain(s);
 				s->child_gone = 1;
-				term_puts(s, "\r\n\033p[process finished - press a key to close the tab, "
-				             "Alt-R to restart]\033q");
+				term_puts(s, "\r\n\033p");
+				term_puts(s, fstr(TM_FINISHED));
+				term_puts(s, "\033q");
 			}
 		}
 	}
@@ -2672,6 +3107,16 @@ static int open_vdi(void)
 	v_opnvwk(work_in, &vdih, work_out);
 	n_sysfonts = work_out[10] > 0 ? work_out[10] : 1;
 	n_colours = work_out[13];
+	{
+		/* more than 8 planes: high or true colour, where changing a pen
+		 * doesn't recolour the screen.  (The "lookup table" flag in
+		 * ext[5] can't be trusted: some VDIs report one in true colour.) */
+		short ext[57];
+		vq_extnd(vdih, 1, ext);
+		direct_colour = ext[4] > 8;
+		scr_planes = ext[4];
+		scr_lut = ext[5];
+	}
 	pix_w = work_out[3] > 0 ? work_out[3] : 1;
 	pix_h = work_out[4] > 0 ? work_out[4] : 1;
 	{
@@ -2694,11 +3139,20 @@ int main(int argc, char **argv)
 	settings_from_env();
 	font_mode = -1;
 	load_inf();
+	mlog("screen: %ld planes, lookup table %ld, %ld pens, direct colour %ld\n",
+	     scr_planes, scr_lut, n_colours, direct_colour);
+	if (load_rsc() < 0) { v_clsvwk(vdih); appl_exit(); return 1; }
+	/* the menus and dialogs are made for 640 pixels or more; on a narrower
+	 * screen the AES would draw drop-downs off the edge */
+	if (desk_x + desk_w < 640) {
+		alert(1, AL_LOWRES);
+		rsrc_free(); v_clsvwk(vdih); appl_exit(); return 1;
+	}
 	if (ff_path[0] && load_font_file(ff_path, 0) < 0) ff_path[0] = 0;
 	if (font_mode >= FONT_SYS && font_mode <= FONT_FILE) want_font = font_mode;
 	if (want_font == FONT_FILE && !ff_loaded) want_font = -1;
-	/* the Amiga personality starts in the Amiga font, if one is set */
-	if (amiga && ff_loaded && font_mode < 0) want_font = FONT_FILE;
+	/* the MeagRE personality starts in the MeagRE font, if one is set */
+	if (meagre && ff_loaded && font_mode < 0) want_font = FONT_FILE;
 	if (want_font == FONT_GDOS && !gdos_ok) want_font = -1;
 
 	prog[0] = 0;
@@ -2724,6 +3178,8 @@ int main(int argc, char **argv)
 	}
 	apply_settings();
 	if (Kbshift(-1) & 3) use_pty = 0;     /* Shift held at start: safe mode */
+	on_magic = detect_magic();
+	if (on_magic) use_pty = 0;            /* MagiC: pipes, the shell edits and echoes */
 
 	width = desk_w / 6;
 	if (width > MAXWIDTH) width = MAXWIDTH;
@@ -2732,7 +3188,7 @@ int main(int argc, char **argv)
 	rowbm_words = (width * 16 + 15) / 16 + 1;           /* cells up to 16 pixels */
 	rowbm = malloc((long)rowbm_words * 2 * RB_ROWS);
 	if (!rowbm) {
-		form_alert(1, "[3][ MSTerm: not enough memory ][ Quit ]");
+		alert(1, AL_NOMEM);
 		v_clsvwk(vdih); appl_exit(); return 1;
 	}
 
@@ -2746,9 +3202,8 @@ int main(int argc, char **argv)
 		tab_h = ch + 6;
 	}
 
-	build_menu();
-	build_dialog();
-	build_font_dialog();
+	setup_env_dialog();
+	setup_font_dialog();
 	if (!gdos_ok) menu_ienable(menu, I_FGDOS, 0);
 	menu_bar(menu, 1);
 	menu_register(ap_id, "  MSTerm ");
@@ -2756,10 +3211,13 @@ int main(int argc, char **argv)
 	if (want_font < 0) want_font = (desk_h < 300) ? FONT_SYS8 : FONT_SYS;
 	set_font(want_font);
 	if (want_inverse == 1) set_inverse(1);
-	amiga_base = n_colours >= 16 ? 12 : 0;
-	build_colour_dialog();
-	if (n_colours < 4) { menu_ienable(menu, I_AMIGACOL, 0); menu_ienable(menu, I_AMIGAEDIT, 0); }
-	else if (want_amiga == 1) amiga_cols = 1;      /* windows opened from now on */
+	meagre_base = n_colours >= 16 ? 12 : 0;
+	setup_colour_dialog();
+	if (n_colours < 4) { menu_ienable(menu, I_MEAGRECOL, 0); menu_ienable(menu, I_MEAGREEDIT, 0); }
+	if (theme_id < 0 || theme_id >= N_THEMES || !theme_ok()) theme_id = 0;
+	if (!theme_ok()) menu_ienable(menu, I_THEME, 0);
+	else if (theme_id && !direct_colour) theme_palette(1);   /* palette screens: for good */
+	else if (want_meagre == 1) meagre_cols = 1;      /* windows opened from now on */
 
 	/* A stopped GEM program would freeze MultiTOS, so MSTerm ignores the
 	 * job-control signals (the shell resets them for the programs it runs)
@@ -2780,10 +3238,22 @@ int main(int argc, char **argv)
 		                      2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 		                      msg, 20L, &mx, &my, &mb, &ks, &key, &nc);
 		if (ev & MU_MESAG) do_message(msg);
-		if (ev & MU_KEYBD) do_key(key, ks);
-		if (ev & MU_BUTTON) do_button(mx, my, nc, ks);
+		{
+			short top = -1, d;
+			if (th_wh >= 0) wind_get(0, WF_TOP, &top, &d, &d, &d);
+			if (ev & MU_KEYBD) {
+				if (!(th_wh >= 0 && top == th_wh && theme_key(key, ks))) do_key(key, ks);
+			}
+			if (ev & MU_BUTTON) {
+				if (th_wh >= 0 && wind_find(mx, my) == th_wh) {
+					if (top == th_wh) theme_click(mx, my);
+				} else do_button(mx, my, nc, ks);
+			}
+		}
 		poll_all();
-		/* the Amiga colours follow the active window: the AES 4.0 messages
+		if (direct_colour && pal_applied) meagre_palette(0);   /* pens back for others */
+		if (direct_colour && theme_applied) theme_palette(0);
+		/* the MeagRE colours follow the active window: the AES 4.0 messages
 		 * WM_UNTOPPED / WM_ONTOP do it at once (see do_message); this also
 		 * catches older AESes and windows closed by other programs */
 		{

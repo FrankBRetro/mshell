@@ -1,4 +1,4 @@
-.TH SKIP A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH SKIP A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 Skip \- jump to a LAB in a script
 .SH TEMPLATE
@@ -7,7 +7,7 @@ LABEL,BACK/S
 .SH DESCRIPTION
 In a script, continues after LAB LABEL further down (or from the start with BACK). Without a label, continues after the next ENDSKIP. Open IF blocks are left.
 .PP
-Skip is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBSkip ?\fR shows the template and asks for the arguments.
+Skip is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBSkip ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 Skip done
@@ -15,4 +15,4 @@ Echo "not shown"
 Lab done
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

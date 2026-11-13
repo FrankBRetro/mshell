@@ -1,0 +1,16 @@
+.TH FAILAT A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+FailAt \- return code that stops a script
+.SH TEMPLATE
+.B FailAt
+RCLIM/N
+.SH DESCRIPTION
+Sets the return code at which a script stops (default 10). Without a number, shows it. The limit goes back to its old value when the script ends.
+.PP
+FailAt is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBFailAt ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+FailAt 21
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

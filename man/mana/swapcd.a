@@ -1,4 +1,4 @@
-.TH SWAPCD A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH SWAPCD A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 SwapCD \- swap with the PUSHCD directory
 .SH TEMPLATE
@@ -7,6 +7,6 @@ SwapCD \- swap with the PUSHCD directory
 .SH DESCRIPTION
 Swaps the current directory with the one saved by PUSHCD.
 .PP
-SwapCD is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBSwapCD ?\fR shows the template and asks for the arguments.
+SwapCD is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBSwapCD ?\fR shows the template and asks for the arguments.
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

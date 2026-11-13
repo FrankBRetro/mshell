@@ -1,0 +1,16 @@
+.TH UNALIAS A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+UnAlias \- remove an alias
+.SH TEMPLATE
+.B UnAlias
+NAME
+.SH DESCRIPTION
+Removes an alias.
+.PP
+UnAlias is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBUnAlias ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+UnAlias ll
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

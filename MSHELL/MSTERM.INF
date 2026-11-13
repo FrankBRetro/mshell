@@ -1,0 +1,12 @@
+# MSTERM.INF - settings for MSTerm (MSHELL installed in C:\APPS\MSHELL)
+PATH=C:\APPS\MSHELL\BIN
+HOME=
+MANPATH=C:\APPS\MSHELL\MAN
+PAGER=less
+SHELLPRG=
+STARTDIR=
+EXTRA=
+# shell: mint (MSH, bash-like), meagre (ASH, MeagREDOS) or own (SHELLPRG)
+PERSONALITY=mint
+# language of the menus and dialogs (default: from the system, else English)
+# LANG=de

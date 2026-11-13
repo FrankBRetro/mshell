@@ -1,0 +1,18 @@
+.TH MAKELINK A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+MakeLink \- make a link
+.SH TEMPLATE
+.B MakeLink
+FROM/A,TO/A,HARD/S,SOFT/S,FORCE/S
+.SH DESCRIPTION
+Makes FROM a link to TO: a symbolic (soft) link, or a hard link with HARD. FORCE allows hard links to directories.
+.PP
+MakeLink is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBMakeLink ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+Only MiNT file systems such as ext2 or minixfs have links; TOS (FAT) drives don't.
+.SH EXAMPLE
+.nf
+MakeLink current TO version2
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

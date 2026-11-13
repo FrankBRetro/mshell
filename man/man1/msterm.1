@@ -48,7 +48,7 @@ When a tab's program ends, press a key to close the tab or \fBAlt\-R\fR to
 start a new shell in it.  Closing the last tab closes the window, and
 closing the last window quits MSTerm.
 .PP
-A shell can ask for a new tab: the AmigaDOS commands \fBNewShell\fR and
+A shell can ask for a new tab: the MeagREDOS commands \fBNewShell\fR and
 \fBNewCLI\fR do (they send \fBESC ] 777 ; newtab BEL\fR).
 .SH SELECTING, COPYING AND PASTING
 .TP 18
@@ -88,10 +88,11 @@ the window slider and arrows, or \fBShift+Up\fR / \fBShift+Down\fR to page,
 the window close box closes all its tabs
 .TP
 .B File > Environment...  Alt-E
-set \fBPATH\fR, \fBHOME\fR, \fBMANPATH\fR, \fBPAGER\fR, the shell to run,
-its start directory and any other variables (\fINAME\fB=\fIvalue\fR ...),
-and the shell's personality: \fBMiNT\fR (bash-like, the default) or
-\fBAmigaDOS\fR (see \fBamsh\fR(1)).
+set \fBPATH\fR, \fBHOME\fR, \fBMANPATH\fR, \fBPAGER\fR, the shell's start
+directory and any other variables (\fBExtra\fR: \fINAME\fB=\fIvalue\fR ...),
+and the shell to run: \fBMSH\fR (bash-like, the default; \fBmsh\fR(1)),
+\fBASH\fR (the MeagREDOS shell; \fBash\fR(1)), both next to MSTERM.PRG,
+or \fBOwn shell\fR: the program in the \fBOwn shell\fR field.
 \fBOK\fR uses the settings, \fBSave\fR also writes them to
 \fBMSTERM.INF\fR.  New shells get the new settings; MSTerm offers to
 restart the shell in the current tab.
@@ -112,37 +113,48 @@ or the built-in 6x8 font giving 106 columns on a 640 pixel screen
 any font that GDOS (NVDI, SpeedoGDOS, FSMGDOS, AMCGDOS) offers, in any
 size it has; see FONTS
 .TP
-.B View > Amiga font (Topaz)...  Alt-4
-a bitmap font from a file, drawn exactly pixel for pixel: an Amiga
-diskfont (the file inside an Amiga FONTS: drawer, e.g. \fBtopaz/8\fR, up
+.B View > MeagRE font (Topaz)...  Alt-4
+a bitmap font from a file, drawn exactly pixel for pixel: an MeagRE
+diskfont (the file inside an MeagRE FONTS: drawer, e.g. \fBtopaz/8\fR, up
 to 16x16) or a raw 8x8 or 8x16 font dump (2048 or 4096 bytes).  Topaz 8
-gives the AmigaShell's 8x8 characters and 80 columns on a 640-pixel
-screen.  The Amiga's 640x256 pixels are about twice as tall as wide, as
+gives the MeagREShell's 8x8 characters and 80 columns on a 640-pixel
+screen.  The MeagRE's 640x256 pixels are about twice as tall as wide, as
 in ST medium resolution; on screens with square pixels (ST high, TT,
-graphics cards) each row is drawn twice so the text has the Amiga's
-proportions (\fBAMIGAFONTDOUBLE=0\fR or \fB1\fR in MSTERM.INF overrides
-this).  The font is not supplied - copy it from your Amiga.  With the
-AmigaDOS personality chosen, MSTerm starts in this font.
+graphics cards) each row is drawn twice so the text has the MeagRE's
+proportions (\fBMEAGREFONTDOUBLE=0\fR or \fB1\fR in MSTERM.INF overrides
+this).  The font is not supplied - copy it from your MeagRE.  With the
+ASH shell chosen, MSTerm starts in this font.
 .TP
 .B View > Inverse colours  Alt-I
 white text on black
 .TP
-.B View > Amiga colours  Alt-P
-switch the top window to the AmigaShell look: by default the Workbench
+.B View > MeagRE colours  Alt-P
+switch the top tab to the MeagREShell look (each tab has its own setting;
+a tab running ASH starts with it, one running MSH without): by default the Workbench
 1.3 colours, white text on blue with an orange cursor ($05A blue, $FFF
 white, $F80 orange; an ST shows them as closely as its palette allows).
 Each window has its own setting; new windows get the last one chosen.
-The screen has one palette, so MSTerm puts the Amiga colours into it
+The screen has one palette, so MSTerm puts the MeagRE colours into it
 only while a window using them is the active (topped) one, and draws
 only that window with them; other windows and programs keep their
 colours.  With 16 or more colours, pens 12 to 15 are used; on a
 4-colour screen (ST medium resolution) the whole palette changes while
-such a window is on top.  Not available in monochrome.
+such a window is on top.  On a high or true colour screen, where pens
+don't recolour what is already drawn, every MeagRE window keeps its
+colours whether it is on top or not.  Not available in monochrome.
 .TP
-.B View > Amiga colour settings...
-the three colours as Amiga $RGB values (0-F per gun), with presets for
+.B View > MeagRE colour settings...
+the three colours as MeagRE $RGB values (0-F per gun), with presets for
 Workbench 1.3 (white on blue) and Workbench 2.0 (black on grey).
 Saved, with the default for new windows, by the Environment dialog's Save
+.TP
+.B View > Colour theme...  Alt-H
+colours for the MSH (non-MeagRE) windows, on screens with 256 colours or
+more: System (the desktop's own black on white), Paper, Solarized,
+Midnight, Amber, Phosphor, Ocean, or Custom with your own background,
+text and cursor colours as RRGGBB hex values.  The dialog stays open in
+its own window with a preview; \fBApply\fR uses the theme, \fBSave\fR also
+writes it to MSTERM.INF (THEME=, THEMECOLOURS=).
 .SH OPTIONS
 .TP
 .B \-f s\fR|\fB8\fR|\fB6
@@ -156,6 +168,15 @@ plain pipes instead of pseudo-terminals (see SAFE MODE)
 .TP
 .BI \-e " program args"
 run \fIprogram\fR instead of the shell
+.SH LANGUAGES
+The menus, dialogs and messages come from a resource file next to
+\fBMSTERM.PRG\fR: \fBMSTERM.RSC\fR (English) or \fBMSTERMDE.RSC\fR,
+\fBMSTERMFR.RSC\fR, \fBMSTERMIT.RSC\fR or \fBMSTERMES.RSC\fR.  MSTerm
+picks the one for the language in the \fB_AKP\fR cookie, or the one
+named by \fBLANG=de\fR (\fBfr\fR, \fBit\fR, \fBes\fR, \fBen\fR) in
+\fBMSTERM.INF\fR, and falls back to English.  On TOS 4 and MagiC the
+dialogs have the 3D look.  MSTerm needs a screen at least 640 pixels
+wide (ST medium or better).
 .SH FILES
 .TP
 .B MSTERM.INF
@@ -169,19 +190,19 @@ the shell, looked for next to \fBMSTERM.PRG\fR unless \fBShell\fR is
 set in the Environment dialog or \fB$MSHELL\fR names another.
 .SH DEFAULT SETTINGS
 Without an \fBMSTERM.INF\fR, MSTerm assumes the installation in
-\fBC:\\MSHELL\\ATARI\fR: the shell's \fBPATH\fR is \fBC:\\MSHELL\\ATARI\\BIN\fR and
-\fBMANPATH\fR is \fBC:\\MSHELL\\ATARI\\MAN\fR, and the desktop's own PATH is not
+\fBC:\\APPS\\MSHELL\fR: the shell's \fBPATH\fR is \fBC:\\APPS\\MSHELL\\BIN\fR and
+\fBMANPATH\fR is \fBC:\\APPS\\MSHELL\\MAN\fR, and the desktop's own PATH is not
 passed on.  The supplied \fBMSTERM.INF\fR says the same.  Change them in
 \fBFile > Environment...\fR (and press \fBSave\fR) when installed elsewhere.
 .SH ENVIRONMENT
 MSTerm sets \fBTERM=vt52\fR, \fBCOLUMNS\fR, \fBLINES\fR, \fBMSTERM\fR,
 \fBMSTERM_ID\fR (the session number, shown as the CLI number by the
-AmigaDOS personality) and \fBMSH_PERSONALITY\fR (\fBmint\fR or
-\fBamiga\fR) for each shell (and \fBMSTERM_PIPE\fR in safe mode), and starts it with
+MeagREDOS shell) and \fBMSH_PERSONALITY\fR (\fBmint\fR or
+\fBmeagre\fR, which shell was chosen) for each shell (and \fBMSTERM_PIPE\fR in safe mode), and starts it with
 the \fBARGV=\fR argument scheme, so that MiNTLib programs keep their error
 output in the window.
 .SH SEE ALSO
 .BR msh (1),
-.BR amsh (1),
+.BR ash (1),
 .BR less (1),
 .BR man (1)

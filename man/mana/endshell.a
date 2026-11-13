@@ -1,4 +1,4 @@
-.TH ENDSHELL A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH ENDSHELL A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 EndShell \- close this shell
 .SH TEMPLATE
@@ -7,6 +7,6 @@ EndShell \- close this shell
 .SH DESCRIPTION
 Closes this shell (and its MSTerm tab).
 .PP
-EndShell is part of the shell itself of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBEndShell ?\fR shows the template and asks for the arguments.
+EndShell is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBEndShell ?\fR shows the template and asks for the arguments.
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

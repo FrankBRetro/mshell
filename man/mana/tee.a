@@ -1,4 +1,4 @@
-.TH TEE A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH TEE A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 Tee \- copy input to output and files
 .SH TEMPLATE
@@ -7,10 +7,10 @@ FILE/M,APPEND/S
 .SH DESCRIPTION
 Copies the standard input to the standard output and to the files given (APPEND adds to them).
 .PP
-Tee is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBTee ?\fR shows the template and asks for the arguments.
+Tee is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBTee ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 List | Tee RAM:list.txt
 .fi
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

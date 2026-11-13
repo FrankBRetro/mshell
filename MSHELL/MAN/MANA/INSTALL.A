@@ -1,0 +1,19 @@
+.TH INSTALL A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Install \- check or switch off floppy boot code
+.SH TEMPLATE
+.B Install
+DRIVE/A,NOBOOT/S,CHECK/S,FFS/S
+.SH DESCRIPTION
+CHECK reports whether a disk's boot sector is executable (boot code \- or a boot sector virus). Without CHECK, switches executable boot code on a floppy off, which removes such a virus.
+.PP
+Install is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBInstall ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+Atari disks need no boot code, so unlike the MeagRE's INSTALL it never writes any.
+.SH EXAMPLE
+.nf
+Install DF0: CHECK
+Install DF0:
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

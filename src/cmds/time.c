@@ -47,17 +47,28 @@ int main(int argc, char **argv)
 		return 127;
 	}
 	gettimeofday(&t0, 0);
-	pid = vfork();
-	if (pid == 0) {
-		execv(prog, argv + i);
-		_exit(126);
-	}
-	if (pid < 0) { perror("time: fork"); return 1; }
-	/* ^C belongs to the command, not to us */
-	signal(SIGINT, SIG_IGN);
-	signal(SIGQUIT, SIG_IGN);
-	while (waitpid(pid, &st, 0) < 0) {
-		if (errno != EINTR) { perror("time: wait"); return 1; }
+	if (is_magic()) {
+		/* MagiC: Pexec and wait (no vfork) */
+		long r;
+		signal(SIGINT, SIG_IGN);
+		signal(SIGQUIT, SIG_IGN);
+		r = tp_spawn(0, prog, argv + i);
+		if (r < 0) { fprintf(stderr, "time: %s: cannot run (error %ld)\n", argv[i], r); return 126; }
+		st = (int)((r & 0xff) << 8);
+		pid = 0;
+	} else {
+		pid = vfork();
+		if (pid == 0) {
+			execv(prog, argv + i);
+			_exit(126);
+		}
+		if (pid < 0) { perror("time: fork"); return 1; }
+		/* ^C belongs to the command, not to us */
+		signal(SIGINT, SIG_IGN);
+		signal(SIGQUIT, SIG_IGN);
+		while (waitpid(pid, &st, 0) < 0) {
+			if (errno != EINTR) { perror("time: wait"); return 1; }
+		}
 	}
 	gettimeofday(&t1, 0);
 	memset(&ru, 0, sizeof ru);

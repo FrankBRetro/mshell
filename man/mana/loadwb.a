@@ -1,12 +1,12 @@
-.TH LOADWB A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH LOADWB A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 LoadWB \- (the GEM desktop is always there)
 .SH TEMPLATE
 .B LoadWB
 DEBUG/S,DELAY/S,CLEANUP/S,NEWPATH/S
 .SH DESCRIPTION
-Accepted so that Amiga start\-up scripts run: the GEM desktop is always there.
+Accepted so that MeagRE start\-up scripts run: the GEM desktop is always there.
 .PP
-LoadWB is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBLoadWB ?\fR shows the template and asks for the arguments.
+LoadWB is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBLoadWB ?\fR shows the template and asks for the arguments.
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

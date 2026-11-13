@@ -32,6 +32,61 @@
 #include <mintbind.h>
 
 static long read_hz200(void) { return *(volatile long *)0x4baL; }
+
+/* MagiC keeps no CPU times; MCPU.PRG (src/cpu) samples them and
+ * publishes them in the 'MCPU' cookie */
+#include "mcpu.h"
+static long mcpu_ptr;
+static long mcpu_find(void)
+{
+	long *jar = *(long **)0x5a0L;
+	if (jar) for (; jar[0]; jar += 2) if (jar[0] == MCPU_COOKIE) { mcpu_ptr = jar[1]; return 1; }
+	return 0;
+}
+
+static struct mcpu *mcpu_get(void)
+{
+	static int tried;
+	if (!tried) { tried = 1; Supexec(mcpu_find); }
+	if (mcpu_ptr && ((struct mcpu *)mcpu_ptr)->magic == MCPU_COOKIE) return (struct mcpu *)mcpu_ptr;
+	return 0;
+}
+
+/* fill in the CPU times MCPU counted, and the idle time as process 0 */
+static void mcpu_fill(procinfo **list, int *n)
+{
+	struct mcpu *m = mcpu_get();
+	procinfo *v = *list;
+	int i, k, have0 = 0;
+	if (!m) return;
+	for (i = 0; i < *n; i++) {
+		if (v[i].pid == 0) have0 = 1;
+		if (v[i].have_ticks) continue;
+		for (k = 0; k < m->nslots; k++)
+			if (m->slot[k].pd && m->slot[k].pid == v[i].pid) {
+				v[i].ticks = m->slot[k].ticks;
+				v[i].have_ticks = 1;
+				break;
+			}
+		if (!v[i].have_ticks) v[i].have_ticks = 1;      /* never ran since MCPU started */
+	}
+	if (!have0) {
+		procinfo *nv = realloc(v, (*n + 1) * sizeof(procinfo));
+		if (!nv) return;
+		v = nv;
+		memset(&v[*n], 0, sizeof v[*n]);
+		v[*n].pid = 0;
+		v[*n].ppid = -1;
+		v[*n].pgrp = -1;
+		v[*n].state = 'S';
+		v[*n].mem = -1;
+		strcpy(v[*n].name, "[idle]");
+		v[*n].ticks = m->idle;
+		v[*n].have_ticks = 1;
+		(*n)++;
+		*list = v;
+	}
+}
 #define PROC_DIR   "u:\\proc"
 #define KERN_FMT   "u:\\kern\\%d\\%s"
 #define KERN_FILE  "u:\\kern\\%s"
@@ -171,6 +226,9 @@ int proc_list(procinfo **list)
 	}
 	closedir(d);
 	*list = v;
+#ifdef __MINT__
+	mcpu_fill(list, &n);
+#endif
 	return n;
 }
 

@@ -1,3 +1,4 @@
 host/
 *.o
 .DS_Store
+_to_delete/

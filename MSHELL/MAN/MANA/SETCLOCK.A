@@ -1,0 +1,16 @@
+.TH SETCLOCK A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+SetClock \- hardware clock
+.SH TEMPLATE
+.B SetClock
+LOAD/S,SAVE/S,RESET/S
+.SH DESCRIPTION
+LOAD sets the system time from the hardware clock; SAVE (or RESET) writes the system time to it.
+.PP
+SetClock is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBSetClock ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+SetClock SAVE
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

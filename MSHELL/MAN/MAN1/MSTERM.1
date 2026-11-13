@@ -1,0 +1,208 @@
+.TH MSTERM 1 "October 2026" "MSH tools" "User Commands"
+.SH NAME
+msterm \- GEM console windows with tabs for MultiTOS / MiNT
+.SH SYNOPSIS
+.B MSTERM.PRG
+[\fB\-f s\fR|\fB8\fR|\fB6\fR] [\fB\-s\fR \fIlines\fR] [\fB\-e\fR \fIprogram\fR [\fIargs\fR...]]
+.SH DESCRIPTION
+.B MSTerm
+opens GEM windows that behave as VT52 terminals (the TOS console
+standard) and runs the shell \fBMSH.TTP\fR in them.  Each window can
+hold several \fItabs\fR, and every tab runs its own shell with its own
+scroll-back, so you can have up to 8 windows of 8 tabs each, memory
+permitting.  Windows can be moved, resized and fulled; the text area
+always fits whole characters and programs are told the new size.
+.PP
+Each shell runs on a MiNT pseudo-terminal pipe (\fBU:\\PIPE\\MSTERM.\fIn\fR),
+so the kernel handles ^C, ^Z, line editing and window size.  If no
+pseudo-terminal can be made, MSTerm falls back to plain pipes and edits
+lines itself.
+.SH FONTS
+Besides the system fonts and the built-in 6x8 font, \fBView > GDOS
+font...\fR offers every font GDOS knows about.  Step through the fonts
+with the arrow buttons and through the sizes the font really has with
+\fB\-\fR and \fB+\fR; the dialog says whether the font is fixed-width.
+The choice applies to all windows and is saved with the Environment
+dialog's \fBSave\fR button.
+.PP
+A terminal needs every character to be the same width.  Fixed-width
+fonts (Courier, Monaco, Letter Gothic and the like) look best;
+proportional fonts work, but each character is centred in a cell as
+wide as the widest one.  The menu item is disabled when no GDOS is
+loaded.
+.SH SAFE MODE
+Hold \fBShift\fR while MSTerm starts, start it with \fB\-p\fR, or put
+\fBPTY=0\fR in \fBMSTERM.INF\fR, to use plain pipes instead of
+pseudo-terminals.  The shell then has no job control, but line editing,
+history and Tab completion still work: MSTerm forwards keys to the
+shell at its prompt and edits lines itself while a program runs.  This
+avoids any problem with the pseudo-terminal support of an older MiNT.  \fBDesk > About\fR shows which mode is in use.
+.SH TABS
+A tab bar appears as soon as a window has two or more tabs.  Click a tab
+to show it, or use \fBControl+Tab\fR / \fBControl+Shift+Tab\fR.  A
+\fB*\fR before a tab's name means it has new output.  Tab names are set
+by the shell: \fBmsh\fR shows the current directory or the command that
+is running (programs may set it with \fBESC ] 0 ;\fItext\fB BEL\fR).
+.PP
+When a tab's program ends, press a key to close the tab or \fBAlt\-R\fR to
+start a new shell in it.  Closing the last tab closes the window, and
+closing the last window quits MSTerm.
+.PP
+A shell can ask for a new tab: the MeagREDOS commands \fBNewShell\fR and
+\fBNewCLI\fR do (they send \fBESC ] 777 ; newtab BEL\fR).
+.SH SELECTING, COPYING AND PASTING
+.TP 18
+.B Drag
+select text with the left mouse button; dragging above or below the
+window scrolls
+.TP
+.B Double-click
+select a word
+.TP
+.B Shift-click
+extend the selection
+.TP
+.B Edit > Copy  Alt-C
+copy the selection to the GEM clipboard (\fBSCRAP.TXT\fR)
+.TP
+.B Edit > Paste  Alt-V
+type the clipboard's text into the shell
+.TP
+.B Edit > Select all  Alt-A
+select the whole scroll-back
+.PP
+The clipboard folder is the one the AES knows (normally
+\fBC:\\CLIPBRD\fR); MSTerm creates it if none is set, so text can be
+exchanged with any GEM program that uses the clipboard.
+.SH SCROLL-BACK
+Lines that scroll off the top are kept (500 per tab by default).  Use
+the window slider and arrows, or \fBShift+Up\fR / \fBShift+Down\fR to page,
+\fBShift+Clr/Home\fR for the oldest line.  Typing returns to the bottom.
+.SH MENUS AND KEYS
+.TP 22
+.B File > New window  Alt-N
+.TP
+.B File > New tab  Alt-T
+.TP
+.B File > Close tab  Alt-W
+the window close box closes all its tabs
+.TP
+.B File > Environment...  Alt-E
+set \fBPATH\fR, \fBHOME\fR, \fBMANPATH\fR, \fBPAGER\fR, the shell's start
+directory and any other variables (\fBExtra\fR: \fINAME\fB=\fIvalue\fR ...),
+and the shell to run: \fBMSH\fR (bash-like, the default; \fBmsh\fR(1)),
+\fBASH\fR (the MeagREDOS shell; \fBash\fR(1)), both next to MSTERM.PRG,
+or \fBOwn shell\fR: the program in the \fBOwn shell\fR field.
+\fBOK\fR uses the settings, \fBSave\fR also writes them to
+\fBMSTERM.INF\fR.  New shells get the new settings; MSTerm offers to
+restart the shell in the current tab.
+.TP
+.B File > Restart shell  Alt-R
+end the tab's shell and start a new one; the window is cleared (the old
+screen stays in the scroll-back) and redrawn
+.TP
+.B File > Clear scrollback  Alt-K
+.TP
+.B File > Quit  Alt-Q
+.TP
+.B View > fonts  Alt-1 Alt-2 Alt-3
+system font (8x16 in high resolution, 8x8 in medium), system font 8x8,
+or the built-in 6x8 font giving 106 columns on a 640 pixel screen
+.TP
+.B View > GDOS font...  Alt-G
+any font that GDOS (NVDI, SpeedoGDOS, FSMGDOS, AMCGDOS) offers, in any
+size it has; see FONTS
+.TP
+.B View > MeagRE font (Topaz)...  Alt-4
+a bitmap font from a file, drawn exactly pixel for pixel: an MeagRE
+diskfont (the file inside an MeagRE FONTS: drawer, e.g. \fBtopaz/8\fR, up
+to 16x16) or a raw 8x8 or 8x16 font dump (2048 or 4096 bytes).  Topaz 8
+gives the MeagREShell's 8x8 characters and 80 columns on a 640-pixel
+screen.  The MeagRE's 640x256 pixels are about twice as tall as wide, as
+in ST medium resolution; on screens with square pixels (ST high, TT,
+graphics cards) each row is drawn twice so the text has the MeagRE's
+proportions (\fBMEAGREFONTDOUBLE=0\fR or \fB1\fR in MSTERM.INF overrides
+this).  The font is not supplied - copy it from your MeagRE.  With the
+ASH shell chosen, MSTerm starts in this font.
+.TP
+.B View > Inverse colours  Alt-I
+white text on black
+.TP
+.B View > MeagRE colours  Alt-P
+switch the top tab to the MeagREShell look (each tab has its own setting;
+a tab running ASH starts with it, one running MSH without): by default the Workbench
+1.3 colours, white text on blue with an orange cursor ($05A blue, $FFF
+white, $F80 orange; an ST shows them as closely as its palette allows).
+Each window has its own setting; new windows get the last one chosen.
+The screen has one palette, so MSTerm puts the MeagRE colours into it
+only while a window using them is the active (topped) one, and draws
+only that window with them; other windows and programs keep their
+colours.  With 16 or more colours, pens 12 to 15 are used; on a
+4-colour screen (ST medium resolution) the whole palette changes while
+such a window is on top.  On a high or true colour screen, where pens
+don't recolour what is already drawn, every MeagRE window keeps its
+colours whether it is on top or not.  Not available in monochrome.
+.TP
+.B View > MeagRE colour settings...
+the three colours as MeagRE $RGB values (0-F per gun), with presets for
+Workbench 1.3 (white on blue) and Workbench 2.0 (black on grey).
+Saved, with the default for new windows, by the Environment dialog's Save
+.TP
+.B View > Colour theme...  Alt-H
+colours for the MSH (non-MeagRE) windows, on screens with 256 colours or
+more: System (the desktop's own black on white), Paper, Solarized,
+Midnight, Amber, Phosphor, Ocean, or Custom with your own background,
+text and cursor colours as RRGGBB hex values.  The dialog stays open in
+its own window with a preview; \fBApply\fR uses the theme, \fBSave\fR also
+writes it to MSTERM.INF (THEME=, THEMECOLOURS=).
+.SH OPTIONS
+.TP
+.B \-f s\fR|\fB8\fR|\fB6
+start with the system, system 8x8 or 6x8 font
+.TP
+.BI \-s " lines"
+scroll-back size per tab
+.TP
+.B \-p
+plain pipes instead of pseudo-terminals (see SAFE MODE)
+.TP
+.BI \-e " program args"
+run \fIprogram\fR instead of the shell
+.SH LANGUAGES
+The menus, dialogs and messages come from a resource file next to
+\fBMSTERM.PRG\fR: \fBMSTERM.RSC\fR (English) or \fBMSTERMDE.RSC\fR,
+\fBMSTERMFR.RSC\fR, \fBMSTERMIT.RSC\fR or \fBMSTERMES.RSC\fR.  MSTerm
+picks the one for the language in the \fB_AKP\fR cookie, or the one
+named by \fBLANG=de\fR (\fBfr\fR, \fBit\fR, \fBes\fR, \fBen\fR) in
+\fBMSTERM.INF\fR, and falls back to English.  On TOS 4 and MagiC the
+dialogs have the 3D look.  MSTerm needs a screen at least 640 pixels
+wide (ST medium or better).
+.SH FILES
+.TP
+.B MSTERM.INF
+settings, kept next to \fBMSTERM.PRG\fR: PATH, HOME, MANPATH, PAGER,
+SHELLPRG, STARTDIR, EXTRA, FONT, GDOSFONT, GDOSPT, SCROLLBACK, INVERSE
+and PTY, one
+\fIKEY\fB=\fIvalue\fR per line.  Saved from the Environment dialog.
+.TP
+.B MSH.TTP
+the shell, looked for next to \fBMSTERM.PRG\fR unless \fBShell\fR is
+set in the Environment dialog or \fB$MSHELL\fR names another.
+.SH DEFAULT SETTINGS
+Without an \fBMSTERM.INF\fR, MSTerm assumes the installation in
+\fBC:\\APPS\\MSHELL\fR: the shell's \fBPATH\fR is \fBC:\\APPS\\MSHELL\\BIN\fR and
+\fBMANPATH\fR is \fBC:\\APPS\\MSHELL\\MAN\fR, and the desktop's own PATH is not
+passed on.  The supplied \fBMSTERM.INF\fR says the same.  Change them in
+\fBFile > Environment...\fR (and press \fBSave\fR) when installed elsewhere.
+.SH ENVIRONMENT
+MSTerm sets \fBTERM=vt52\fR, \fBCOLUMNS\fR, \fBLINES\fR, \fBMSTERM\fR,
+\fBMSTERM_ID\fR (the session number, shown as the CLI number by the
+MeagREDOS shell) and \fBMSH_PERSONALITY\fR (\fBmint\fR or
+\fBmeagre\fR, which shell was chosen) for each shell (and \fBMSTERM_PIPE\fR in safe mode), and starts it with
+the \fBARGV=\fR argument scheme, so that MiNTLib programs keep their error
+output in the window.
+.SH SEE ALSO
+.BR msh (1),
+.BR ash (1),
+.BR less (1),
+.BR man (1)

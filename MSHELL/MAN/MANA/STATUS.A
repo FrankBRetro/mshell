@@ -1,0 +1,18 @@
+.TH STATUS A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Status \- list processes
+.SH TEMPLATE
+.B Status
+PROCESS/N,FULL/S,TCB/S,CLI=ALL/S,COM=COMMAND/K
+.SH DESCRIPTION
+Lists the processes with their numbers and names. PROCESS shows one; COM=name prints the numbers of processes with that name (return code 5 if none); FULL adds priority and memory.
+.PP
+Status is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBStatus ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Status
+Status FULL
+Status COM=xload
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

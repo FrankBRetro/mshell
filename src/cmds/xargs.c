@@ -128,16 +128,28 @@ static void run(char **argv)
 		exit(127);
 	}
 	fflush(stdout);
-	pid = vfork();
-	if (pid == 0) {
-		int fd = open("/dev/null", O_RDONLY);     /* commands don't read our input */
+	if (is_magic()) {
+		/* MagiC: Pexec and wait, with our input pointed at the null device */
+		int s0 = dup(0), fd = open("/dev/null", O_RDONLY);
+		long r;
 		if (fd >= 0) { dup2(fd, 0); close(fd); }
-		execv(prog, argv);
-		_exit(126);
-	}
-	if (pid < 0) { perror("xargs: fork"); exit(1); }
-	while (waitpid(pid, &st, 0) < 0) {
-		if (errno != EINTR) { perror("xargs: wait"); exit(1); }
+		r = tp_spawn(0, prog, argv);
+		if (s0 >= 0) { dup2(s0, 0); close(s0); }
+		if (r < 0) { fprintf(stderr, "xargs: %s: cannot run\n", argv[0]); exit(126); }
+		st = (int)((r & 0xff) << 8);
+		pid = 0;
+	} else {
+		pid = vfork();
+		if (pid == 0) {
+			int fd = open("/dev/null", O_RDONLY);     /* commands don't read our input */
+			if (fd >= 0) { dup2(fd, 0); close(fd); }
+			execv(prog, argv);
+			_exit(126);
+		}
+		if (pid < 0) { perror("xargs: fork"); exit(1); }
+		while (waitpid(pid, &st, 0) < 0) {
+			if (errno != EINTR) { perror("xargs: wait"); exit(1); }
+		}
 	}
 	if (WIFEXITED(st)) {
 		int r = WEXITSTATUS(st);

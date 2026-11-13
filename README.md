@@ -4,9 +4,9 @@
 |---|---|
 | `MSTERM.PRG` | GEM terminal: multiple windows with tabs, VT52, scroll-back, mouse select / copy / paste, system, 6×8 or any GDOS font, inverse colours, Environment dialog |
 | `MSH.TTP` | bash-like shell: line editing, persistent history with ^R search, Tab completion, pipes, redirection, `&&` `\|\|` `;`, job control (`&`, ^Z, `fg`, `bg`, `jobs`, `kill`); starts GEM programs through the AES |
-| AmigaDOS personality | `MSH.TTP` can also be an AmigaShell: about 100 AmigaDOS commands built in (`List`, `Dir`, `Copy`, `Assign`, `Execute`, `If`, `Eval`, `RequestChoice`, `Format` ...), with templates (`List ?`), Amiga paths (`SYS:`, `/`, `:`), patterns (`#?.c`), variables and scripts (`.KEY`). Choose it in MSTerm's Environment dialog |
-| `BIN\*.TTP` | stand-alone commands — files: `ls` `cp` `mv` `rm` `mkdir` `chmod` `find` `du` `df` `pwd` `cd`; text: `cat` `echo` `grep` `sort` `uniq` `cut` `xargs` `less` `vi`; archives: `tar` `gzip` `gunzip` `zcat` `zip` `unzip`; system: `ps` `top` `uptime` `w` `time`; help: `man` |
-| `MAN\MAN1\*.1` | man pages for all of the above, plus `msh` and `msterm` |
+| `ASH.TTP` | MeagREDOS shell: about 100 MeagREDOS commands built in (`List`, `Dir`, `Copy`, `Assign`, `Execute`, `If`, `Eval`, `RequestChoice`, `Format` ...), with templates (`List ?`), MeagRE paths (`SYS:`, `/`, `:`), patterns (`#?.c`), variables and scripts (`.KEY`); same line editing and job control as MSH |
+| `BIN\*.TTP` | stand-alone commands — files: `ls` `cp` `mv` `rm` `mkdir` `chmod` `find` `du` `df` `pwd` `cd`; text: `cat` `echo` `grep` `sort` `uniq` `cut` `xargs` `less` `vi`; archives: `tar` `gzip` `gunzip` `zcat` `zip` `unzip`; system: `ps` `top` `uptime` `w` `time`; help: `man`; testing: `selftest` (runs every command and logs to `SELFTEST.LOG`) |
+| `MAN\MAN1\*.1` | man pages for all of the above, plus `msh`, `ash` and `msterm` |
 
 ## Building
 
@@ -14,68 +14,81 @@ You need the m68k-atari-mint cross toolchain with MiNTLib and GEMlib
 (e.g. Vincent Rivière's or Thorsten Otto's packages).
 
 ```
-make                  # builds everything straight into ATARI/ (8.3 names)
+make                  # builds everything straight into MSHELL/ (8.3 names)
 make OUT=/path/MSHELL # ...or anywhere else, e.g. a Hatari GEMDOS drive
 make host             # builds the shell and commands natively for testing
 ```
 
+MSTerm's menus and dialogs are GEM resource files, one per language
+(English, German, French, Italian, Spanish). `make` builds them with
+`python3 tools/mkrsc.py`, which lays them out from each language's texts
+and refuses any that would break an AES limit on TOS 1.0 (menu buffer,
+menu width, alert lines and buttons, dialog size). To change a text or
+add one, edit the tables in `tools/mkrsc.py`.
+
 ## Installing
 
-Copy the `ATARI` folder to your hard disk as `C:\MSHELL\ATARI`:
+Copy the `MSHELL` folder to your hard disk as `C:\APPS\MSHELL`:
 
 ```
-C:\MSHELL\ATARI\MSTERM.PRG
-C:\MSHELL\ATARI\MSTERM.INF   (settings)
-C:\MSHELL\ATARI\MSH.TTP      (must sit next to MSTERM.PRG, or set "Shell")
-C:\MSHELL\ATARI\MSH.RC       (start-up file: aliases, prompt)
-C:\MSHELL\ATARI\BIN\*.TTP
-C:\MSHELL\ATARI\MAN\MAN1\*.1
-C:\MSHELL\ATARI\MAN\MANA\*.A   (AmigaDOS command pages: man a List)
-C:\MSHELL\ATARI\S\SHELL-ST      (Shell-Startup of the AmigaDOS personality)
-C:\MSHELL\ATARI\ENV\            (its global variables, SETENV)
+C:\APPS\MSHELL\MSTERM.PRG
+C:\APPS\MSHELL\MSTERM.INF   (settings)
+C:\APPS\MSHELL\MSTERM*.RSC  (menus and dialogs: English; DE, FR, IT, ES)
+C:\APPS\MSHELL\MCPU.PRG     (MagiC only: CPU times for ps/top; AUTO folder or start it)
+C:\APPS\MSHELL\MSH.TTP      (bash-like shell, next to MSTERM.PRG)
+C:\APPS\MSHELL\ASH.TTP      (MeagREDOS shell, next to MSTERM.PRG)
+C:\APPS\MSHELL\MSH.RC       (start-up file: aliases, prompt)
+C:\APPS\MSHELL\BIN\*.TTP
+C:\APPS\MSHELL\MAN\MAN1\*.1
+C:\APPS\MSHELL\MAN\MANA\*.A   (MeagREDOS command pages: man a List)
+C:\APPS\MSHELL\S\SHELL-ST      (Shell-Startup of ASH)
+C:\APPS\MSHELL\ENV\            (its global variables, SETENV)
 ```
 
 `MSH.RC` is used straight from there. For a personal one, put `MSH.RC`
 in your `HOME` folder; that takes precedence.
 
 Start `MSTERM.PRG`. The supplied `MSTERM.INF` (and MSTerm's built-in
-defaults) set the shell's `PATH` to `C:\MSHELL\ATARI\BIN` only and `MANPATH`
-to `C:\MSHELL\ATARI\MAN`; the desktop's own PATH is not used. If you install
+defaults) set the shell's `PATH` to `C:\APPS\MSHELL\BIN` only and `MANPATH`
+to `C:\APPS\MSHELL\MAN`; the desktop's own PATH is not used. If you install
 elsewhere, change them in File ▸ Environment… and press Save.
-`make` replaces `ATARI/MSTERM.INF` unless MSTerm has saved settings into it.
+`make` installs `MSTERM.INF` only when there is none, so your settings survive.
 
-## Shell personality: MiNT or AmigaDOS
+## The shells: MSH and ASH
 
-**File ▸ Environment…** has a *Personality* choice. **MiNT** (the default)
-is the bash-like shell. **AmigaDOS** makes `MSH.TTP` an AmigaShell:
+MSHELL has two shells, each a program of its own next to MSTERM.PRG:
+**MSH.TTP**, the bash-like MiNT shell, and **ASH.TTP**, the MeagREDOS
+shell. **File ▸ Environment…** chooses which one MSTerm runs: MSH (the
+default), ASH, or **Own shell**, any other program, given in the *Own
+shell* field.
 
 ```
-1.C:MSHELL/ATARI> List #?.TTP SINCE yesterday
-1.C:MSHELL/ATARI> Assign WORK: C:\PROJECTS
-1.C:MSHELL/ATARI> Copy WORK:src TO A:backup ALL CLONE
-1.C:MSHELL/ATARI> Execute S:mybackup WORK:
+1.C:APPS/MSHELL> List #?.TTP SINCE yesterday
+1.C:APPS/MSHELL> Assign WORK: C:\PROJECTS
+1.C:APPS/MSHELL> Copy WORK:src TO A:backup ALL CLONE
+1.C:APPS/MSHELL> Execute S:mybackup WORK:
 ```
 
-All the AmigaDOS commands are built into the shell (`Help` lists them,
+All the MeagREDOS commands are built into ASH (`Help` lists them,
 `man a <command>` documents each, `<command> ?` shows its template).
 Single-letter names are drives (`C:` is drive C; `S:`, `L:` and `T:`
 mean `SYS:S`, `SYS:L` and `RAM:` when there is no such drive), `SYS:`
 is the MSHELL folder, `DF0:`/`DH0:` map to A:/C:, and Unix tools on the
-PATH still run. See `man amsh`. It can also be chosen with `msh -A` or
-`MSH_PERSONALITY=amiga`, or by copying `MSH.TTP` to `AMSH.TTP`.
+PATH still run. See `man ash`. Both shells are built from
+`src/shell/msh.c`; ASH adds the files in `src/shell/meagre/`.
 
-The AmigaDOS man pages are generated from the shell's command table:
-`python3 tools/mkamigaman.py`.
+The MeagREDOS man pages are generated from the shell's command table:
+`python3 tools/mkmeagreman.py`.
 
 ## Setting PATH and other variables
 
 **File ▸ Environment…** (Alt-E) in MSTerm edits:
 
 - `PATH`, `HOME`, `MANPATH`, `PAGER`
-- **Personality** — MiNT (bash-like) or AmigaDOS
-- **Shell** — program to run (empty = `MSH.TTP` next to MSTerm)
+- **Shell** — MSH, ASH or Own shell
+- **Own shell** — the program run when Own shell is chosen
 - **Start in** — the shell's starting directory
-- **Other** — any extra `NAME=value NAME2=value`
+- **Extra** — any extra `NAME=value NAME2=value`
 
 **OK** applies them; **Save** also writes `MSTERM.INF` next to MSTERM.PRG.
 Since a running program keeps the environment it started with, MSTerm offers
@@ -86,9 +99,12 @@ can also just `export PATH=...`.
 
 - MSTerm: Alt-N new window, Alt-T new tab, Alt-W close tab, Ctrl-Tab next tab,
   drag/double-click to select, Alt-C copy, Alt-V paste, Alt-I inverse colours,
-  Alt-P Amiga colours for the top window (Workbench 1.3 white on blue with an
-  orange cursor, or your own via View ▸ Amiga colour settings…; the palette
-  follows the active window; needs 4+ colours).
+  Alt-P MeagRE colours for the top window (Workbench 1.3 white on blue with an
+  orange cursor, or your own via View ▸ MeagRE colour settings…; the palette
+  follows the active window, or on high colour every window keeps its own;
+  ASH tabs start in them, MSH tabs in the normal colours or the View ▸ Colour
+  theme… (256+ colours: Paper, Solarized, Midnight, Amber, Phosphor, Ocean, Custom);
+  needs 4+ colours).
   Copy and paste use the GEM clipboard (`SCRAP.TXT`), so text moves to and
   from other GEM programs.
 - The shell keeps its history in `$HOME\MSH.HIS` (8.3 name).
@@ -103,16 +119,38 @@ can also just `export PATH=...`.
   the background (`a && b &`) run in a new `msh -c`.
 - View ▸ GDOS font… (Alt-G) picks any font GDOS/NVDI offers; fixed-width
   fonts look best.
-- View ▸ Amiga font (Topaz)… (Alt-4) loads an Amiga diskfont such as
+- View ▸ MeagRE font (Topaz)… (Alt-4) loads an MeagRE diskfont such as
   `topaz/8` (or a raw 8x8/8x16 font dump) and draws it pixel for pixel,
-  rows doubled on square-pixel screens to keep the Amiga's proportions.
-  Topaz is Amiga ROM data and isn't included; copy the font file from your
-  Amiga. With the AmigaDOS personality MSTerm starts in this font.
+  rows doubled on square-pixel screens to keep the MeagRE's proportions.
+  Topaz is MeagRE ROM data and isn't included; copy the font file from your
+  MeagRE. With ASH chosen MSTerm starts in this font.
 - `gzip`, `tar -z` and `zip` share a small built-in deflate library (no zlib
   needed): about 200 KB of RAM to compress, 40 KB to expand. Their files are
   standard and interchange with any other system. On TOS drives `gzip`
   renames `x.txt` to `x.txz` (the original name is stored inside), and
   `tar`/`unzip` shorten long names to 8.3 when extracting.
+- MagiC (5.x or later; 6.x recommended) is supported as well as MiNT /
+  MultiTOS. MagiC has no pseudo-terminals, so MSTerm always uses plain
+  pipes there and the shell does its own line editing and echo; and as
+  MiNTLib's `vfork()` isn't safe under MagiC, MSH, ASH and the commands
+  (`find -exec`, `xargs`, `time`, `man`'s pager, `cd dir cmd`) start
+  programs with `Pexec()` mode 0 there (`src/cmds/tosproc.h`). MagiC
+  documents no parallel `Pexec()` mode, so the stages of a pipeline run
+  one after another through temporary files (in `$TMPDIR`, `$TMP` or
+  `$TEMP`, else the current folder), `&` runs the command in the
+  foreground, and job control (^Z, `fg`, `bg`) needs MiNT.
+  MagiC answers a seek on a pipe with EACCDN instead of ESPIPE, which
+  made MiNTLib's stdio drop a program's output after the first byte;
+  every MSHELL program marks pipe streams as unseekable at start-up
+  (`tosproc.h`). `selftest -d` logs how a program sees its handles.
+  MagiC keeps no CPU times: `MCPU.PRG` samples the running process 200
+  times a second and publishes the counts in its `MCPU` cookie for `ps`,
+  `top` and TaskMan (`src/cmds/mcpu.h`).
+  The MagiC kernel counts a pipe down on every close of a duplicated or
+  inherited handle, freeing pipes that are still in use (crashes in
+  `pipe_wakeup`). MSTerm works around this for its own pipes; the kernel
+  fix is in `tools/magic-pipe-refcnt.patch` (for `kernel/dos/dev_pipe.s`
+  of the MagicMac / MagicOnLinux sources).
 - MSTerm talks to each shell over a MiNT pseudo-tty pipe (`U:\PIPE\MSTERM.n`),
   so ^C, window-size changes and raw-mode programs (`less`, `top`) work.
   If a pseudo-tty can't be created it falls back to plain pipes with local

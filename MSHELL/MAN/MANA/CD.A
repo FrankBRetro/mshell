@@ -1,0 +1,20 @@
+.TH CD A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+CD \- show or change the current directory
+.SH TEMPLATE
+.B CD
+DIR
+.SH DESCRIPTION
+Without arguments, shows the current directory. Otherwise changes to DIR. / is the parent directory (// its parent), : the root of the current drive. A pattern must match exactly one directory. Typing a directory name alone (an "implied CD") also works, as do / and : on their own.
+.PP
+CD is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBCD ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+CD WORK:src
+CD /
+CD :
+CD C:APPS/MSHELL
+src
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

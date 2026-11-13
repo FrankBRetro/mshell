@@ -3,18 +3,17 @@
 msh \- a small bash-like shell for MiNT and MultiTOS
 .SH SYNOPSIS
 .B msh
-[\fB\-i\fR] [\fB\-A\fR] [\fB\-c\fR \fIcommand\fR] [\fIscript\fR [\fIargs\fR...]]
+[\fB\-i\fR] [\fB\-c\fR \fIcommand\fR] [\fIscript\fR [\fIargs\fR...]]
 .SH DESCRIPTION
 .B msh
 reads command lines, either typed at the prompt or from a script, and
 runs them.  It is normally started by \fBMSTerm\fR, but runs in any
 MiNT terminal.
 .PP
-msh has two personalities: the bash-like one described here (the
-default), and an \fBAmigaDOS\fR one with AmigaShell commands, paths,
-patterns and scripts, chosen with \fB\-A\fR,
-\fBMSH_PERSONALITY=amiga\fR or in MSTerm's Environment dialog; see
-\fBamsh\fR(1).
+MSHELL has a second shell, \fBASH.TTP\fR, with MeagREDOS commands,
+paths, patterns and scripts; MSTerm runs either, chosen in its
+Environment dialog.  See
+\fBash\fR(1).
 .SH COMMAND LINE EDITING
 .TP 14
 .B Left Right
@@ -270,7 +269,7 @@ functions.  Job control needs a terminal: in MSTerm's safe (pipe) mode there is
 no ^Z, and ^C goes to everything the shell is running.  Line editing,
 history and completion work in both modes.
 .SH SEE ALSO
-.BR amsh (1),
+.BR ash (1),
 .BR msterm (1),
 .BR man (1),
 .BR less (1)

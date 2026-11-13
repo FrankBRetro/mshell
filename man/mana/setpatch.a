@@ -1,12 +1,12 @@
-.TH SETPATCH A "October 2026" "msh 1.2" "AmigaDOS commands"
+.TH SETPATCH A "November 2026" "ash 1.2" "MeagREDOS commands"
 .SH NAME
 SetPatch \- (nothing to do on MiNT)
 .SH TEMPLATE
 .B SetPatch
 QUIET/S,NOCACHE/S,REVERSE/S,SKIPROMUPDATES/M
 .SH DESCRIPTION
-Accepted so that Amiga start\-up scripts run; does nothing on MiNT.
+Accepted so that MeagRE start\-up scripts run; does nothing on MiNT.
 .PP
-SetPatch is a built-in (resident) command of msh's AmigaDOS personality (see \fBamsh\fR(1)). Like any AmigaDOS command, \fBSetPatch ?\fR shows the template and asks for the arguments.
+SetPatch is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBSetPatch ?\fR shows the template and asks for the arguments.
 .SH SEE ALSO
-\fBamsh\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

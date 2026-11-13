@@ -1,0 +1,16 @@
+.TH MOUNT A "November 2026" "ash 1.2" "MeagREDOS commands"
+.SH NAME
+Mount \- list devices
+.SH TEMPLATE
+.B Mount
+DEVICE/M,FROM/K
+.SH DESCRIPTION
+Without arguments, lists the drives. Mounting devices is done by MiNT itself, so MOUNT can't add any.
+.PP
+Mount is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBMount ?\fR shows the template and asks for the arguments.
+.SH EXAMPLE
+.nf
+Mount
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

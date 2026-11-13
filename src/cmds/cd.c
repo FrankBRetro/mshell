@@ -52,7 +52,13 @@ int main(int argc, char **argv)
 	}
 	if (i < argc) {
 		/* run a command in that directory */
-		execvp(argv[i], argv + i);
+		if (is_magic()) {
+			/* MagiC: no exec over ourselves - run it and pass on its code */
+			const char *prog = find_exe(argv[i]);
+			int st = prog ? tp_run_wait(prog, argv + i) : -1;
+			if (st >= 0) return WEXITSTATUS(st);
+			errno = ENOENT;
+		} else execvp(argv[i], argv + i);
 		fprintf(stderr, "cd: %s: %s\n", argv[i], strerror(errno));
 		return 127;
 	}

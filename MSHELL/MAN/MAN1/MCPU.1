@@ -1,0 +1,25 @@
+.TH MCPU 1 "November 2026" "MSH tools" "User Commands"
+.SH NAME
+mcpu \- CPU time accounting for MagiC
+.SH SYNOPSIS
+.B MCPU.PRG
+.SH DESCRIPTION
+MagiC keeps no CPU times, so without help \fBps\fR shows \fB-\fR for TIME
+and \fBtop\fR shows no %CPU.  \fBMCPU\fR stays resident and, 200 times a
+second from the system timer, notes which process is running, or that
+nothing is (idle).  \fBps\fR and \fBtop\fR (and TaskMan) read the counts
+from its cookie; \fBtop\fR then shows each process' share of the CPU and
+an \fB[idle]\fR line.
+.PP
+Put \fBMCPU.PRG\fR in the AUTO folder, or start it at any time; a second
+start only says that it is already installed.  Under MiNT it is not
+needed (the kernel counts CPU time) and does nothing.
+.SH HOW IT WORKS
+It hooks the Timer C interrupt (XBRA id \fBMCPU\fR).  The running process
+is the kernel's \fBact_pd\fR; the AES ready list (\fBact_appl\fR) is empty
+while MagiC's dispatcher waits with nothing to run, which counts as idle.
+Both come from \fBDcntl(KER_GETINFO)\fR.  The counts are published in the
+cookie \fBMCPU\fR; the layout is in \fBsrc/cmds/mcpu.h\fR.
+.SH SEE ALSO
+.BR ps (1),
+.BR top (1)
