@@ -1,4 +1,4 @@
-.TH PROMPT A "November 2026" "ash 1.2" "MeagREDOS commands"
+.TH PROMPT A "December 2026" "ash 2.0" "MeagREDOS commands"
 .SH NAME
 Prompt \- set the prompt (%N %S %R)
 .SH TEMPLATE

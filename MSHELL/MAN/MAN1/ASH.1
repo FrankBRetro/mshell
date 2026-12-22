@@ -1,4 +1,4 @@
-.TH ASH 1 "November 2026" "ash 1.2" "MSHELL"
+.TH ASH 1 "December 2026" "ash 2.0" "MSHELL"
 .SH NAME
 ash \- the MeagREDOS shell
 .SH SYNOPSIS
@@ -15,8 +15,18 @@ history, job control and program launching.  Choose it in MSTerm's
 All MeagREDOS commands are built into ash (they are "resident"), so
 they need no files of their own.  \fBHelp\fR lists them, and each has a
 manual page in section a: \fBman a List\fR (from ash, plain
-\fBman List\fR finds it first).  Other programs on the PATH \- the
-Unix-style tools, TOS and GEM programs \- run as well.
+\fBman List\fR finds it first).  Other programs on the PATH \- TOS
+and GEM programs \- run as well.
+.PP
+The Unix commands of MSHELL (ls, grep, vi, top ...) are kept apart so
+that ash stays MeagREDOS: their folder is the device \fBUNIX:\fR
+(SYS:BIN) and is not on ash's path, so \fBls\fR is an unknown command
+and \fBUNIX:ls\fR runs it.  \fBPath UNIX: ADD\fR puts them all on the
+path for this shell; MSTerm's \fBUnix commands in ASH\fR setting (or
+\fBASH_UNIX=1\fR) keeps them there from the start.  \fBTar\fR,
+\fBZip\fR, \fBUnZip\fR, \fBGZip\fR and \fBGUnZip\fR are MeagREDOS
+commands with templates that run the Unix archivers for you, and
+\fBStatus\fR lists the processes (\fBUNIX:top\fR for a live view).
 .SH THE COMMAND LINE
 .TP
 .B Templates
@@ -65,7 +75,9 @@ and \fB:\fR to the root of the drive.
 NAME is an assign (\fBAssign\fR), a built-in device or a volume name
 (disk label).  Built in are \fBSYS:\fR (the MSHELL folder with
 ASH.TTP), \fBENV:\fR and \fBENVARC:\fR (SYS:ENV, the global
-variables), \fBRAM:\fR (the temporary folder: $TMPDIR, U:\eRAM or
+variables), \fBRAM:\fR (the RAM disk: U:\eRAM, which ASH starts with RAMFS.PRG when
+it isn't there, or the drive RAMFS.XFS took at boot; see \fBramfs\fR(1);
+without one, and under MagiC, the temporary folder: $TMPDIR, U:\eRAM or
 U:\eTMP), \fBDF0: DF1:\fR (drives A: and B:) and \fBDH0: DH1:\fR ...
 (drives C:, D: ...).
 .TP
@@ -146,4 +158,4 @@ are not provided.  The MeagREDOS names win over Unix tools of the same
 name (Sort, Type, Date, Echo, Cut ...); give a path to reach the Unix
 ones.
 .SH SEE ALSO
-\fBmsh\fR(1), \fBmsterm\fR(1), \fBman a\fR \fIcommand\fR
+\fBtutorial\fR(1), \fBramfs\fR(1), \fBmsh\fR(1), \fBvsh\fR(1), \fBcpm\fR(1), \fBmsterm\fR(1), \fBman a\fR \fIcommand\fR

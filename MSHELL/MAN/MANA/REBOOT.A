@@ -1,4 +1,4 @@
-.TH REBOOT A "November 2026" "ash 1.2" "MeagREDOS commands"
+.TH REBOOT A "December 2026" "ash 2.0" "MeagREDOS commands"
 .SH NAME
 Reboot \- restart the computer
 .SH TEMPLATE

@@ -1,0 +1,815 @@
+============================================================================
+                         MSHELL VSH - The dcl shell
+                  MShell 2.0 for MiNT, MultiTOS and MagiC
+             Copyright (c) 2026 Francis C Bullen - MIT License
+============================================================================
+
+
+CONTENTS
+
+  1.  Getting started
+  2.  The VSH shell in detail
+  3.  Command reference
+  4.  Quick reference
+
+
+============================================================================
+1  GETTING STARTED
+============================================================================
+
+  VSH is a DCL shell after the one of VMS: verbs and /QUALIFIERS, VMS file
+  specifications, logical names, symbols, lexical functions and command
+  procedures. Its tabs are green on black.
+
+A first session
+---------------
+
+    $ SHOW DEFAULT                  where am I?
+    $ DIRECTORY                     what is here
+    $ DIR/SIZE/DATE *.TXT           abbreviated verb, qualifiers, wildcard
+    $ SET DEFAULT [.WORK]           go down into WORK
+    $ SET DEFAULT [-]               and back up
+    $ TYPE/PAGE README.TXT          read a file a screen at a time
+    $ COPY NOTES.TXT NOTES.BAK
+    $ DELETE NOTES.BAK;*            DELETE needs a version: ;* is all
+    $ WRITE SYS$OUTPUT 6*7          expressions
+    $ HELP DIRECTORY                a verb and its qualifiers
+    $ TUTORIAL                      a safe, guided tour
+
+Verbs and qualifiers
+--------------------
+
+  A command is a verb, its parameters and qualifiers that start with /.
+  Verbs and qualifiers can be shortened to any unambiguous start: DIR is
+  DIRECTORY, /SI is /SIZE. A missing parameter is asked for (_File:). Case
+  doesn't matter.
+
+File specifications
+-------------------
+
+  device:[directory]name.type;version - C:[APPS.MSHELL]README.TXT;1. [.SUB]
+  is below the current directory, [-] the one above, [000000] the root and
+  [...] all directories below. The device is a drive letter or a logical
+  name (DEFINE WORK C:[PROJECTS], then DIR WORK:). TOS has one version of a
+  file, shown as ;1. TOS paths work too.
+
+Symbols
+-------
+
+  X = 6*7 sets a symbol, 'X' uses it. DIR :== DIRECTORY/SIZE makes a command
+  of your own, and LS :== $UNIX:LS a foreign command that runs a program
+  with the rest of the line. DEFINE DCL$PATH UNIX: makes all the Unix
+  commands work by their names.
+
+Command procedures
+------------------
+
+  @NAME runs NAME.COM: lines starting with $ are commands, with labels,
+  GOTO, GOSUB, IF ... THEN ... ELSE ... ENDIF, ON ERROR, and P1 to P8 as its
+  parameters. SYS$LOGIN:LOGIN.COM runs when VSH starts (and the MSHELL
+  folder's SYLOGIN.COM before it).
+
+
+Starting VSH
+------------
+
+  The shells run in MSTerm, the MShell terminal (MSHELL.PRG), in windows and
+  tabs. File > Environment... (Alt-E) chooses the shell a new tab runs: MSH,
+  ASH, VSH, CP/M, DOS or a program of your own, and its settings: PATH,
+  HOME, the start folder and any other variables. View > Custom colours...
+  sets a tab's colours, and View > Shell colours turns them on or off. File
+  > New tab (Alt-T) opens another tab, File > New shell... (Alt-M) a tab or
+  a window of any shell, and every shell can also be started by its name
+  from another one (msh, ash, vsh, cpm, dos).
+
+  VSH is the program VSH.TTP next to MSHELL.PRG. Started with -c "command"
+  it runs that one command and ends; with a script's name it runs the
+  script.
+
+
+Editing the command line
+------------------------
+
+  All five shells share one line editor, so the keys are the same
+  everywhere:
+
+  Left Right    move the cursor (also ^B ^F)
+  Up Down       step through earlier commands (the history)
+  ^A ^E         start / end of the line (also Clr/Home)
+  Backspace Delete
+                delete before / under the cursor
+  ^K ^U ^W      delete to the end / to the start of the line / the word
+                before
+  ^R            search the history: type part of an earlier command; ^R
+                again finds an older one, Return runs it
+  Tab           complete a command or file name; press it twice to see the
+                choices
+  ^L            clear the screen
+  ^C            abandon the line, or interrupt the program that is running
+  ^Z            stop the program that is running and get the prompt back (FG
+                continues it)
+  ^D            on an empty line, leave the shell
+
+  The history is saved when the shell ends and is there again next time.
+
+
+Safe to try
+-----------
+
+  TUTORIAL (tutorial in MSH) walks through the shell step by step in a
+  practice folder of its own, removed at the end, and runs only the commands
+  it asks for, so nothing of yours can be changed. SELFTEST checks VSH
+  (SELFTEST/ALL every shell and command).
+
+
+============================================================================
+2  THE VSH SHELL IN DETAIL
+============================================================================
+
+
+Synopsis
+--------
+
+  vsh [-i] [-c command | procedure [p1 ... p8]]
+
+Description
+-----------
+
+  VSH.TTP is a DCL command language shell for MiNT, MultiTOS and MagiC,
+  after the one of VMS: DCL verbs and qualifiers, VMS file specifications,
+  logical names, symbols, lexical functions and command procedures. It is a
+  program of its own next to MSH.TTP and ASH.TTP and shares their line
+  editor (arrows, history, Tab), job control and program launching. Choose
+  it in MSTerm's File > Environment... dialog (Shell: VSH), or set
+  PERSONALITY=vms in MSTERM.INF; its tabs are green on black.
+
+  TUTORIAL is a safe step-by-step tour (tutorial(1)), and
+  SELFTEST[/ALL][/PERFORMANCE] checks that VSH works (selftest(1) with VSH's
+  tests). HELP lists the commands and HELP command describes one, with its
+  qualifiers. HELP LEXICALS, SYMBOLS, LOGICALS, SPECIFY and FOREIGN explain
+  the rest.
+
+Commands
+--------
+
+  Files   DIRECTORY (/SIZE /DATE /FULL /COLUMNS= /SINCE= /BEFORE= /OUTPUT=),
+          TYPE (/PAGE), COPY, APPEND, RENAME, DELETE (a version is required:
+          DELETE X.TXT;*), PURGE, CREATE, CREATE/DIRECTORY, SEARCH,
+          DIFFERENCES, EDIT.
+
+  Settings and information
+          SET DEFAULT, SET PROMPT, SET [NO]VERIFY, SET [NO]ON, SET
+          TERMINAL/[NO]INVERSE, SET PROCESS/NAME=; SHOW DEFAULT, TIME,
+          SYSTEM, PROCESS, USERS, LOGICAL, SYMBOL, MEMORY, DEVICES,
+          TERMINAL; DEFINE, ASSIGN, DEASSIGN; RECALL.
+
+  Programs
+          RUN, MCR, SPAWN (/NOWAIT; without a command a new VSH, left with
+          LOGOUT), PIPE a | b > file, STOP, WAIT, MONITOR (UNIX:TOP), and
+          the archivers ZIP, UNZIP, GZIP, GUNZIP and TAR with DCL
+          qualifiers.
+
+  Procedures
+          @file [p1 ...] runs a command procedure (default type .COM). Lines
+          starting with $ are commands, other lines are data for CREATE and
+          READ SYS$INPUT, a - at the end continues a line, ! starts a
+          comment and $ label: marks a place for GOTO and GOSUB/RETURN. IF
+          expr THEN command, or a block IF ... THEN ... ELSE ... ENDIF; ON
+          ERROR THEN command (the default is ON ERROR THEN EXIT); EXIT
+          [status]; OPEN, READ (/END_OF_FILE=), WRITE, CLOSE; INQUIRE.
+
+Symbols and expressions
+-----------------------
+
+  name = expression sets a local symbol, == a global one; := and :== store
+  text. 'name' is replaced by its value (''name' inside quotes). A symbol
+  used as a command runs its value: DIR :== DIRECTORY/SIZE, and with a * the
+  name may be abbreviated: DI*RX :== DIRECTORY. A value starting with $ is a
+  foreign command: LS :== $UNIX:LS, then LS -l.
+
+  Expressions have integers (12, %X1F) and strings ("text"), + - * /, .EQ.
+  .NE. .LT. .LE. .GT. .GE. for numbers, .EQS. .NES. .LTS. .GTS. for strings,
+  .AND. .OR. .NOT. and the lexical functions F$LENGTH, F$EXTRACT, F$LOCATE,
+  F$ELEMENT, F$EDIT, F$INTEGER, F$STRING, F$TIME, F$CVTIME, F$TRNLNM,
+  F$TYPE, F$SEARCH, F$PARSE, F$FILE_ATTRIBUTES, F$DIRECTORY, F$ENVIRONMENT,
+  F$GETSYI, F$GETJPI, F$MODE and F$USER. $STATUS and $SEVERITY hold the
+  result of the last command (1 success, 0 warning, 2 error, 4 severe).
+
+File specifications
+-------------------
+
+  device:[directory]name.type;version. The device is a drive letter or a
+  logical name. [A.B] starts at the root of the device, [.SUB] below the
+  current directory, [-] is the parent, [000000] the root and [...] every
+  directory below; * and % are wildcards. TOS keeps one version of a file:
+  it is shown as ;1 and versions typed are accepted and ignored, so PURGE
+  never has anything to do. Folders show as NAME.DIR;1. TOS paths
+  (C:\APPS\X.TXT) work as well.
+
+Logical names
+-------------
+
+  Built in: SYS$SYSTEM (the MSHELL folder), SYS$LOGIN (HOME), SYS$SCRATCH
+  (the temporary folder), SYS$DISK (the current drive), UNIX (the Unix
+  commands, SYS$SYSTEM:[BIN]), SYS$OUTPUT, SYS$INPUT, SYS$ERROR,
+  SYS$COMMAND, TT (the terminal) and SYS$NODE.
+
+  The Unix commands are not DCL commands: run them as foreign commands, with
+  MCR or RUN, or DEFINE DCL$PATH UNIX:, and every command that is not a DCL
+  verb is looked for there. MSTerm's Unix commands in ASH, VSH, CP/M, DOS
+  setting defines DCL$PATH so from the start.
+
+Start-up
+--------
+
+  An interactive VSH runs SYS$SYSTEM:SYLOGIN.COM and then
+  SYS$LOGIN:LOGIN.COM, if they are there. The history is kept in VSH.HIS in
+  HOME (else in the MSHELL folder). LOGOUT (or ^D) ends the session.
+
+
+============================================================================
+3  COMMAND REFERENCE
+============================================================================
+
+  Each verb with its format, what it does, its parameters (asked for when
+  missing) and its qualifiers. Verbs and qualifiers can be shortened to any
+  start that is not ambiguous. HELP verb shows the same in the shell; HELP
+  LEXICALS, SYMBOLS, LOGICALS, SPECIFY and FOREIGN cover the rest (chapter
+  2).
+
+----------------------------------------------------------------------------
+@
+
+  Format:  @filespec [p1 [p2 [... p8]]]
+
+  Runs a command procedure (default type .COM). Its parameters are P1 to P8.
+  Lines that start with $ are commands; others are data read by CREATE or
+  READ SYS$INPUT.
+
+  Parameters: P1 File.
+
+  Qualifiers: /OUTPUT=value
+
+----------------------------------------------------------------------------
+APPEND
+
+  Format:  APPEND input-file[,...] output-file
+
+  Adds the contents of files to the end of another file.
+
+  Parameters: P1 From, P2 To.
+
+  Qualifiers: /LOG /CONFIRM /NEW_VERSION
+
+----------------------------------------------------------------------------
+ASSIGN
+
+  Format:  ASSIGN equivalence-name[,...] logical-name[:]
+
+  Gives a logical name, as DEFINE does with its parameters the other way
+  round.
+
+  Parameters: P1 Equivalence name, P2 Logical name.
+
+  Qualifiers: /PROCESS /JOB /SYSTEM /GROUP /USER_MODE /SUPERVISOR_MODE
+              /EXECUTIVE_MODE /TABLE=value /LOG
+
+----------------------------------------------------------------------------
+CLEAR
+
+  Format:  CLEAR
+
+  Not VMS: clears the screen and MSTerm's scroll-back (/KEEP keeps the
+  scroll-back).
+
+  Qualifiers: /KEEP
+
+----------------------------------------------------------------------------
+CLOSE
+
+  Format:  CLOSE logical-name[:]
+
+  Closes a file opened with OPEN.
+
+  Parameters: P1 Logical name.
+
+  Qualifiers: /ERROR=value /DISPOSITION=value
+
+----------------------------------------------------------------------------
+CONTINUE
+
+  Format:  CONTINUE
+
+  Does nothing: a place to go on from, after ON or IF.
+
+----------------------------------------------------------------------------
+COPY
+
+  Format:  COPY input-file[,...] output-file
+
+  Copies files. With several input files and one output file they are
+  joined; an output directory receives each file; wildcards in the output
+  (*.BAK) name each copy after its input.
+
+  Parameters: P1 From, P2 To.
+
+  Qualifiers: /LOG /CONFIRM /CONCATENATE /REPLACE /SINCE=value /BEFORE=value
+
+----------------------------------------------------------------------------
+CREATE
+
+  Format:  CREATE filespec    CREATE/DIRECTORY [dir]
+
+  Creates a file from the lines that follow (typed in up to CTRL/Z, or the
+  data lines of a command procedure), or with /DIRECTORY creates
+  directories, all levels at once.
+
+  Parameters: P1 File.
+
+  Qualifiers: /DIRECTORY /LOG /OWNER_UIC=value /PROTECTION=value
+
+----------------------------------------------------------------------------
+DEASSIGN
+
+  Format:  DEASSIGN logical-name[:]
+
+  Removes a logical name.
+
+  Parameters: P1 Logical name (optional).
+
+  Qualifiers: /ALL /PROCESS /JOB /SYSTEM /GROUP /TABLE=value
+
+----------------------------------------------------------------------------
+DEFINE
+
+  Format:  DEFINE logical-name equivalence-name[,...]
+
+  Gives a logical name: DEFINE WORK C:[PROJECTS] lets WORK: be used as a
+  device. See HELP LOGICALS.
+
+  Parameters: P1 Log_name, P2 Eqv_name.
+
+  Qualifiers: /PROCESS /JOB /SYSTEM /GROUP /USER_MODE /SUPERVISOR_MODE
+              /EXECUTIVE_MODE /TABLE=value /LOG
+              /TRANSLATION_ATTRIBUTES=value
+
+----------------------------------------------------------------------------
+DELETE
+
+  Format:  DELETE filespec;version[,...]
+
+  Deletes files; a version (;1, ;* or ;) must be given. NAME.DIR;1 deletes
+  an empty directory. DELETE/SYMBOL deletes symbols.
+
+  Parameters: P1 File (optional).
+
+  Qualifiers: /LOG /CONFIRM /SYMBOL /GLOBAL /LOCAL /ALL /SINCE=value
+              /BEFORE=value /ERASE
+
+----------------------------------------------------------------------------
+DIFFERENCES
+
+  Format:  DIFFERENCES input1-file [input2-file]
+
+  Compares two text files line by line and lists the sections that differ.
+
+  Parameters: P1 File 1, P2 File 2.
+
+  Qualifiers: /OUTPUT=value /IGNORE=value /MERGED=value /PARALLEL
+
+----------------------------------------------------------------------------
+DIRECTORY
+
+  Format:  DIRECTORY [filespec[,...]]
+
+  Lists files (default *.*;*). /SIZE adds the size in blocks, /DATE the
+  date, /FULL everything, /COLUMNS=n sets the number of columns. [...] lists
+  all directories below.
+
+  Qualifiers: /SIZE=value /DATE=value /FULL /BRIEF /COLUMNS=value /OWNER
+              /PROTECTION /TOTAL /SINCE=value /BEFORE=value /OUTPUT=value
+              /GRAND_TOTAL /HEADING /TRAILING
+
+----------------------------------------------------------------------------
+EDIT
+
+  Format:  EDIT filespec
+
+  Edits a file with the editor in the EDITOR logical name or environment
+  variable, or UNIX:VI.
+
+  Parameters: P1 File.
+
+  Qualifiers: /TPU /EDT /READ_ONLY /CREATE /OUTPUT=value
+
+----------------------------------------------------------------------------
+ELSE
+
+  Format:  ELSE
+
+  In a command procedure: the commands run when the IF condition was false,
+  up to ENDIF.
+
+----------------------------------------------------------------------------
+ENDIF
+
+  Format:  ENDIF
+
+  Ends an IF block in a command procedure.
+
+----------------------------------------------------------------------------
+EOJ
+
+  Format:  EOJ
+
+  Ends the session, as LOGOUT.
+
+  Qualifiers: /FULL /BRIEF
+
+----------------------------------------------------------------------------
+EXIT
+
+  Format:  EXIT [status]
+
+  Ends the command procedure, with $STATUS set to status if one is given.
+
+----------------------------------------------------------------------------
+GOSUB
+
+  Format:  GOSUB label
+
+  Runs the lines from label on, up to RETURN, in a command procedure.
+
+  Parameters: P1 Label.
+
+----------------------------------------------------------------------------
+GOTO
+
+  Format:  GOTO label
+
+  Continues a command procedure at the line $ label:
+
+  Parameters: P1 Label.
+
+----------------------------------------------------------------------------
+GUNZIP
+
+  Format:  GUNZIP filespec[,...]
+
+  Unpacks .gz files with UNIX:GZIP. /OUTPUT= writes the unpacked data to
+  that file.
+
+  Parameters: P1 File.
+
+  Qualifiers: /KEEP /FORCE /TEST /LIST /QUIET /VERBOSE /OUTPUT=value
+
+----------------------------------------------------------------------------
+GZIP
+
+  Format:  GZIP filespec[,...]
+
+  Packs files as .gz with UNIX:GZIP. /BEST, /FAST or /LEVEL=1-9 choose the
+  packing, /KEEP keeps the originals.
+
+  Parameters: P1 File.
+
+  Qualifiers: /DECOMPRESS /KEEP /FORCE /TEST /LIST /QUIET /VERBOSE /BEST
+              /FAST /LEVEL=value /OUTPUT=value
+
+----------------------------------------------------------------------------
+HELP
+
+  Format:  HELP [topic]
+
+  Shows help on a command, or the list of topics. See also HELP LEXICALS,
+  SYMBOLS, LOGICALS, SPECIFY and FOREIGN.
+
+  Qualifiers: /OUTPUT=value /PAGE /PROMPT
+
+----------------------------------------------------------------------------
+IF
+
+  Format:  IF expression THEN command
+           IF expression THEN ... ELSE ... ENDIF
+
+  Runs a command when the expression is true (an odd number, or a string
+  starting with T or Y). In command procedures, THEN at the end of the line
+  starts a block up to ELSE or ENDIF. Operators: .EQ. .NE. .LT. .LE. .GT.
+  .GE. for numbers, .EQS. .NES. .LTS. .GTS. for strings, .AND. .OR. .NOT., +
+  - * /.
+
+----------------------------------------------------------------------------
+INQUIRE
+
+  Format:  INQUIRE symbol-name [prompt-string]
+
+  Asks a question and puts the answer (in upper case) into a symbol.
+
+  Parameters: P1 Symbol.
+
+  Qualifiers: /GLOBAL /LOCAL /PUNCTUATION
+
+----------------------------------------------------------------------------
+LOGOUT
+
+  Format:  LOGOUT
+
+  Ends the session (closes the shell and its MSTerm tab).
+
+  Qualifiers: /FULL /BRIEF /HANGUP
+
+----------------------------------------------------------------------------
+MCR
+
+  Format:  MCR program [arguments]
+
+  Runs a program with the rest of the line as its arguments, as a foreign
+  command does.
+
+----------------------------------------------------------------------------
+MONITOR
+
+  Format:  MONITOR [class]
+
+  A live view of the processes and the processor (UNIX:TOP).
+
+  Qualifiers: /INTERVAL=value /DISPLAY=value
+
+----------------------------------------------------------------------------
+ON
+
+  Format:  ON condition THEN command
+
+  In a command procedure: what to do when a command ends with WARNING, ERROR
+  or SEVERE_ERROR. The default is ON ERROR THEN EXIT. SET NOON turns the
+  checks off.
+
+----------------------------------------------------------------------------
+OPEN
+
+  Format:  OPEN logical-name[:] filespec
+
+  Opens a file for READ and WRITE (default /READ).
+
+  Parameters: P1 Logical name, P2 Filespec.
+
+  Qualifiers: /READ /WRITE /APPEND /SHARE=value /ERROR=value
+
+----------------------------------------------------------------------------
+PIPE
+
+  Format:  PIPE command | command [> file]
+
+  Runs commands with the output of each going to the next, and the last
+  one's output into a file if > file is given.
+
+----------------------------------------------------------------------------
+PURGE
+
+  Format:  PURGE [filespec]
+
+  Deletes old versions of files. TOS keeps only one version, so there is
+  never anything to purge.
+
+  Qualifiers: /LOG /KEEP=value /CONFIRM
+
+----------------------------------------------------------------------------
+READ
+
+  Format:  READ logical-name[:] symbol-name
+
+  Reads a line from a file opened with OPEN, or from SYS$COMMAND (the
+  terminal), into a symbol.
+
+  Parameters: P1 Logical name, P2 Symbol.
+
+  Qualifiers: /END_OF_FILE=value /ERROR=value /PROMPT=value /TIME_OUT=value
+              /GLOBAL /DELETE /KEY=value /INDEX=value /MATCH=value /NOLOCK
+
+----------------------------------------------------------------------------
+RECALL
+
+  Format:  RECALL [/ALL] [n | text]
+
+  Shows earlier commands. The up and down arrows bring them back.
+
+  Qualifiers: /ALL /ERASE /INPUT=value /OUTPUT=value
+
+----------------------------------------------------------------------------
+RENAME
+
+  Format:  RENAME input-file[,...] output-file
+
+  Renames files, or moves them to another directory on the same drive.
+
+  Parameters: P1 From, P2 To.
+
+  Qualifiers: /LOG /CONFIRM /NEW_VERSION
+
+----------------------------------------------------------------------------
+RETURN
+
+  Format:  RETURN [status]
+
+  Ends a GOSUB.
+
+----------------------------------------------------------------------------
+RUN
+
+  Format:  RUN filespec
+
+  Runs a program (.TTP, .TOS, .PRG ...); names without a device or directory
+  are looked for in UNIX: and on the PATH. /NOWAIT runs it in the
+  background.
+
+  Parameters: P1 File.
+
+  Qualifiers: /NOWAIT /DETACHED /DEBUG /NODEBUG /PROCESS_NAME=value
+              /UIC=value /INPUT=value /OUTPUT=value
+
+----------------------------------------------------------------------------
+RX
+
+  Format:  RX script [arguments]
+
+  Not VMS: runs a STREX (ARexx-style) script with RX, STREX's command;
+  $STATUS is its return code. RX must be on the PATH, or in the folder STREX
+  names.
+
+----------------------------------------------------------------------------
+SEARCH
+
+  Format:  SEARCH filespec[,...] search-string[,...]
+
+  Lists the lines of files that hold the strings (not case-sensitive unless
+  /EXACT). /MATCH=AND|OR|NOR|NAND says how several strings combine; /NUMBERS
+  adds line numbers.
+
+  Parameters: P1 Files, P2 Search strings.
+
+  Qualifiers: /EXACT /NUMBERS /MATCH=value /OUTPUT=value /WINDOW=value
+              /HIGHLIGHT=value /STATISTICS /HEADING /LOG
+
+----------------------------------------------------------------------------
+SELFTEST
+
+  Format:  SELFTEST[/ALL][/PERFORMANCE]
+
+  Checks that VSH works: MSHELL's selftest with VSH's tests. /ALL tests
+  every shell and command, /PERFORMANCE times them. The results also go to
+  SELFTEST.LOG in the current directory.
+
+  Qualifiers: /ALL /PERFORMANCE
+
+----------------------------------------------------------------------------
+SET
+
+  Format:  SET DEFAULT dir | PROMPT[=string] | [NO]VERIFY | [NO]ON |
+           PROCESS/NAME=name | TERMINAL
+
+  Changes settings: SET DEFAULT [.SUB] changes the current directory, SET
+  PROMPT="x" the prompt, SET VERIFY shows the lines of command procedures as
+  they run.
+
+----------------------------------------------------------------------------
+SHOW
+
+  Format:  SHOW DEFAULT | TIME | SYSTEM | PROCESS | USERS | LOGICAL [name] |
+           SYMBOL [name] | MEMORY | DEVICES | TERMINAL
+
+  Shows information: the current directory, the time, the processes, logical
+  names, symbols, memory, drives.
+
+  Qualifiers: /OUTPUT=value
+
+----------------------------------------------------------------------------
+SPAWN
+
+  Format:  SPAWN [command]
+
+  Runs a command in a new VSH, or without one starts a new VSH session;
+  LOGOUT returns from it. /NOWAIT runs the command in the background.
+
+  Qualifiers: /NOWAIT /WAIT /LOG /PROCESS=value /INPUT=value /OUTPUT=value
+              /SYMBOLS /LOGICAL_NAMES
+
+----------------------------------------------------------------------------
+STOP
+
+  Format:  STOP [process-name]    STOP/IDENTIFICATION=pid
+
+  Stops a process (its number from SHOW SYSTEM), or in a command procedure
+  ends all command procedures.
+
+  Qualifiers: /IDENTIFICATION=value
+
+----------------------------------------------------------------------------
+TAR
+
+  Format:  TAR archive [filespec[,...]]
+
+  Works with tar archives through UNIX:TAR: /CREATE packs the files, /LIST
+  (the default) shows the contents, /EXTRACT unpacks (into /DIRECTORY= if
+  given). Names ending .GZ or .TGZ are gzipped too.
+
+  Parameters: P1 Archive.
+
+  Qualifiers: /CREATE /LIST /EXTRACT /DIRECTORY=value /GZIP /VERBOSE /QUIET
+              /KEEP /EXCLUDE=value
+
+----------------------------------------------------------------------------
+THEN
+
+  Format:  THEN
+
+  Starts the block of an IF in a command procedure, when IF expression is on
+  its own line.
+
+----------------------------------------------------------------------------
+TUTORIAL
+
+  Format:  TUTORIAL [step]
+
+  A step-by-step tour of VSH that is safe to try: it works in a practice
+  folder of its own, removed at the end, and runs only the commands it asks
+  for.
+
+----------------------------------------------------------------------------
+TYPE
+
+  Format:  TYPE filespec[,...]
+
+  Shows the contents of files. /PAGE shows them a screen at a time.
+
+  Parameters: P1 File.
+
+  Qualifiers: /PAGE /OUTPUT=value /CONFIRM /SINCE=value /BEFORE=value
+              /TAIL=value
+
+----------------------------------------------------------------------------
+UNZIP
+
+  Format:  UNZIP archive [member[,...]]
+
+  Unpacks a zip archive through UNIX:UNZIP, into /DIRECTORY= if given. /LIST
+  and /FULL show the contents, /TEST checks it, /SCREEN shows members,
+  /OVERWRITE replaces files without asking, /NOOVERWRITE never.
+
+  Parameters: P1 Archive.
+
+  Qualifiers: /DIRECTORY=value /LIST /FULL /TEST /SCREEN /OVERWRITE /JUNK
+              /QUIET /EXCLUDE=value
+
+----------------------------------------------------------------------------
+WAIT
+
+  Format:  WAIT delta-time
+
+  Waits: WAIT 00:00:10 waits ten seconds. CTRL/C ends it.
+
+  Parameters: P1 Time.
+
+----------------------------------------------------------------------------
+WRITE
+
+  Format:  WRITE logical-name expression[,...]
+
+  Writes the values of the expressions, one after another, as a line: to
+  SYS$OUTPUT (the terminal) or a file opened with OPEN/WRITE.
+
+  Qualifiers: /SYMBOL /UPDATE /ERROR=value
+
+----------------------------------------------------------------------------
+ZIP
+
+  Format:  ZIP archive filespec[,...]
+
+  Adds files to a zip archive through UNIX:ZIP. /RECURSE includes
+  directories with everything in them, /JUNK stores names without
+  directories, /LEVEL=0-9 chooses the packing, /DELETE takes the named
+  members out.
+
+  Parameters: P1 Archive, P2 Files.
+
+  Qualifiers: /RECURSE /QUIET /DELETE /JUNK /LEVEL=value /EXCLUDE=value
+
+
+============================================================================
+4  QUICK REFERENCE
+============================================================================
+
+    SHOW DEFAULT  SET DEFAULT [.X]  where am I / go to [.X] [-] dev:[dir]
+    DIRECTORY[/SIZE/DATE/FULL]      list
+    TYPE[/PAGE] F                   show a file
+    COPY A B   RENAME A B           copy / rename
+    DELETE F;*   PURGE              delete (a version is required)
+    CREATE/DIRECTORY [.D]           make a directory
+    SEARCH FILES TEXT               search
+    X = 1   X :== text   'X'        symbols
+    DEFINE N dev:[dir]              logical names
+    @PROC P1 P2                     run a command procedure (.COM)
+    PIPE A | B > F                  pipes
+    SPAWN  RUN  STOP  SHOW SYSTEM   processes
+    RECALL/ALL                      history
+    HELP  HELP verb  TUTORIAL       help
+    LOGOUT                          leave

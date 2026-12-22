@@ -1,4 +1,4 @@
-.TH EDIT A "November 2026" "ash 1.2" "MeagREDOS commands"
+.TH EDIT A "December 2026" "ash 2.0" "MeagREDOS commands"
 .SH NAME
 Edit \- edit a file ($EDITOR or vi)
 .SH TEMPLATE

@@ -1,0 +1,20 @@
+.TH ZIP A "December 2026" "ash 2.0" "MeagREDOS commands"
+.SH NAME
+Zip \- add files to a zip archive (UNIX:zip)
+.SH TEMPLATE
+.B Zip
+ARCHIVE/A,FILES/M/A,ALL/S,QUIET/S,DELETE/S,NOPATHS/S,LEVEL/K/N,EXCLUDE/K
+.SH DESCRIPTION
+Adds FILES (or patterns) to a zip archive, making it if needed; .zip is added to the name if it has none. ALL includes directories with everything in them, NOPATHS stores names without their directories, LEVEL 0\-9 chooses the packing (0 stores only), DELETE takes the named members out of the archive instead, QUIET says nothing, EXCLUDE leaves out names matching a pattern.
+.PP
+Zip is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBZip ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+Runs UNIX:zip, the Unix zip command.
+.SH EXAMPLE
+.nf
+Zip WORK:docs.zip #?.txt
+Zip backup.zip WORK:src ALL
+Zip backup.zip old.txt DELETE
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

@@ -1,0 +1,1711 @@
+============================================================================
+                      MSHELL ASH - The meagredos shell
+                  MShell 2.0 for MiNT, MultiTOS and MagiC
+             Copyright (c) 2026 Francis C Bullen - MIT License
+============================================================================
+
+
+CONTENTS
+
+  1.  Getting started
+  2.  The ASH shell in detail
+  3.  Command reference
+  4.  Quick reference
+
+
+============================================================================
+1  GETTING STARTED
+============================================================================
+
+  ASH is the MeagREDOS shell: the commands, templates, paths, patterns,
+  variables and scripts of the Amiga's shell, on the Atari. Every MeagREDOS
+  command is built in, so nothing needs to be installed in a C: directory.
+  Other TOS and GEM programs run as well.
+
+A first session
+---------------
+
+    1.SYS:> Dir                   what is here (folders first)
+    1.SYS:> List #?.txt           the text files, with sizes and dates
+    1.SYS:> CD RAM:               change directory (RAM: is the RAM disk)
+    1.RAM:> Copy SYS:README TO RAM:
+    1.RAM:> Type README NUMBER    show a file, with line numbers
+    1.RAM:> Delete README
+    1.RAM:> Assign WORK: C:\PROJECTS   a name for a folder: WORK:
+    1.RAM:> Help                  the list of commands
+    1.RAM:> Copy ?                a command's template, then its arguments
+    1.RAM:> Tutorial              a safe, guided tour
+
+  The prompt shows the CLI number and the current directory.
+
+Templates
+---------
+
+  Every command reads its arguments through a template, as on the MeagRE:
+  Copy's is FROM/M/A,TO/A,ALL/S,... Arguments go by position or by keyword:
+  Copy a TO b and Copy FROM a TO b are the same. Typing the command and ?
+  shows the template and asks for the arguments.
+
+  /A            required: the command needs it
+  /K            keyword: only given with its name (TO RAM:)
+  /S            switch: the name alone turns it on (ALL, QUIET)
+  /N            a number
+  /M            several values (files, patterns)
+  /F            the rest of the line, as it is
+  NAME=N        N is a short form of NAME
+
+Paths and devices
+-----------------
+
+  SYS: is the MSHELL folder, RAM: the RAM disk, DF0: and DF1: drives A: and
+  B:, DH0: DH1: ... drives C: D: ...; a single letter is the Atari drive (C:
+  is drive C). / goes up a level (CD /), : to the root of the drive. Assign
+  gives any folder a name of its own; assigns are saved in ASSIGN.LST and
+  every shell sees them.
+
+Patterns
+--------
+
+  #? matches anything (* works too), ? one character, (a|b) a or b, ~x
+  anything but x, [a-z] a class. Case never matters.
+
+The Unix commands
+-----------------
+
+  The Unix commands of MSHELL are kept apart, under UNIX:. UNIX:ls runs ls;
+  Path UNIX: ADD puts them all on the path; MSTerm's "Unix commands in ..."
+  setting does that from the start. Tar, Zip, UnZip, GZip and GUnZip are
+  MeagREDOS commands that run them with templates.
+
+
+Starting ASH
+------------
+
+  The shells run in MSTerm, the MShell terminal (MSHELL.PRG), in windows and
+  tabs. File > Environment... (Alt-E) chooses the shell a new tab runs: MSH,
+  ASH, VSH, CP/M, DOS or a program of your own, and its settings: PATH,
+  HOME, the start folder and any other variables. View > Custom colours...
+  sets a tab's colours, and View > Shell colours turns them on or off. File
+  > New tab (Alt-T) opens another tab, File > New shell... (Alt-M) a tab or
+  a window of any shell, and every shell can also be started by its name
+  from another one (msh, ash, vsh, cpm, dos).
+
+  ASH is the program ASH.TTP next to MSHELL.PRG. Started with -c "command"
+  it runs that one command and ends; with a script's name it runs the
+  script.
+
+
+Editing the command line
+------------------------
+
+  All five shells share one line editor, so the keys are the same
+  everywhere:
+
+  Left Right    move the cursor (also ^B ^F)
+  Up Down       step through earlier commands (the history)
+  ^A ^E         start / end of the line (also Clr/Home)
+  Backspace Delete
+                delete before / under the cursor
+  ^K ^U ^W      delete to the end / to the start of the line / the word
+                before
+  ^R            search the history: type part of an earlier command; ^R
+                again finds an older one, Return runs it
+  Tab           complete a command or file name; press it twice to see the
+                choices
+  ^L            clear the screen
+  ^C            abandon the line, or interrupt the program that is running
+  ^Z            stop the program that is running and get the prompt back (FG
+                continues it)
+  ^D            on an empty line, leave the shell
+
+  The history is saved when the shell ends and is there again next time.
+
+
+Safe to try
+-----------
+
+  TUTORIAL (tutorial in MSH) walks through the shell step by step in a
+  practice folder of its own, removed at the end, and runs only the commands
+  it asks for, so nothing of yours can be changed. SelfTest checks ASH
+  (SelfTest ALL every shell and command).
+
+
+============================================================================
+2  THE ASH SHELL IN DETAIL
+============================================================================
+
+
+Synopsis
+--------
+
+  ash [-i] [-c command | script [arguments]]
+
+Description
+-----------
+
+  ASH.TTP is the MeagREDOS shell: MeagREDOS command names, templates, paths,
+  patterns, variables and scripts. It is a program of its own, next to
+  MSH.TTP (the bash-like shell), and shares its line editor, history, job
+  control and program launching. Choose it in MSTerm's File ->
+  Environment... dialog (Shell: ASH), or set PERSONALITY=meagre in
+  MSTERM.INF.
+
+  All MeagREDOS commands are built into ash (they are "resident"), so they
+  need no files of their own. Help lists them, and each has a manual page in
+  section a: man a List (from ash, plain man List finds it first). Other
+  programs on the PATH - TOS and GEM programs - run as well.
+
+  The Unix commands of MSHELL (ls, grep, vi, top ...) are kept apart so that
+  ash stays MeagREDOS: their folder is the device UNIX: (SYS:BIN) and is not
+  on ash's path, so ls is an unknown command and UNIX:ls runs it. Path UNIX:
+  ADD puts them all on the path for this shell; MSTerm's Unix commands in
+  ASH setting (or ASH_UNIX=1) keeps them there from the start. Tar, Zip,
+  UnZip, GZip and GUnZip are MeagREDOS commands with templates that run the
+  Unix archivers for you, and Status lists the processes (UNIX:top for a
+  live view).
+
+The command line
+----------------
+
+  Templates
+          Every command takes its arguments as MeagREDOS does: by position
+          or by keyword, e.g. Copy a TO b, Copy FROM a TO b, List
+          LFORMAT="%N". A command followed by ? prints its template and asks
+          for the arguments. Missing or wrong arguments give MeagREDOS
+          errors ("required argument missing").
+
+  Quoting "..." quotes; inside, *N is a newline, *E ESC, *" a quote and ** a
+          star. Outside quotes * is an ordinary character (except in
+          patterns).
+
+  Redirection and pipes
+          >file, >>file and <file redirect output and input, and a | b
+          pipes, as in MeagREOS 4. Built-in commands in a pipe run in a new
+          ash.
+
+  Variables
+          $name or ${name} is replaced by a local variable (Set), else a
+          global one (SetEnv, or any environment variable). $RC is the last
+          return code, $Result2 the last error number, $Process the CLI
+          number. *$ is a plain dollar. `command` is replaced by the output
+          of the command.
+
+  Comments
+          ; starts a comment.
+
+  Return codes
+          0 OK, 5 WARN, 10 ERROR, 20 FAIL. Why explains the last failure,
+          Fault an error number.
+
+  Background
+          Run command starts a background job and prints [CLI process].
+          Status lists processes, Break sends them ^C. ^Z, Jobs, FG and BG
+          work as in the bash-like shell, msh.
+
+  Implied CD
+          A directory name typed alone changes to it; / goes to the parent
+          and : to the root of the drive.
+
+Paths and assigns
+-----------------
+
+  NAME:path
+          NAME is an assign (Assign), a built-in device or a volume name
+          (disk label). Built in are SYS: (the MSHELL folder with ASH.TTP),
+          ENV: and ENVARC: (SYS:ENV, the global variables), RAM: (the RAM
+          disk: U:\RAM, which ASH starts with RAMFS.PRG when it isn't there,
+          or the drive RAMFS.XFS took at boot; see ramfs(1); without one,
+          and under MagiC, the temporary folder: $TMPDIR, U:\RAM or U:\TMP),
+          DF0: DF1: (drives A: and B:) and DH0: DH1: ... (drives C:, D:
+          ...).
+
+  X:path  A single letter is the Atari/MiNT drive X. Only when there is no
+          such drive do S:, L: and T: mean SYS:S (scripts), SYS:L and RAM:
+          as on the MeagRE. C: is always drive C (the commands are built in,
+          so no C: directory is needed).
+
+  /       At the start of a path, the parent directory (// its parent); a//b
+          is a/../b. A path starting with : starts at the root of the
+          current drive. TOS paths such as C:\MSHELL\ATARI work too.
+
+  Assigns are kept in ASSIGN.LST in SYS:, so every shell sees them and they
+  last until they are removed.
+
+Patterns
+--------
+
+  ? any character, #x any number of x (#? anything), (a|b) a or b, ~x
+  anything but x, [a-z] and [~a-z] character classes, % nothing, 'x a
+  literal x. * also means #?. Matching ignores case. Commands such as List,
+  Copy and Delete expand patterns themselves; for other programs the shell
+  expands them.
+
+Scripts
+-------
+
+  A text file is run as a script by Execute file args, or just by its name.
+  The first lines may be dot commands:
+
+  .KEY template
+          the script's arguments, as a template (.K for short)
+
+  .DEF name value
+          a default for an argument
+
+  .BRA c, .KET c, .DOLLAR c, .DOT c
+          change the characters used below (< > $ .)
+
+  <name> is replaced by an argument and <name$default> uses a default when
+  it isn't given; <$$> is the CLI number. If/Else/EndIf, Skip/Lab/EndSkip,
+  FailAt and Quit control the script; it stops when a command returns at
+  least the fail limit (10), with "command failed returncode n".
+
+    .KEY name/A,times/N
+    .DEF times 1
+    Set n 0
+    Lab again
+    Echo "Hello <name>"
+    Set n `Eval $n + 1`
+    If <times> GT $n VAL
+      Skip again BACK
+    EndIf
+
+Files
+-----
+
+  SYS:S/Shell-Startup
+          run by every new shell (on TOS drives: S\SHELL-ST)
+
+  SYS:ENV/
+          the global variables, one file each
+
+  SYS:ASSIGN.LST
+          the assigns
+
+  $HOME/ASH.HIS
+          the command history
+
+  FILENOTE.DAT
+          the file notes (comments) of a directory, hidden
+
+Differences from meagreos
+-------------------------
+
+  Commands about MeagRE hardware or the Workbench (SetPatch, IPrefs, LoadWB,
+  BindDrivers, AddDataTypes ...) are accepted and do nothing, so MeagRE
+  start-up scripts still run; a few (Lock, SetFont, SetKeyboard, Dismount)
+  report that they can't be used. Format and Install work on Atari floppy
+  disks. ARexx, networking and the MeagREOS 4 library tools are not
+  provided. The MeagREDOS names win over Unix tools of the same name (Sort,
+  Type, Date, Echo, Cut ...); give a path to reach the Unix ones.
+
+
+============================================================================
+3  COMMAND REFERENCE
+============================================================================
+
+  Every command below is built into ASH. The template shows its arguments
+  (see "Templates" in chapter 1); typing the command followed by ? shows it
+  in the shell too. man a <command> gives the same page in the shell.
+
+----------------------------------------------------------------------------
+ADDBUFFERS                                               - show disk buffers
+
+  Template:  AddBuffers DRIVE/A,BUFFERS/N
+
+  Reports the buffers of a drive. On the MeagRE it added file system cache
+  buffers; TOS and MiNT manage their own caches, so it always reports 0 and
+  changes nothing.
+
+  Examples:
+    AddBuffers DH0:
+
+----------------------------------------------------------------------------
+ADDDATATYPES                                       - (nothing to do on MiNT)
+
+  Template:  AddDataTypes FILES/M,QUIET/S,REFRESH/S,LIST/S
+
+  Accepted so that MeagRE start-up scripts run; there are no datatypes on
+  MiNT and it does nothing.
+
+----------------------------------------------------------------------------
+ALIAS                                                  - set or list aliases
+
+  Template:  Alias NAME,STRING/F
+
+  Defines NAME as a short form of STRING. Typing NAME runs STRING; [] in
+  STRING marks where the rest of the line goes, otherwise it is appended.
+  With NAME only, shows that alias; with no arguments, lists all aliases.
+  Aliases belong to the shell they are defined in; put them in
+  SYS:S/Shell-Startup to have them in every shell.
+
+  Examples:
+    Alias ll "List []"
+    Alias xcopy "Copy CLONE []"
+    Alias
+
+----------------------------------------------------------------------------
+ASK                                        - ask yes/no (yes: return code 5)
+
+  Template:  Ask PROMPT/A
+
+  Prints PROMPT and waits for an answer. Y or YES sets the return code to 5
+  (WARN), anything else to 0, so a script can test it with IF WARN.
+
+  Examples:
+    Ask "Delete the old files?"
+    If WARN
+      Delete #?.bak
+    EndIf
+
+----------------------------------------------------------------------------
+ASSIGN                                                - logical device names
+
+  Template:  Assign NAME,TARGET/M,LIST/S,EXISTS/S,DISMOUNT/S,DEFER/S,PATH/S,
+                    ADD/S,REMOVE/S,VOLS/S,DIRS/S,DEVICES/S
+
+  Gives a directory a logical device name, so NAME: can be used in any path.
+  Without arguments (or with LIST) shows volumes, assigned directories and
+  devices. ASSIGN NAME: on its own removes an assign. ADD adds another
+  directory to a multi-directory assign, REMOVE takes one away, EXISTS tests
+  whether NAME is assigned (return code 5 if not). DEFER and PATH skip the
+  check that the directory exists.
+
+  On MiNT: Assigns are kept in ASSIGN.LST in the MSHELL folder, so every
+  shell sees them, and they survive a reboot (on the MeagRE they did not).
+  Single-letter names are drives (C: is drive C) and can't be assigned; when
+  there is no drive S:, L: or T:, those names mean SYS:S (scripts), SYS:L
+  and RAM: as on the MeagRE. Built in are SYS: (the MSHELL folder), ENV: and
+  ENVARC: (SYS:ENV), UNIX: (SYS:BIN, the Unix commands), RAM: (the RAM disk,
+  or the temporary folder when there is none), DF0: DF1: (drives A: B:) and
+  DH0: DH1: ... (drives C: D: ...). A volume name (disk label) followed by a
+  colon also works.
+
+  Examples:
+    Assign WORK: C:\PROJECTS
+    Assign SRC: WORK:src ADD
+    Assign WORK:
+    Assign EXISTS WORK:
+
+----------------------------------------------------------------------------
+AVAIL                                                          - free memory
+
+  Template:  Avail CHIP/S,FAST/S,TOTAL/S,FLUSH/S
+
+  Shows free memory. chip is ST RAM, fast is TT or other alternate RAM.
+  CHIP, FAST or TOTAL print just that number of free bytes.
+
+  Examples:
+    Avail
+    Avail TOTAL
+
+----------------------------------------------------------------------------
+BG                                - continue a stopped job in the background
+
+  Template:  BG JOB
+
+  Continues a stopped job in the background (job control, as in msh, the
+  bash-like shell). JOB is %n or a job number; without it, the current job.
+
+  On MiNT: Not an MeagREDOS command; added because programs started with RUN
+  can be stopped with ^Z.
+
+  Examples:
+    BG %1
+
+----------------------------------------------------------------------------
+BINDDRIVERS                                        - (nothing to do on MiNT)
+
+  Template:  BindDrivers (no arguments)
+
+  Accepted so that MeagRE start-up scripts run; does nothing on MiNT.
+
+----------------------------------------------------------------------------
+BREAK                                       - send a break (^C) to a process
+
+  Template:  Break PROCESS/A/N,ALL/S,C/S,D/S,E/S,F/S
+
+  Sends a break to process PROCESS (a number from STATUS). C (the default)
+  sends ^C (SIGINT), D sends SIGQUIT, E and F send SIGUSR1 and SIGUSR2.
+
+  Examples:
+    Run Wait 100
+    Break 23
+
+----------------------------------------------------------------------------
+CD                                    - show or change the current directory
+
+  Template:  CD DIR
+
+  Without arguments, shows the current directory. Otherwise changes to DIR.
+  / is the parent directory (// its parent), : the root of the current
+  drive. A pattern must match exactly one directory. Typing a directory name
+  alone (an "implied CD") also works, as do / and : on their own.
+
+  Examples:
+    CD WORK:src
+    CD /
+    CD :
+    CD C:APPS/MSHELL
+    src
+
+----------------------------------------------------------------------------
+CHANGETASKPRI                                  - change a process's priority
+
+  Template:  ChangeTaskPri PRI=PRIORITY/A/N,PROCESS/K/N
+
+  Changes the priority of a process (the shell itself, or PROCESS from
+  STATUS). MeagREDOS priorities go from -128 to 127 with 0 normal; they are
+  turned into MiNT nice values from 20 to -20.
+
+  Examples:
+    ChangeTaskPri -5 PROCESS 23
+
+----------------------------------------------------------------------------
+CLIP                                                     - the GEM clipboard
+
+  Template:  Clip U=UNIT/N/K,W=WAIT/S,G=GET/S,P=PUT=S=SET/S,C=COUNT/S,TEXT
+
+  Reads or writes the GEM clipboard (SCRAP.TXT in the clipboard folder).
+  With TEXT or PUT, stores TEXT (or the standard input); GET (the default)
+  prints the clipboard; COUNT prints 1 if there is something in it. Only
+  unit 0 exists.
+
+  On MiNT: MSTerm's Copy and Paste use the same clipboard.
+
+  Examples:
+    Clip "some text"
+    Clip GET
+    List | Clip PUT
+
+----------------------------------------------------------------------------
+CONCLIP                                            - (nothing to do on MiNT)
+
+  Template:  ConClip (no arguments)
+
+  Accepted so that MeagRE start-up scripts run; MSTerm already copies and
+  pastes through the GEM clipboard.
+
+----------------------------------------------------------------------------
+COPY                                            - copy files and directories
+
+  Template:  Copy FROM/M,TO/A,ALL/S,QUIET/S,BUF=BUFFER/K/N,CLONE/S,DATES/S,
+                  NOPRO/S,COM/S,NOREQ/S
+
+  Copies FROM (files, directories or patterns) to TO. With several sources,
+  or a directory, TO is a directory (created if needed). ALL copies
+  directories with everything in them. CLONE keeps dates and file notes,
+  DATES keeps dates, NOPRO doesn't copy the protection bits, COM copies file
+  notes, QUIET lists nothing, BUF sets the buffer size in 512-byte blocks.
+
+  Examples:
+    Copy readme.txt TO RAM:
+    Copy #?.c TO WORK:backup
+    Copy WORK:src TO A:src ALL CLONE
+
+----------------------------------------------------------------------------
+COUNTLINES                                        - count the lines of files
+
+  Template:  CountLines NAME/A/M
+
+  Prints the number of lines in each file.
+
+  Examples:
+    CountLines main.c
+
+----------------------------------------------------------------------------
+CPU                                                  - processor information
+
+  Template:  CPU CACHE/S,BURST/S,NOCACHE/S,NOBURST/S,DATACACHE/S,
+                 NODATACACHE/S,INSTCACHE/S,NOINSTCACHE/S,COPYBACK/S,
+                 NOCOPYBACK/S,FASTROM/S,NOFASTROM/S,TRAP/S,NOTRAP/S
+
+  Shows the processor and FPU (from the _CPU and _FPU cookies). The cache
+  switches are accepted but MiNT manages the caches, so they change nothing.
+
+  Examples:
+    CPU
+
+----------------------------------------------------------------------------
+CUT                                  - cut characters or words from a string
+
+  Template:  Cut STRING/A,C=CHAR/K,W=WORD/K,S=SEPARATOR/K
+
+  Prints part of STRING: CHAR n-m characters, or WORD n-m words separated by
+  SEPARATOR (default space). n- means to the end, -m from the start.
+
+  Examples:
+    Cut "one two three" WORD 2
+    Cut abcdef CHAR 2-4
+    Cut "a:b:c" WORD 3 SEPARATOR :
+
+----------------------------------------------------------------------------
+DATE                                         - show or set the date and time
+
+  Template:  Date DAY,DATE,TIME,TO=VER/K
+
+  Shows the date and time, or sets them: give a date (30-Oct-26, Today,
+  Yesterday, a weekday) and/or a time (HH:MM or HH:MM:SS). TO writes the
+  date to a file.
+
+  On MiNT: Setting the clock needs the right privileges under MiNT. SETCLOCK
+  SAVE also stores it in the hardware clock.
+
+  Examples:
+    Date
+    Date 30-Oct-26 10:58:00
+    Date 11:00
+
+----------------------------------------------------------------------------
+DELETE                                        - delete files and directories
+
+  Template:  Delete FILE/M/A,ALL/S,QUIET/S,FORCE/S
+
+  Deletes files and (empty) directories; patterns are allowed. ALL also
+  deletes directories with everything in them - use it with care. QUIET
+  lists nothing, FORCE deletes even write-protected files.
+
+  Examples:
+    Delete old.txt
+    Delete #?.bak QUIET
+    Delete WORK:tmp ALL
+
+----------------------------------------------------------------------------
+DIR                                                       - list a directory
+
+  Template:  Dir DIR,OPT/K,ALL/S,DIRS/S,FILES/S,INTER/S
+
+  Lists a directory in two columns, sub-directories first. ALL also lists
+  sub-directories, DIRS only directories, FILES only files. INTER steps
+  through the entries: Return goes on, E enters a directory, B goes back,
+  DEL deletes, T types a file, C runs a command, Q quits. OPT A, D, F, I are
+  short forms.
+
+  Examples:
+    Dir
+    Dir WORK: ALL
+    Dir INTER
+
+----------------------------------------------------------------------------
+DISKCHANGE                              - tell the system a disk was changed
+
+  Template:  DiskChange DEVICE/A
+
+  Tells the system that the disk in DEVICE was changed.
+
+  On MiNT: Uses Dlock(); older MiNT kernels can't force a media change.
+
+  Examples:
+    DiskChange DF0:
+
+----------------------------------------------------------------------------
+DISMOUNT                                           - (not available on MiNT)
+
+  Template:  Dismount DEVICE/A
+
+  Not available: MiNT drives can't be dismounted from the shell.
+
+----------------------------------------------------------------------------
+ECHO                                                            - print text
+
+  Template:  Echo /M,NOLINE/S,FIRST/K/N,LEN/K/N,TO/K
+
+  Prints its arguments, separated by spaces. NOLINE leaves out the newline.
+  FIRST n starts at the n-th character, LEN n prints n characters (LEN
+  alone: the last n). TO writes to a file. In quoted strings *N is a
+  newline, *E is ESC and *" a quote.
+
+  Examples:
+    Echo "Hello"
+    Echo "Two*Nlines"
+    Echo abcdef FIRST 2 LEN 3
+    Echo "*EE" NOLINE
+
+----------------------------------------------------------------------------
+ED                                             - edit a file ($EDITOR or vi)
+
+  Template:  Ed FROM/A,SIZE/N,WITH/K,WINDOW/K,TABS/N,WIDTH=COLS/N,
+                HEIGHT=ROWS/N
+
+  Edits a file with the editor in $EDITOR, or UNIX:vi.
+
+  On MiNT: The MeagRE's own Ed screen editor is not provided.
+
+  Examples:
+    Ed S:Shell-Startup
+
+----------------------------------------------------------------------------
+EDIT                                           - edit a file ($EDITOR or vi)
+
+  Template:  Edit FROM/A,TO,WITH/K,VER/K,OPT/K,WIDTH/N,PREVIOUS/N
+
+  The same as ED.
+
+----------------------------------------------------------------------------
+ELSE                                                 - IF ... ELSE ... ENDIF
+
+  Template:  Else (no arguments)
+
+  Starts the part of an IF block that runs when the condition was false. See
+  IF.
+
+----------------------------------------------------------------------------
+ENDCLI                                                    - close this shell
+
+  Template:  EndCLI (no arguments)
+
+  Closes this shell (and its MSTerm tab).
+
+----------------------------------------------------------------------------
+ENDIF                                                      - end an IF block
+
+  Template:  EndIf (no arguments)
+
+  Ends an IF block. See IF.
+
+----------------------------------------------------------------------------
+ENDSHELL                                                  - close this shell
+
+  Template:  EndShell (no arguments)
+
+  Closes this shell (and its MSTerm tab).
+
+----------------------------------------------------------------------------
+ENDSKIP                                                      - end of a SKIP
+
+  Template:  EndSkip (no arguments)
+
+  SKIP without a label continues after the next ENDSKIP.
+
+----------------------------------------------------------------------------
+EVAL                                                    - integer arithmetic
+
+  Template:  Eval VALUE1/A,OP,VALUE2/M,TO/K,LFORMAT/K
+
+  Integer arithmetic. Operators: + - * / mod & | xor eqv << >> lsh rsh and
+  the prefixes - ~ not; parentheses group. Numbers may be decimal, hex (0x1F
+  or #x1F), octal (#17) or a character ('a). LFORMAT formats the result: %N
+  decimal, %X hex, %O octal, %C character, *N newline. TO writes to a file.
+
+  Examples:
+    Eval 3 + 4 * 2
+    Eval 0x1F LFORMAT="%N*N"
+    Set n `Eval $n + 1`
+
+----------------------------------------------------------------------------
+EXECUTE                                                       - run a script
+
+  Template:  Execute FILE/A,ARGS/F
+
+  Runs a script. The first lines may be dot commands: .KEY template
+  (arguments, as for any command), .DEF name value (default), .BRA and .KET
+  (the brackets, default < >), .DOLLAR (default separator, $), .DOT. In the
+  script, <name> is replaced by an argument and <name$default> uses a
+  default; <$$> is the CLI number. A script that is a plain text file can
+  also be run just by its name.
+
+  Examples:
+    Execute S:backup WORK:
+    ; the script S:backup (SYS:S/backup):
+    .KEY dir/A,quiet/S
+    Copy <dir> TO A:backup ALL <quiet>
+
+----------------------------------------------------------------------------
+FAILAT                                     - return code that stops a script
+
+  Template:  FailAt RCLIM/N
+
+  Sets the return code at which a script stops (default 10). Without a
+  number, shows it. The limit goes back to its old value when the script
+  ends.
+
+  Examples:
+    FailAt 21
+
+----------------------------------------------------------------------------
+FAULT                                                - explain error numbers
+
+  Template:  Fault /N/M
+
+  Explains MeagREDOS error numbers.
+
+  Examples:
+    Fault 205 216
+
+----------------------------------------------------------------------------
+FG                                           - bring a job to the foreground
+
+  Template:  FG JOB
+
+  Brings a background or stopped job to the foreground (job control). JOB is
+  %n or a job number.
+
+  On MiNT: Not an MeagREDOS command; added for programs started with RUN.
+
+  Examples:
+    FG
+    FG %2
+
+----------------------------------------------------------------------------
+FILENOTE                                        - attach a comment to a file
+
+  Template:  FileNote FILE/A,COMMENT,ALL/S,QUIET/S
+
+  Attaches COMMENT to a file (LIST shows it on the next line); without
+  COMMENT, removes it. ALL works through directories.
+
+  On MiNT: TOS and MiNT file systems have no comments; they are kept in a
+  hidden FILENOTE.DAT in the file's directory, which COPY CLONE, RENAME and
+  MOVE look after.
+
+  Examples:
+    FileNote readme.txt "Read this first"
+
+----------------------------------------------------------------------------
+FILESIZE                                            - size of files in bytes
+
+  Template:  FileSize FILE/A/M
+
+  Prints the size of files in bytes.
+
+  Examples:
+    FileSize big.dat
+
+----------------------------------------------------------------------------
+FIXFONTS                                           - (nothing to do on MiNT)
+
+  Template:  FixFonts (no arguments)
+
+  Accepted so that MeagRE start-up scripts run; does nothing on MiNT.
+
+----------------------------------------------------------------------------
+FORMAT                                                - format a floppy disk
+
+  Template:  Format DRIVE=DEVICE/K/A,NAME/K/A,OFS/S,FFS/S,
+                    INTL=INTERNATIONAL/S,NOICONS/S,QUICK/S,HD/S
+
+  Formats a floppy disk in DF0: (A:) or DF1: (B:) as a TOS/MS-DOS disk: 80
+  cylinders, 2 sides, 9 sectors (720K), or 18 sectors (1.44M) with HD. NAME
+  becomes the volume label. QUICK only writes a new boot sector, FATs and an
+  empty root directory (no low-level format). It asks before it starts.
+
+  On MiNT: Hard disk partitions can't be formatted with it. OFS, FFS, INTL
+  and NOICONS are accepted and ignored.
+
+  Examples:
+    Format DRIVE DF0: NAME Backup
+    Format DRIVE A: NAME Work QUICK
+
+----------------------------------------------------------------------------
+GET                                                  - show a local variable
+
+  Template:  Get NAME/A
+
+  Prints the value of a local variable (SET). Return code 5 if there is
+  none.
+
+  Examples:
+    Get count
+
+----------------------------------------------------------------------------
+GETENV                                              - show a global variable
+
+  Template:  GetEnv NAME/A
+
+  Prints the value of a global variable (SETENV, or any environment
+  variable).
+
+  Examples:
+    GetEnv PATH
+
+----------------------------------------------------------------------------
+GUNZIP                                        - unpack .gz files (UNIX:gzip)
+
+  Template:  GUnZip FILES/M/A,TO/K,KEEP/S,FORCE/S,TEST/S,LIST/S,QUIET/S,
+                    VERBOSE/S
+
+  Unpacks .gz files (the same as GZIP DECOMPRESS). KEEP keeps the packed
+  file, FORCE overwrites, TEST checks the files, LIST shows their sizes. TO
+  writes the unpacked data to that file instead.
+
+  On MiNT: Runs UNIX:gzip, the Unix gzip command.
+
+  Examples:
+    GUnZip notes.txt.gz
+    GUnZip data.gz TO RAM:data KEEP
+
+----------------------------------------------------------------------------
+GZIP                                         - pack files as .gz (UNIX:gzip)
+
+  Template:  GZip FILES/M/A,TO/K,DECOMPRESS=D/S,KEEP/S,FORCE/S,TEST/S,
+                  LIST/S,QUIET/S,VERBOSE/S,BEST/S,FAST/S,LEVEL/K/N
+
+  Packs files with gzip; each file becomes file.gz. DECOMPRESS (D) unpacks
+  instead, KEEP keeps the original, FORCE overwrites, TEST checks packed
+  files, LIST shows their sizes, BEST and FAST or LEVEL 1-9 choose the
+  packing. TO writes the packed data to that file instead (all files one
+  after another). Patterns are allowed.
+
+  On MiNT: Runs UNIX:gzip, the Unix gzip command.
+
+  Examples:
+    GZip #?.txt
+    GZip big.log BEST KEEP
+    GZip report.txt TO RAM:report.gz
+
+----------------------------------------------------------------------------
+HELP                                                     - list the commands
+
+  Template:  Help (no arguments)
+
+  Lists the built-in commands. Any command followed by ? shows its template
+  and asks for the arguments.
+
+  Examples:
+    Help
+    List ?
+
+----------------------------------------------------------------------------
+HISTORY                                           - show the command history
+
+  Template:  History NUM/N,CLEAR/S
+
+  Lists the command history (NUM: the last NUM lines). CLEAR empties it. The
+  history is kept in AMSH.HIS in your HOME folder. Up and down arrows and ^R
+  search it while typing.
+
+  Examples:
+    History 20
+
+----------------------------------------------------------------------------
+ICONX                                                         - run a script
+
+  Template:  IconX FILE/A
+
+  Runs a script, as IconX did for Workbench icons.
+
+  Examples:
+    IconX S:Start-Work
+
+----------------------------------------------------------------------------
+IF                                                             - conditional
+
+  Template:  If NOT/S,WARN/S,ERROR/S,FAIL/S,,EQ/K,GT/K,GE/K,VAL/S,EXISTS/K
+
+  Runs the following lines only if the condition holds, up to ELSE or ENDIF.
+  Conditions: WARN, ERROR, FAIL (the last return code was at least 5, 10,
+  20), a EQ b, a GT b, a GE b (text, or numbers with VAL), EXISTS name. NOT
+  turns the condition round. IF blocks can be nested and also work typed in
+  at the prompt.
+
+  Examples:
+    If EXISTS RAM:temp
+      Delete RAM:temp ALL
+    EndIf
+    If $count GT 10 VAL
+      Echo "many"
+    Else
+      Echo "few"
+    EndIf
+
+----------------------------------------------------------------------------
+INFO                                                      - disk information
+
+  Template:  Info DEVICE
+
+  Shows the drives with size, used and free space and the volume name.
+  Floppies are shown when asked for (INFO DF0:).
+
+  Examples:
+    Info
+    Info A:
+
+----------------------------------------------------------------------------
+INSTALL                               - check or switch off floppy boot code
+
+  Template:  Install DRIVE/A,NOBOOT/S,CHECK/S,FFS/S
+
+  CHECK reports whether a disk's boot sector is executable (boot code - or a
+  boot sector virus). Without CHECK, switches executable boot code on a
+  floppy off, which removes such a virus.
+
+  On MiNT: Atari disks need no boot code, so unlike the MeagRE's INSTALL it
+  never writes any.
+
+  Examples:
+    Install DF0: CHECK
+    Install DF0:
+
+----------------------------------------------------------------------------
+IPREFS                                             - (nothing to do on MiNT)
+
+  Template:  IPrefs (no arguments)
+
+  Accepted so that MeagRE start-up scripts run; does nothing on MiNT.
+
+----------------------------------------------------------------------------
+JOBS                                                  - list background jobs
+
+  Template:  Jobs OPT/F
+
+  Lists the background jobs (started with RUN, or stopped with ^Z). -l adds
+  process numbers.
+
+  On MiNT: Not an MeagREDOS command.
+
+  Examples:
+    Jobs
+
+----------------------------------------------------------------------------
+JOIN                                                   - join files into one
+
+  Template:  Join FILE/M/A,AS=TO/K/A
+
+  Joins files into one file AS. Patterns are allowed.
+
+  Examples:
+    Join part1 part2 part3 AS whole
+
+----------------------------------------------------------------------------
+LAB                                                         - label for SKIP
+
+  Template:  Lab LABEL
+
+  Marks a place in a script for SKIP.
+
+----------------------------------------------------------------------------
+LIST                                               - list files with details
+
+  Template:  List DIR/M,P=PAT/K,KEYS/S,DATES/S,NODATES/S,TO/K,SUB/K,SINCE/K,
+                  UPTO/K,QUICK/S,BLOCK/S,NOHEAD/S,FILES/S,DIRS/S,LFORMAT/K,
+                  ALL/S
+
+  Lists files with their size, protection bits, date and time, and file
+  notes. DIR may be directories, files or patterns. P/PAT shows only names
+  matching a pattern, SUB names containing a text, SINCE and UPTO limit the
+  dates, FILES and DIRS the kind. ALL lists sub-directories too. QUICK lists
+  names only, NOHEAD leaves out the header and footer, DATES shows dates as
+  dd-mmm-yy instead of Today/Yesterday/weekday, NODATES leaves them out,
+  BLOCK shows sizes in blocks, KEYS the file numbers. TO writes to a file.
+  LFORMAT gives the format of each line: %N name, %L length, %D date, %T
+  time, %A protection, %C comment, %B blocks, %K key, %P directory, %F full
+  name, %E extension, %M name without extension.
+
+  Examples:
+    List
+    List #?.c SINCE yesterday
+    List WORK: ALL FILES
+    List LFORMAT="Copy %N TO RAM:"  >RAM:script
+
+----------------------------------------------------------------------------
+LOADWB                                   - (the GEM desktop is always there)
+
+  Template:  LoadWB DEBUG/S,DELAY/S,CLEANUP/S,NEWPATH/S
+
+  Accepted so that MeagRE start-up scripts run: the GEM desktop is always
+  there.
+
+----------------------------------------------------------------------------
+LOCK                                               - (not available on MiNT)
+
+  Template:  Lock DRIVE/A,ON/S,OFF/S,PASSKEY
+
+  Not available: MiNT has no software write protection for drives.
+
+----------------------------------------------------------------------------
+MAKEDIR                                                   - make directories
+
+  Template:  MakeDir NAME/M/A,ALL/S
+
+  Makes directories. ALL also makes the missing parents.
+
+  Examples:
+    MakeDir WORK:new
+    MakeDir a/b/c ALL
+
+----------------------------------------------------------------------------
+MAKELINK                                                       - make a link
+
+  Template:  MakeLink FROM/A,TO/A,HARD/S,SOFT/S,FORCE/S
+
+  Makes FROM a link to TO: a symbolic (soft) link, or a hard link with HARD.
+  FORCE allows hard links to directories.
+
+  On MiNT: Only MiNT file systems such as ext2 or minixfs have links; TOS
+  (FAT) drives don't.
+
+  Examples:
+    MakeLink current TO version2
+
+----------------------------------------------------------------------------
+MD5SUM                                                       - MD5 checksums
+
+  Template:  MD5Sum FILE/M/A
+
+  Prints the MD5 checksum of each file.
+
+  Examples:
+    MD5Sum archive.tgz
+
+----------------------------------------------------------------------------
+MOUNT                                                         - list devices
+
+  Template:  Mount DEVICE/M,FROM/K
+
+  Without arguments, lists the drives. Mounting devices is done by MiNT
+  itself, so MOUNT can't add any.
+
+  Examples:
+    Mount
+
+----------------------------------------------------------------------------
+MOVE                                       - move files (also across drives)
+
+  Template:  Move FROM/M/A,TO/A,QUIET/S
+
+  Moves files or directories into TO - also to another drive (copying and
+  deleting).
+
+  Examples:
+    Move #?.txt TO WORK:docs
+
+----------------------------------------------------------------------------
+NEWCLI                                       - open a new shell (MSTerm tab)
+
+  Template:  NewCLI WINDOW,FROM
+
+  Opens a new shell in a new MSTerm tab.
+
+  Examples:
+    NewCLI
+
+----------------------------------------------------------------------------
+NEWSHELL                                     - open a new shell (MSTerm tab)
+
+  Template:  NewShell WINDOW,FROM
+
+  Opens a new shell in a new MSTerm tab.
+
+  Examples:
+    NewShell
+
+----------------------------------------------------------------------------
+PATH                                               - the command search path
+
+  Template:  Path PATH/M,ADD/S,SHOW/S,RESET/S,REMOVE/S,QUIET/S,HEAD/S
+
+  Shows or changes the command search path ($PATH). Directories given are
+  added (ADD is optional; HEAD puts them first); REMOVE takes them away;
+  RESET starts again with the given ones, or with the path the shell started
+  with. SHOW lists the path.
+
+  On MiNT: The Unix commands (ls, grep, top ...) are not on ASH's path: run
+  them as UNIX:ls, or add them all with PATH UNIX: ADD. ASHUNIX=1 in
+  MSTERM.INF (Unix commands in ASH, in MSTerm's Environment dialog) keeps
+  them on the path from the start.
+
+  Examples:
+    Path
+    Path WORK:bin ADD
+    Path UNIX: ADD
+    Path WORK:bin REMOVE
+
+----------------------------------------------------------------------------
+PATHPART                                               - split or join paths
+
+  Template:  PathPart DIR/S,FILE/S,ADD/S,PATH/A/M
+
+  DIR prints the directory part of PATH, FILE the last part; ADD joins the
+  PATH parts into one path.
+
+  Examples:
+    PathPart DIR WORK:src/main.c
+    PathPart FILE WORK:src/main.c
+    PathPart ADD WORK:src main.c
+
+----------------------------------------------------------------------------
+POPCD                                - back to the directory saved by PUSHCD
+
+  Template:  PopCD (no arguments)
+
+  Goes back to the directory saved by PUSHCD.
+
+----------------------------------------------------------------------------
+PROMPT                                           - set the prompt (%N %S %R)
+
+  Template:  Prompt PROMPT
+
+  Sets the prompt. %N is the CLI number, %S the current directory, %R the
+  last return code. Without an argument, the default "%N.%S> ".
+
+  Examples:
+    Prompt "%N.%S> "
+    Prompt "%R %S> "
+
+----------------------------------------------------------------------------
+PROTECT                                                - set protection bits
+
+  Template:  Protect FILE/A,FLAGS,ADD/S,SUB/S,ALL/S,QUIET/S
+
+  Sets protection bits: h (hidden), s (script), p (pure), a (archived), r
+  (readable), w (writable), e (executable), d (deletable). FLAGS on its own
+  sets exactly those bits; ADD or a leading + adds them, SUB or - removes
+  them. ALL works through directories.
+
+  On MiNT: r, w and e map to the file's permissions, h and a to the TOS
+  hidden and archive attributes; d follows w (a writable file can be
+  deleted). s and p are not stored.
+
+  Examples:
+    Protect secret.txt rwd
+    Protect tool +e
+    Protect #?.bak -wd
+
+----------------------------------------------------------------------------
+PUSHCD                                - save the directory and change to DIR
+
+  Template:  PushCD DIR
+
+  Saves the current directory on a stack and changes to DIR. POPCD comes
+  back, SWAPCD swaps.
+
+  Examples:
+    PushCD RAM:
+    PopCD
+
+----------------------------------------------------------------------------
+QUIT                                                        - leave a script
+
+  Template:  Quit RC/N
+
+  Ends a script with return code RC.
+
+  Examples:
+    Quit 20
+
+----------------------------------------------------------------------------
+REBOOT                                                - restart the computer
+
+  Template:  Reboot COLD/S,FORCE/S
+
+  Restarts the computer, after asking. COLD clears memory (a cold start);
+  FORCE doesn't ask.
+
+  Examples:
+    Reboot
+
+----------------------------------------------------------------------------
+RELABEL                                                      - rename a disk
+
+  Template:  Relabel DRIVE/A,NAME/A
+
+  Changes the volume name of a disk.
+
+  Examples:
+    Relabel DF0: Backup
+
+----------------------------------------------------------------------------
+RENAME                                                        - rename files
+
+  Template:  Rename FROM/A/M,TO=AS/A,QUIET/S
+
+  Renames a file or directory, or moves files into a directory on the same
+  drive.
+
+  On MiNT: MOVE also moves to other drives.
+
+  Examples:
+    Rename old.txt AS new.txt
+    Rename #?.c TO src
+
+----------------------------------------------------------------------------
+REQUESTCHOICE                                         - ask with a GEM alert
+
+  Template:  RequestChoice TITLE/A,BODY/A,GADGETS/M,PUBSCREEN/K
+
+  Shows a GEM alert with BODY and up to three buttons (GADGETS, also given
+  as "Yes|No") and prints the choice: 1 for the leftmost button, 2 for the
+  next, and 0 for the rightmost.
+
+  On MiNT: GEM alerts hold five lines of about 30 characters and buttons of
+  10.
+
+  Examples:
+    RequestChoice "Backup" "Copy everything now?" Yes No
+    Set r `RequestChoice "Q" "Go on?" "Yes|No"`
+
+----------------------------------------------------------------------------
+REQUESTFILE                                              - GEM file selector
+
+  Template:  RequestFile DRAWER,FILE/K,PATTERN/K,TITLE/K,POSITIVE/K,
+                         NEGATIVE/K,ACCEPTPATTERN/K,REJECTPATTERN/K,
+                         SAVEMODE/S,MULTISELECT/S,DRAWERSONLY/S,NOICONS/S,
+                         PUBSCREEN/K,INITIALVOLUME/K
+
+  Shows the GEM file selector and prints the chosen file (in quotes). DRAWER
+  is the starting directory, FILE the starting name, PATTERN the files
+  shown, TITLE the title. DRAWERSONLY prints only the directory. Return code
+  5 if cancelled.
+
+  On MiNT: MULTISELECT is not possible with the GEM file selector.
+
+  Examples:
+    RequestFile DRAWER WORK: PATTERN #?.txt TITLE "Pick a file"
+
+----------------------------------------------------------------------------
+REQUESTSTRING                                       - ask for a line of text
+
+  Template:  RequestString BODY/A,TITLE/K,TEXT=STRING/K,PUBSCREEN/K
+
+  Asks for a line of text in a GEM dialog and prints it. TITLE is the title,
+  TEXT the starting text. Return code 5 if cancelled.
+
+  Examples:
+    Set name `RequestString "Your name?"`
+
+----------------------------------------------------------------------------
+RESIDENT                                     - list or add resident commands
+
+  Template:  Resident NAME,FILE,REMOVE/S,ADD/S,REPLACE/S,PURE=FORCE/S,
+                      SYSTEM/S
+
+  Without arguments, lists the resident (built-in) commands. NAME FILE ADD
+  makes NAME run FILE without a path search; REMOVE takes it away again.
+
+  On MiNT: All MeagREDOS commands are built into msh, so they are always
+  "resident".
+
+  Examples:
+    Resident
+    Resident gcc C:GNU/BIN/GCC.TTP ADD
+
+----------------------------------------------------------------------------
+RUN                                        - run a command in the background
+
+  Template:  Run COMMAND/F
+
+  Runs a command in the background and prints [CLI n] with its process
+  number. Built-in commands run in a new msh.
+
+  On MiNT: GEM programs started with RUN are protected from job control so
+  they can't freeze GEM.
+
+  Examples:
+    Run Copy WORK: TO A: ALL
+    Run xload.prg
+
+----------------------------------------------------------------------------
+SEARCH                                               - search files for text
+
+  Template:  Search FROM/M,SEARCH/A,ALL/S,NONUM/S,QUIET/S,QUICK/S,FILE/S,
+                    PATTERN/S
+
+  Searches files (default: the current directory) for a text and prints the
+  matching lines with their numbers. ALL searches sub-directories, NONUM
+  leaves out the line numbers, QUIET prints only the names of matching
+  files, FILE searches the file names instead, PATTERN treats SEARCH as a
+  pattern. Return code 5 if nothing was found.
+
+  Examples:
+    Search #?.c printf
+    Search WORK: "TODO" ALL
+    Search WORK: #?.txt FILE PATTERN ALL
+
+----------------------------------------------------------------------------
+RX                                              - run a STREX (ARexx) script
+
+  Template:  RX NAME/A,ARGS/F
+
+  Runs a STREX script: STREX is the Atari's ARexx, and RX its command for
+  running scripts, as on the Amiga. NAME is the script (.REX is added if
+  needed), ARGS the rest of the line, passed to it. The return code is the
+  script's. RX must be on the path, or in the folder named by the variable
+  STREX. Scripts can drive MSTerm through its port, MSHELL.1: open tabs and
+  windows, type into them, run commands and read the screen.
+
+  On MiNT: Runs STREX's RX.TTP; MSTerm's STREX commands are listed in
+  DOC/STREX.TXT.
+
+  Examples:
+    RX hello
+    RX WORK:build.rex all
+    SetEnv STREX C:\STREX
+
+----------------------------------------------------------------------------
+SELFTEST                              - check that ASH works (UNIX:selftest)
+
+  Template:  SelfTest ALL/S,PERF/S
+
+  Checks that ASH works: runs MSHELL's selftest with ASH's own tests, in a
+  scratch folder of its own, and shows ok or FAIL for each; the results also
+  go to SELFTEST.LOG in the current directory. ALL runs the tests of every
+  shell and command, PERF times how fast things start instead.
+
+  On MiNT: Runs UNIX:selftest; VSH, CPM and DOS have a SELFTEST command too.
+
+  Examples:
+    SelfTest
+    SelfTest ALL
+    SelfTest PERF
+
+----------------------------------------------------------------------------
+SET                                            - set or list local variables
+
+  Template:  Set NAME,STRING/F
+
+  Sets a local variable, used as $NAME. With NAME only, sets it to an empty
+  text; without arguments, lists the local variables. Built-in variables:
+  $RC (last return code), $Result2 (last error number), $Process (CLI
+  number), $Kickstart (system version).
+
+  Examples:
+    Set count 1
+    Echo "count is $count"
+    Set
+
+----------------------------------------------------------------------------
+SETCLOCK                                                    - hardware clock
+
+  Template:  SetClock LOAD/S,SAVE/S,RESET/S
+
+  LOAD sets the system time from the hardware clock; SAVE (or RESET) writes
+  the system time to it.
+
+  Examples:
+    SetClock SAVE
+
+----------------------------------------------------------------------------
+SETDATE                                                  - set a file's date
+
+  Template:  SetDate FILE/A,DATE,TIME,ALL/S
+
+  Sets the date of files (default: now). ALL works through directories.
+
+  Examples:
+    SetDate #?.c
+    SetDate notes.txt 01-Jan-26 12:00
+
+----------------------------------------------------------------------------
+SETENV                                        - set or list global variables
+
+  Template:  SetEnv NAME,SAVE/S,STRING/F
+
+  Sets a global variable: it goes into the environment of programs started
+  from now on and into ENV:, so other shells see it. Without arguments,
+  lists the environment. SAVE is accepted (ENV: is already kept on disk).
+
+  Examples:
+    SetEnv EDITOR vi
+    SetEnv
+
+----------------------------------------------------------------------------
+SETFONT                                           - (use MSTerm's View menu)
+
+  Template:  SetFont NAME,SIZE/N,SCALE/S,PROP/S,ITALIC/S,BOLD/S,UNDERLINE/S
+
+  Not available: choose the font in MSTerm's View menu.
+
+----------------------------------------------------------------------------
+SETKEYBOARD                                        - (not available on MiNT)
+
+  Template:  SetKeyboard KEYMAP/A
+
+  Not available: the keyboard layout comes from TOS or the desktop.
+
+----------------------------------------------------------------------------
+SETPATCH                                           - (nothing to do on MiNT)
+
+  Template:  SetPatch QUIET/S,NOCACHE/S,REVERSE/S,SKIPROMUPDATES/M
+
+  Accepted so that MeagRE start-up scripts run; does nothing on MiNT.
+
+----------------------------------------------------------------------------
+SKIP                                             - jump to a LAB in a script
+
+  Template:  Skip LABEL,BACK/S
+
+  In a script, continues after LAB LABEL further down (or from the start
+  with BACK). Without a label, continues after the next ENDSKIP. Open IF
+  blocks are left.
+
+  Examples:
+    Skip done
+    Echo "not shown"
+    Lab done
+
+----------------------------------------------------------------------------
+SORT                                              - sort the lines of a file
+
+  Template:  Sort FROM/A,TO/A,COLSTART/K/N,CASE/S,NUMERIC/S
+
+  Sorts the lines of FROM into TO, without regard to case unless CASE is
+  given. COLSTART n sorts on the text from column n; NUMERIC sorts numbers
+  by value.
+
+  On MiNT: The Unix sort program is still there under its full name when you
+  need a filter.
+
+  Examples:
+    Sort names TO names.sorted
+    Sort scores TO top NUMERIC
+
+----------------------------------------------------------------------------
+STACK                                           - show or set the stack size
+
+  Template:  Stack SIZE/N
+
+  Shows or sets the stack size. MiNT programs have their stack size built
+  in, so the value is only remembered, for scripts that set it.
+
+  Examples:
+    Stack 20000
+
+----------------------------------------------------------------------------
+STATUS                                                      - list processes
+
+  Template:  Status PROCESS/N,FULL/S,TCB/S,CLI=ALL/S,COM=COMMAND/K
+
+  Lists the processes with their numbers and names. PROCESS shows one;
+  COM=name prints the numbers of processes with that name (return code 5 if
+  none); FULL adds priority and memory.
+
+  On MiNT: For a continuously updated view, UNIX:top.
+
+  Examples:
+    Status
+    Status FULL
+    Status COM=xload
+
+----------------------------------------------------------------------------
+SWAPCD                                      - swap with the PUSHCD directory
+
+  Template:  SwapCD (no arguments)
+
+  Swaps the current directory with the one saved by PUSHCD.
+
+----------------------------------------------------------------------------
+TAR                                                - tar archives (UNIX:tar)
+
+  Template:  Tar ARCHIVE/A,FILES/M,CREATE/S,LIST/S,EXTRACT/S,TO/K,GZIP=Z/S,
+                 VERBOSE/S,QUIET/S,KEEP/S,EXCLUDE/K
+
+  Works with tar archives. CREATE packs FILES (files, directories with
+  everything in them, or patterns) into ARCHIVE; LIST (the default) shows
+  what is in it; EXTRACT unpacks it, into the directory TO if given, or only
+  the members named in FILES. GZIP (Z) packs or unpacks with gzip as well,
+  which is automatic for names ending .gz or .tgz. VERBOSE lists more, QUIET
+  less; KEEP doesn't overwrite files when unpacking; EXCLUDE leaves out
+  names matching a pattern when packing.
+
+  On MiNT: Runs UNIX:tar, the Unix tar command.
+
+  Examples:
+    Tar WORK:backup.tar #?.c src CREATE
+    Tar backup.tgz LIST
+    Tar backup.tgz EXTRACT TO RAM:
+
+----------------------------------------------------------------------------
+TEE                                         - copy input to output and files
+
+  Template:  Tee FILE/M,APPEND/S
+
+  Copies the standard input to the standard output and to the files given
+  (APPEND adds to them).
+
+  Examples:
+    List | Tee RAM:list.txt
+
+----------------------------------------------------------------------------
+TUTORIAL                           - a step-by-step tour of ASH, safe to try
+
+  Template:  Tutorial STEP/N
+
+  A step-by-step tour of ASH that is safe to try. Each step explains
+  something and asks for one command, which is run in a practice folder of
+  its own (made for the tutorial, with a few small files, and removed at the
+  end); anything else typed is not run, so nothing of yours can be changed.
+  Type skip to leave a step out, back to go back, quit to stop. STEP starts
+  at that step.
+
+  On MiNT: Runs UNIX:tutorial, which has tours of MSH, VSH and CPM too.
+
+  Examples:
+    Tutorial
+    Tutorial 10
+
+----------------------------------------------------------------------------
+TYPE                                            - show the contents of files
+
+  Template:  Type FROM/A/M,TO/K,OPT/K,HEX/S,NUMBER/S
+
+  Shows the contents of files. HEX (OPT H) shows a hex dump, NUMBER (OPT N)
+  numbers the lines. TO writes to a file.
+
+  Examples:
+    Type readme.txt
+    Type prog.ttp HEX
+
+----------------------------------------------------------------------------
+UNALIAS                                                    - remove an alias
+
+  Template:  UnAlias NAME
+
+  Removes an alias.
+
+  Examples:
+    UnAlias ll
+
+----------------------------------------------------------------------------
+UNSET                                              - remove a local variable
+
+  Template:  UnSet NAME
+
+  Removes a local variable.
+
+  Examples:
+    UnSet count
+
+----------------------------------------------------------------------------
+UNSETENV                                          - remove a global variable
+
+  Template:  UnSetEnv NAME,SAVE/S
+
+  Removes a global variable.
+
+  Examples:
+    UnSetEnv EDITOR
+
+----------------------------------------------------------------------------
+UNZIP                      - list, test or unpack a zip archive (UNIX:unzip)
+
+  Template:  UnZip ARCHIVE/A,FILES/M,TO/K,LIST/S,VERBOSE/S,TEST/S,PRINT/S,
+                   OVERWRITE/S,NEVER/S,NOPATHS/S,QUIET/S,EXCLUDE/K
+
+  Lists, tests or unpacks a zip archive (default: unpack into the current
+  directory, or TO). LIST and VERBOSE show the contents, TEST checks it,
+  PRINT writes members to the screen. FILES picks members. OVERWRITE
+  replaces files without asking, NEVER never replaces them, NOPATHS unpacks
+  without the directories, QUIET says less, EXCLUDE leaves out members
+  matching a pattern.
+
+  On MiNT: Runs UNIX:unzip, the Unix unzip command.
+
+  Examples:
+    UnZip WORK:docs.zip LIST
+    UnZip docs.zip TO RAM:docs
+    UnZip docs.zip readme.txt PRINT
+
+----------------------------------------------------------------------------
+UPTIME                                       - time since the system started
+
+  Template:  Uptime (no arguments)
+
+  Shows how long the system has been running.
+
+  Examples:
+    Uptime
+
+----------------------------------------------------------------------------
+VERSION                                                - version information
+
+  Template:  Version NAME,VERSION/N,REVISION/N,FILE/S,INTERNAL/S,RES/S,
+                     FULL/S,UNIT/N
+
+  Without arguments, shows the MiNT and TOS versions. With NAME, shows the
+  version of a command or program (from its $VER: string). VERSION and
+  REVISION make it a test: return code 5 if the program is older.
+
+  Examples:
+    Version
+    Version List
+    Version C:APPS/MSHELL/BIN/LESS.TTP
+
+----------------------------------------------------------------------------
+WAIT                                     - wait some seconds or until a time
+
+  Template:  Wait TIME/N,SEC=SECS/S,MIN=MINS/S,UNTIL/K
+
+  Waits TIME seconds (or minutes with MIN), or UNTIL a time of day (HH:MM).
+  ^C stops it.
+
+  Examples:
+    Wait 5
+    Wait 2 MIN
+    Wait UNTIL 18:00
+
+----------------------------------------------------------------------------
+WBRUN                                      - start a program through the AES
+
+  Template:  WBRun PROG/A,ARGS/M
+
+  Hands a program to the AES to start on its own, as a double click on the
+  desktop would.
+
+  On MiNT: The same as msh's open.
+
+  Examples:
+    WBRun C:GAMES/TETRIS.PRG
+
+----------------------------------------------------------------------------
+WHICH                                           - where a command comes from
+
+  Template:  Which FILE/A,NORES/S,RES/S,ALL/S
+
+  Shows where a command comes from: INTERNAL (part of the shell), RES (a
+  built-in resident command) or the program file. ALL shows every match; RES
+  and NORES look only at resident commands or only at files.
+
+  Examples:
+    Which List
+    Which grep
+
+----------------------------------------------------------------------------
+WHY                                            - why the last command failed
+
+  Template:  Why (no arguments)
+
+  Explains why the last command failed.
+
+  Examples:
+    Why
+
+----------------------------------------------------------------------------
+ZIP                                  - add files to a zip archive (UNIX:zip)
+
+  Template:  Zip ARCHIVE/A,FILES/M/A,ALL/S,QUIET/S,DELETE/S,NOPATHS/S,
+                 LEVEL/K/N,EXCLUDE/K
+
+  Adds FILES (or patterns) to a zip archive, making it if needed; .zip is
+  added to the name if it has none. ALL includes directories with everything
+  in them, NOPATHS stores names without their directories, LEVEL 0-9 chooses
+  the packing (0 stores only), DELETE takes the named members out of the
+  archive instead, QUIET says nothing, EXCLUDE leaves out names matching a
+  pattern.
+
+  On MiNT: Runs UNIX:zip, the Unix zip command.
+
+  Examples:
+    Zip WORK:docs.zip #?.txt
+    Zip backup.zip WORK:src ALL
+    Zip backup.zip old.txt DELETE
+
+
+============================================================================
+4  QUICK REFERENCE
+============================================================================
+
+    Dir  List  List #?.c            list a directory
+    CD DIR  CD /  CD :  DIR         change directory (implied CD)
+    Copy A TO B [ALL]               copy (ALL: with everything inside)
+    Rename A TO B   Delete A [ALL]  rename / delete
+    MakeDir D                       make a directory
+    Type F [NUMBER] [HEX]           show a file
+    Search FILES TEXT               search
+    Assign N: DIR   Assign N:       give / remove a device name
+    Set N V  SetEnv N V  Echo $N    variables (local / global)
+    Alias N STRING                  aliases (in S:Shell-Startup)
+    Run CMD  Status  Break N        background, processes, ^C
+    If WARN ... Else ... EndIf      scripts (Execute FILE or FILE)
+    Path UNIX: ADD                  the Unix commands by their names
+    CMD ?  Help  Tutorial           template, commands, tour
+    man a CMD                       a command's manual page

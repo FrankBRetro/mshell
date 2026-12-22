@@ -1,0 +1,20 @@
+.TH GZIP A "December 2026" "ash 2.0" "MeagREDOS commands"
+.SH NAME
+GZip \- pack files as .gz (UNIX:gzip)
+.SH TEMPLATE
+.B GZip
+FILES/M/A,TO/K,DECOMPRESS=D/S,KEEP/S,FORCE/S,TEST/S,LIST/S,QUIET/S,VERBOSE/S,BEST/S,FAST/S,LEVEL/K/N
+.SH DESCRIPTION
+Packs files with gzip; each file becomes file.gz. DECOMPRESS (D) unpacks instead, KEEP keeps the original, FORCE overwrites, TEST checks packed files, LIST shows their sizes, BEST and FAST or LEVEL 1\-9 choose the packing. TO writes the packed data to that file instead (all files one after another). Patterns are allowed.
+.PP
+GZip is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBGZip ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+Runs UNIX:gzip, the Unix gzip command.
+.SH EXAMPLE
+.nf
+GZip #?.txt
+GZip big.log BEST KEEP
+GZip report.txt TO RAM:report.gz
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

@@ -4,17 +4,38 @@ selftest \- check that every MSHELL command starts and works
 .SH SYNOPSIS
 .B selftest
 [\fB\-kv\fR] [\fB\-l\fR \fIlogfile\fR] [\fIcommand\fR...]
+.br
+.B selftest \-d
+|
+.B \-p
 .SH DESCRIPTION
 .B selftest
 runs each MSHELL command once or twice with simple arguments, in a
 scratch folder with a few small files, and checks its exit code, a piece
 of its output and any file it should make or remove.  It also runs
-\fBmsh\fR and \fBash\fR with \fB\-c\fR: a builtin, an external command,
-a pipeline and a redirection.  Each test prints \fBok\fR or \fBFAIL\fR
+all five shells, so one run from any shell checks them all:
+\fBmsh\fR with \fB\-c\fR (a builtin, an external command, a pipeline,
+a redirection), \fBash\fR (MeagREDOS commands, \fBUNIX:\fR, \fBTar\fR,
+\fBZip\fR, \fBUnZip\fR, \fBGZip\fR, \fBGUnZip\fR) and \fBvsh\fR
+(DCL verbs and qualifiers, file specifications, symbols and lexical
+functions, the archivers, and two command procedures with GOTO, GOSUB,
+block IF, CREATE data, OPEN/READ, continuation lines and ON ERROR)
+\fBcpm\fR (DIR, TYPE, PIP with joining and verify, REN, ERA, STAT,
+USER, DUMP, SUBMIT and a .SUB file run by name, with A: the scratch
+folder and B: its folder d) and \fBdos\fR (DIR, TYPE, COPY, REN, DEL,
+FIND, SORT, pipes, redirection, TREE and a batch file with IF, GOTO
+and FOR).  Last, \fBtutorial \-t\fR checks that every
+step of the five tutorials still runs.
+The shells' Unix-commands setting (ASH_UNIX) is ignored, so they are
+tested as installed.  Each test prints \fBok\fR or \fBFAIL\fR
 with the reason and the first lines of the output; a summary follows.
 .PP
 With command names, only those commands' tests run
-(\fBselftest ls msh\fR).
+(\fBselftest ls msh\fR); \fBall\fR runs every test; a shell's name also picks its tutorial check.
+Each shell starts its own tests with a command of its own:
+\fBSelfTest\fR in ASH, \fBSELFTEST\fR in VSH, CPM and DOS (with
+\fBALL\fR, \fB/ALL\fR for everything, and \fBPERF\fR, \fB/P\fR,
+\fB/PERFORMANCE\fR for \fB\-p\fR); from MSH, \fBselftest msh\fR.
 .PP
 The scratch folder is \fBSTEST.TMP\fR in \fB$TMPDIR\fR, \fB$TMP\fR,
 \fB$TEMP\fR or the current folder, and is removed afterwards.
@@ -34,6 +55,14 @@ keep the scratch folder, to look at what the commands made
 .B \-v
 show the output of every test, not only of the failed ones
 .TP
+.B \-d
+only log how selftest sees its standard handles (diagnosis of output
+problems)
+.TP
+.B \-p
+only time the library calls every command relies on (stat, time,
+mktime, Fxattr ...), to find what is slow on a machine
+.TP
 \fB\-l\fR \fIlogfile\fR
 log to this file instead; \fB\-l \-\fR for no log
 .SH EXIT STATUS
@@ -51,4 +80,7 @@ exit code 1, which is what the test expects.  \fBless\fR, \fBman\fR and
 \fBtop\fR write plainly when their output isn't a terminal.
 .SH SEE ALSO
 .BR msh (1),
-.BR ash (1)
+.BR ash (1),
+.BR vsh (1),
+.BR cpm (1),
+.BR tutorial (1)

@@ -1,4 +1,4 @@
-.TH RELABEL A "November 2026" "ash 1.2" "MeagREDOS commands"
+.TH RELABEL A "December 2026" "ash 2.0" "MeagREDOS commands"
 .SH NAME
 Relabel \- rename a disk
 .SH TEMPLATE

@@ -1,0 +1,423 @@
+============================================================================
+                        MSHELL CPM - The cp/m shell
+                  MShell 2.0 for MiNT, MultiTOS and MagiC
+             Copyright (c) 2026 Francis C Bullen - MIT License
+============================================================================
+
+
+CONTENTS
+
+  1.  Getting started
+  2.  The CPM shell in detail
+  3.  Command reference
+  4.  Quick reference
+
+
+============================================================================
+1  GETTING STARTED
+============================================================================
+
+  CPM is a shell in the style of CP/M's console command processor: an A>
+  prompt, drives A: to P:, user areas, and the CP/M 2.2 and CP/M 3 utilities
+  (PIP, STAT, SUBMIT, DUMP ...) built in. It works on Atari files and runs
+  Atari programs; it can't run CP/M-80 (8080 or Z80) programs. Its tabs are
+  amber on black.
+
+A first session
+---------------
+
+    A>DIR                       the files of drive A:, four to a line
+    A>DIR [FULL]                with sizes, records and attributes
+    A>TYPE NOTES.TXT            show a file
+    A>PIP COPY.TXT=NOTES.TXT    copy: destination = source
+    A>PIP B:=*.TXT              copy to drive B:, keeping the names
+    A>REN NEW.TXT=OLD.TXT       rename: new = old
+    A>ERA NEW.TXT               erase
+    A>STAT                      space and sizes
+    A>B:                        make B: the current drive
+    B>USER 3                    user area 3 (prompt 3B>)
+    A>HELP PIP                  a command explained
+    A>TUTORIAL                  a safe, guided tour
+
+Drives and user areas
+---------------------
+
+  CP/M has no folders. Each drive is an Atari folder: CPM\A, CPM\B ... next
+  to CPM.TTP (A: and B: are made at the first start), or any folder given
+  with MOUNT C: C:\WORK or CPM_A ... CPM_P in the environment. User areas 1
+  to 15 are sub-folders 1 to 15 of the drive's folder, made when first used;
+  user area 0 is the folder itself.
+
+Names and options
+-----------------
+
+  Names are 8.3 and upper case, with * and ? as wildcards. Options go in
+  square brackets after the command: DIR [FULL], PIP X=Y[V]. ! puts several
+  commands on one line.
+
+SUBMIT files
+------------
+
+  A .SUB file holds commands, with $1 $2 ... for the words after its name.
+  SUBMIT NAME runs it, as does NAME alone. A:PROFILE.SUB runs when CPM
+  starts.
+
+
+Starting CPM
+------------
+
+  The shells run in MSTerm, the MShell terminal (MSHELL.PRG), in windows and
+  tabs. File > Environment... (Alt-E) chooses the shell a new tab runs: MSH,
+  ASH, VSH, CP/M, DOS or a program of your own, and its settings: PATH,
+  HOME, the start folder and any other variables. View > Custom colours...
+  sets a tab's colours, and View > Shell colours turns them on or off. File
+  > New tab (Alt-T) opens another tab, File > New shell... (Alt-M) a tab or
+  a window of any shell, and every shell can also be started by its name
+  from another one (msh, ash, vsh, cpm, dos).
+
+  CPM is the program CPM.TTP next to MSHELL.PRG. Started with -c "command"
+  it runs that one command and ends; with a script's name it runs the
+  script.
+
+
+Editing the command line
+------------------------
+
+  All five shells share one line editor, so the keys are the same
+  everywhere:
+
+  Left Right    move the cursor (also ^B ^F)
+  Up Down       step through earlier commands (the history)
+  ^A ^E         start / end of the line (also Clr/Home)
+  Backspace Delete
+                delete before / under the cursor
+  ^K ^U ^W      delete to the end / to the start of the line / the word
+                before
+  ^R            search the history: type part of an earlier command; ^R
+                again finds an older one, Return runs it
+  Tab           complete a command or file name; press it twice to see the
+                choices
+  ^L            clear the screen
+  ^C            abandon the line, or interrupt the program that is running
+  ^Z            stop the program that is running and get the prompt back (FG
+                continues it)
+  ^D            on an empty line, leave the shell
+
+  The history is saved when the shell ends and is there again next time.
+
+
+Safe to try
+-----------
+
+  TUTORIAL (tutorial in MSH) walks through the shell step by step in a
+  practice folder of its own, removed at the end, and runs only the commands
+  it asks for, so nothing of yours can be changed. SELFTEST checks CPM
+  (SELFTEST ALL every shell and command).
+
+
+============================================================================
+2  THE CPM SHELL IN DETAIL
+============================================================================
+
+
+Synopsis
+--------
+
+  cpm [-i] [-c commands | file.SUB [parameters]]
+
+Description
+-----------
+
+  CPM.TTP is a command line in the style of the CP/M console command
+  processor (CCP) for MiNT, MultiTOS and MagiC: an A> prompt, drives A: to
+  P:, user areas 0 to 15, and the CCP's commands with the CP/M 2.2 and CP/M
+  3 utilities built in. It works on Atari files and runs Atari programs; it
+  does not run CP/M-80 (8080/Z80) programs. It is a program of its own next
+  to MSH.TTP, ASH.TTP and VSH.TTP and shares their line editor (arrows,
+  history, Tab), job control and program launching. Choose it in MSTerm's
+  File > Environment... dialog (Shell: CP/M), or set PERSONALITY=cpm in
+  MSTERM.INF; its tabs are amber on black.
+
+  HELP lists the commands, HELP command describes one and HELP DRIVES the
+  drives.
+
+Drives and user areas
+---------------------
+
+  CP/M has no folders. Each drive is a folder on the Atari: by default
+  CPM\A, CPM\B ... next to CPM.TTP (A: and B: are made at the first start;
+  make CPM\C and so on for more), or any folder given with MOUNT or with
+  CPM_A=folder ... CPM_P in the environment (MSTerm's Environment dialog,
+  Extra). CPM_ROOT moves the folder holding A, B ...
+
+  User area 0 is the drive's folder itself; user areas 1 to 15 are its
+  sub-folders 1 to 15, made when first used. The prompt shows both: A> is A:
+  user 0, 3B> is B: user 3. d: alone changes drive, USER n the user area.
+
+  File names are CP/M ones: d:name.typ, upper case, with the wildcards *
+  (the rest of the name or type) and ? (one character); *.* is every file.
+  System files are those with the hidden or system attribute.
+
+Programs
+--------
+
+  Any other word is a program (a "transient"). CPM looks for name.PRG, .TTP,
+  .TOS, .APP, .GTP or .SUB in the current user area, then user 0, of each
+  drive in the SETDEF path (B:NAME: only drive B:), then on the Atari's
+  PATH. A .COM file is a CP/M-80 program and is not run.
+
+  In a program's arguments a CP/M file name with a drive, B:LETTER.TXT,
+  becomes the file's Atari path; other words go as they are (programs start
+  in the current drive and user area's folder, so plain names work).
+
+  The Unix commands (ls, grep ...) are off the path unless MSTerm's Unix
+  commands in ASH, VSH, CP/M, DOS is on (ASH_UNIX=1); MOUNT P:
+  C:\APPS\MSHELL\BIN reaches them as P:LS.
+
+  Several commands can go on one line separated by !, as in CP/M 3:
+  B:!DIR!A:.
+
+Files
+-----
+
+  A:PROFILE.SUB
+          run when CPM starts, from A: user 0, as CP/M 3 does (a sample with
+          comments is installed in CPM\A).
+
+  CPM.HIS the command history, in $HOME or next to CPM.TTP.
+
+Environment
+-----------
+
+  CPM_ROOT
+          the folder holding the drive folders A, B ... (default CPM next to
+          CPM.TTP).
+
+  CPM_A ... CPM_P
+          a drive's own folder.
+
+  CPM_LST the file or device for LST: (default u:/dev/prn).
+
+  ASH_UNIX
+          1: the Unix commands on the path.
+
+
+============================================================================
+3  COMMAND REFERENCE
+============================================================================
+
+  The commands built into CPM. [options] go in square brackets; d: is a
+  drive, afn an ambiguous (wildcard) file name. HELP command shows the same
+  in the shell. A name that is not a command runs a .SUB file or an Atari
+  program of that name.
+
+----------------------------------------------------------------------------
+CLS
+
+  CLS [KEEP]
+
+  Not CP/M: clears the screen and MSTerm's scroll-back ([KEEP] keeps the
+  scroll-back).
+
+----------------------------------------------------------------------------
+CLEAR
+
+  CLEAR [KEEP]
+
+  The same as CLS.
+
+----------------------------------------------------------------------------
+DIR
+
+  DIR [d:][afn] [FULL|SIZE|SYS|USER=n]
+
+  Lists files: CP/M 2.2 style, four to a line; [SIZE] with their sizes,
+  [FULL] with sizes, records and attributes, [SYS] only system files.
+
+----------------------------------------------------------------------------
+DIRSYS
+
+  DIRSYS [d:][afn]
+
+  Lists the system ($SYS) files.
+
+----------------------------------------------------------------------------
+ERA
+
+  ERA [d:]afn [CONFIRM]
+
+  Erases files; ERA *.* asks first, [CONFIRM] asks for each file.
+
+----------------------------------------------------------------------------
+ERASE
+
+  ERASE [d:]afn [CONFIRM]
+
+  The same as ERA.
+
+----------------------------------------------------------------------------
+REN
+
+  REN [d:]new=old
+
+  Renames a file: REN NEW.TXT=OLD.TXT, or with wildcards REN *.BAK=*.TXT.
+
+----------------------------------------------------------------------------
+RENAME
+
+  RENAME [d:]new=old
+
+  The same as REN.
+
+----------------------------------------------------------------------------
+TYPE
+
+  TYPE [d:]afn [PAGE|NOPAGE]
+
+  Shows text files, up to a ^Z; [PAGE] stops after each screen.
+
+----------------------------------------------------------------------------
+USER
+
+  USER [n]
+
+  Changes the user area (0 to 15): a sub-folder 1 to 15 of the drive's
+  folder.
+
+----------------------------------------------------------------------------
+STAT
+
+  STAT [d:|afn|d:=R/O|afn $R/O|$R/W|$SYS|$DIR|DSK:|USR:|DEV:|VAL:]
+
+  Free space, file sizes and attributes, read-only drives, drive and user
+  statistics.
+
+----------------------------------------------------------------------------
+SHOW
+
+  SHOW [d:] [USERS|DRIVE|LABEL]
+
+  Free space of the drives (CP/M 3), the user areas in use, a drive's
+  details, its folder.
+
+----------------------------------------------------------------------------
+PIP
+
+  PIP dest=src[,src...] [opts]
+
+  Copies and joins files: PIP B:=A:*.TXT, PIP ALL.TXT=A.TXT,B.TXT, PIP
+  CON:=F.TXT, PIP LST:=F.TXT, PIP F.TXT=CON: (end with ^Z). Options: V
+  verify, E echo, N numbers, U/L case, Gn from user n, R system files, W
+  over R/O files. PIP alone gives a * prompt.
+
+----------------------------------------------------------------------------
+SUBMIT
+
+  SUBMIT [d:]file [params]
+
+  Runs the commands in file.SUB, with $1 to $9 for its parameters, $$ for a
+  $ and ^x for a control character. Lines starting ; are comments. A .SUB
+  file also runs by its name alone.
+
+----------------------------------------------------------------------------
+DUMP
+
+  DUMP [d:]afn
+
+  Shows a file in hex and ASCII.
+
+----------------------------------------------------------------------------
+SETDEF
+
+  SETDEF [d:,d:...] [PAGE|NO PAGE|DISPLAY|NO DISPLAY|TEMPORARY=d:]
+
+  Where programs are looked for (up to four drives, * for the current one),
+  paging for TYPE, showing where programs come from.
+
+----------------------------------------------------------------------------
+DATE
+
+  DATE
+
+  Shows the date and time.
+
+----------------------------------------------------------------------------
+ED
+
+  ED [d:]file
+
+  Edits a file (with MSHELL's vi).
+
+----------------------------------------------------------------------------
+MOUNT
+
+  MOUNT [d: [folder|OFF]]
+
+  Not CP/M: which Atari folder is a drive. MOUNT C: C:\WORK makes C: that
+  folder; MOUNT C: OFF removes it; MOUNT alone lists them.
+
+----------------------------------------------------------------------------
+HELP
+
+  HELP [command]
+
+  This list, or more about one command.
+
+----------------------------------------------------------------------------
+TUTORIAL
+
+  TUTORIAL [step]
+
+  A step-by-step tour of CPM that is safe to try: it works in a practice
+  folder of its own, removed at the end, and runs only the commands it asks
+  for.
+
+----------------------------------------------------------------------------
+RX
+
+  RX script [arguments]
+
+  Not CP/M: runs a STREX (ARexx-style) script with STREX's RX (on the PATH,
+  or in the folder STREX names).
+
+----------------------------------------------------------------------------
+SELFTEST
+
+  SELFTEST [ALL] [PERF]
+
+  Not CP/M: checks that CPM works (MSHELL's selftest, CPM's tests; ALL every
+  shell and command, PERF the speed checks). The results go to SELFTEST.LOG
+  here too.
+
+----------------------------------------------------------------------------
+EXIT
+
+  EXIT
+
+  Not CP/M: leaves the shell (^D does too).
+
+----------------------------------------------------------------------------
+BYE
+
+  BYE
+
+  The same as EXIT.
+
+
+============================================================================
+4  QUICK REFERENCE
+============================================================================
+
+    DIR [FULL]  DIR *.TXT           list
+    TYPE F   DUMP F                 show a file / in hex
+    PIP NEW=OLD   PIP B:=*.*        copy
+    PIP NEW=A,B                     join files
+    REN NEW=OLD   ERA F             rename / erase
+    STAT  STAT F $R/O               space, sizes, attributes
+    B:   USER 3                     change drive / user area
+    MOUNT C: C:\WORK                 any Atari folder as a drive
+    SUBMIT F $1 ...   F             run a .SUB file
+    SETDEF                          where programs are looked for
+    A!B                             two commands on one line
+    HELP  HELP CMD  TUTORIAL        help
+    EXIT                            leave

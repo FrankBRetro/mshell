@@ -1,0 +1,20 @@
+.TH RX A "December 2026" "ash 2.0" "MeagREDOS commands"
+.SH NAME
+RX \- run a STREX (ARexx) script
+.SH TEMPLATE
+.B RX
+NAME/A,ARGS/F
+.SH DESCRIPTION
+Runs a STREX script: STREX is the Atari's ARexx, and RX its command for running scripts, as on the Amiga. NAME is the script (.REX is added if needed), ARGS the rest of the line, passed to it. The return code is the script's. RX must be on the path, or in the folder named by the variable STREX. Scripts can drive MSTerm through its port, MSHELL.1: open tabs and windows, type into them, run commands and read the screen.
+.PP
+RX is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBRX ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+Runs STREX's RX.TTP; MSTerm's STREX commands are listed in DOC/STREX.TXT.
+.SH EXAMPLE
+.nf
+RX hello
+RX WORK:build.rex all
+SetEnv STREX C:\eSTREX
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

@@ -1,0 +1,19 @@
+.TH TUTORIAL A "December 2026" "ash 2.0" "MeagREDOS commands"
+.SH NAME
+Tutorial \- a step\-by\-step tour of ASH, safe to try
+.SH TEMPLATE
+.B Tutorial
+STEP/N
+.SH DESCRIPTION
+A step\-by\-step tour of ASH that is safe to try. Each step explains something and asks for one command, which is run in a practice folder of its own (made for the tutorial, with a few small files, and removed at the end); anything else typed is not run, so nothing of yours can be changed. Type skip to leave a step out, back to go back, quit to stop. STEP starts at that step.
+.PP
+Tutorial is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBTutorial ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+Runs UNIX:tutorial, which has tours of MSH, VSH and CPM too.
+.SH EXAMPLE
+.nf
+Tutorial
+Tutorial 10
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

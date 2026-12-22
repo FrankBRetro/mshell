@@ -1,0 +1,20 @@
+.TH UNZIP A "December 2026" "ash 2.0" "MeagREDOS commands"
+.SH NAME
+UnZip \- list, test or unpack a zip archive (UNIX:unzip)
+.SH TEMPLATE
+.B UnZip
+ARCHIVE/A,FILES/M,TO/K,LIST/S,VERBOSE/S,TEST/S,PRINT/S,OVERWRITE/S,NEVER/S,NOPATHS/S,QUIET/S,EXCLUDE/K
+.SH DESCRIPTION
+Lists, tests or unpacks a zip archive (default: unpack into the current directory, or TO). LIST and VERBOSE show the contents, TEST checks it, PRINT writes members to the screen. FILES picks members. OVERWRITE replaces files without asking, NEVER never replaces them, NOPATHS unpacks without the directories, QUIET says less, EXCLUDE leaves out members matching a pattern.
+.PP
+UnZip is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBUnZip ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+Runs UNIX:unzip, the Unix unzip command.
+.SH EXAMPLE
+.nf
+UnZip WORK:docs.zip LIST
+UnZip docs.zip TO RAM:docs
+UnZip docs.zip readme.txt PRINT
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

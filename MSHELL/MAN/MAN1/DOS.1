@@ -1,0 +1,148 @@
+.TH DOS 1 "December 2026" "dos 2.0" "MSHELL"
+.SH NAME
+dos \- a DOS-style shell: DIR, COPY, DEL, batch files
+.SH SYNOPSIS
+.B dos
+[\fB-i\fR] [\fB-c\fR \fIcommand\fR | \fIfile\fB.BAT\fR [\fIparameters\fR]]
+.SH DESCRIPTION
+\fBDOS.TTP\fR is a command line in the style of MS-DOS's COMMAND.COM for
+MiNT, MultiTOS and MagiC: a \fBC:\\>\fR prompt, drive letters, \\ between
+folders, /switches, and the commands of DOS 5 and 6 built in, with
+batch files (\fB.BAT\fR).  It works on Atari files and runs Atari
+programs; it does not run PC programs (.COM and .EXE).  It is a program
+of its own next to MSH.TTP, ASH.TTP, VSH.TTP and CPM.TTP and shares
+their line editor (arrows, history, Tab), job control and program
+launching.  Choose it in MSTerm's \fBFile > Environment...\fR dialog
+(Shell: DOS), or set \fBPERSONALITY=dos\fR in MSTERM.INF; its tabs are
+light grey on black.
+.PP
+Case doesn't matter.  \fBHELP\fR lists the commands and \fBHELP\fR
+\fIcommand\fR describes one; \fBTUTORIAL\fR is a safe guided tour.
+.SH COMMANDS
+.TP
+.BI X :
+make drive X the current one.
+.TP
+\fBDIR\fR [\fIpath\fR][\fIfiles\fR] [\fB/W\fR] [\fB/B\fR] [\fB/S\fR] [\fB/P\fR] [\fB/L\fR] [\fB/A\fR[\fB:\fIattrs\fR]] [\fB/O\fR[\fB:\fIorder\fR]]
+list files in DOS's layout: name, extension, size and date, then the
+totals and the space left.  /W wide, /B bare names, /S sub-folders too,
+/P a screen at a time, /L lower case; /A:D H S R A (\- for not) picks
+by attribute (/A alone: all, hidden too); /O:N E S D G sorts by name,
+extension, size, date, folders first (\- reverses).  \fBDIRCMD\fR holds
+default switches.
+.TP
+\fBCD\fR, \fBCHDIR\fR [\fIdrive\fB:\fR][\fIpath\fR]
+show or change the current folder (\fBCD..\fR and \fBCD\\\fR work).  As
+in DOS, CD to another drive changes that drive's folder, not the drive.
+.TP
+\fBMD\fR, \fBMKDIR\fR \fIpath\fR; \fBRD\fR, \fBRMDIR\fR [\fB/S\fR [\fB/Q\fR]] \fIpath\fR; \fBDELTREE\fR [\fB/Y\fR] \fIpath\fR
+make and remove folders.
+.TP
+\fBCOPY\fR \fIsource\fR [\fB+\fR \fIsource\fR ...] [\fIdestination\fR] [\fB/Y\fR]
+copy files (a wildcard to a folder copies each).  + joins files, as does
+a wildcard to one file.  It asks before overwriting unless /Y, in a batch
+file, or \fBCOPYCMD=/Y\fR.
+.TP
+\fBXCOPY\fR \fIsource\fR [\fIdestination\fR] [\fB/S\fR] [\fB/E\fR] [\fB/Y\fR] [\fB/Q\fR]
+copy files and, with /S, folders (/E empty ones too).
+.TP
+\fBMOVE\fR [\fB/Y\fR] \fIfiles destination\fR
+move files, or rename a folder.
+.TP
+\fBDEL\fR, \fBERASE\fR \fIfiles\fR [\fB/P\fR] [\fB/Q\fR]
+delete files; *.* asks first.  There is no way back.
+.TP
+\fBREN\fR, \fBRENAME\fR \fIfiles newname\fR
+rename, with wildcards: \fBREN *.TXT *.BAK\fR.
+.TP
+\fBTYPE\fR \fIfiles\fR; \fBMORE\fR [\fIfile\fR]
+show text files (MORE a screen at a time; also \fIcommand\fB | MORE\fR).
+.TP
+\fBFIND\fR [\fB/V\fR] [\fB/C\fR] [\fB/N\fR] [\fB/I\fR] \fB"\fIstring\fB"\fR [\fIfiles\fR]
+the lines containing the string (/V not containing it, /C a count, /N
+numbered, /I any case); standard input without files.
+.TP
+\fBSORT\fR [\fB/R\fR] [\fIfile\fR]
+sort lines.
+.TP
+\fBTREE\fR [\fIpath\fR] [\fB/F\fR]
+draw the folders below (/F their files too).
+.TP
+\fBATTRIB\fR [\fB+R\fR|\fB\-R\fR] [\fB+H\fR|\fB\-H\fR] [\fB+S\fR|\fB\-S\fR] [\fB+A\fR|\fB\-A\fR] [\fIfiles\fR]
+show or change attributes.
+.TP
+\fBCLS\fR
+clear the screen and MSTerm's scroll-back.
+.TP
+\fBECHO\fR [\fBON\fR|\fBOFF\fR|\fItext\fR]; \fBECHO.\fR
+show text (ECHO. an empty line), or turn the echoing of batch file lines
+on or off.
+.TP
+\fBSET\fR [\fIname\fB=\fR[\fIvalue\fR]]; \fBPATH\fR [\fIpath\fB;\fR...|\fB;\fR]; \fBPROMPT\fR [\fItext\fR]
+the environment.  %\fIname\fR% uses a variable.  PROMPT codes: $P path,
+$G >, $L <, $B |, $Q =, $N drive, $D date, $T time, $V version, $_ new
+line, $E escape, $$ $.  The default is $P$G.
+.TP
+\fBVER\fR, \fBVOL\fR [\fIdrive\fB:\fR], \fBMEM\fR, \fBDATE\fR [\fImm-dd-yy\fR], \fBTIME\fR [\fIhh:mm\fR[\fB:\fIss\fR]]
+information; DATE and TIME without a value ask for one (Return keeps
+it).
+.TP
+\fBSELFTEST\fR [\fB/ALL\fR] [\fB/P\fR]
+check that DOS works with \fBselftest\fR(1) and DOS's tests (/ALL every
+shell and command, /P the speed checks).
+.TP
+\fBEDIT\fR [\fIfile\fR]
+edit with MSHELL's vi.
+.TP
+\fBEXIT\fR
+leave (or ^D).
+.SH BATCH FILES
+A \fB.BAT\fR file runs by its name.  Each line is shown before it runs
+unless \fBECHO OFF\fR, or \fB@\fR starts the line.  \fB%0\fR is the
+name, \fB%1\fR to \fB%9\fR the words after it, \fB%%\fR a %.
+.TP
+\fB:\fIlabel\fR, \fBGOTO\fR \fIlabel\fR
+\fBGOTO :EOF\fR ends the file.
+.TP
+\fBIF\fR [\fBNOT\fR] \fBERRORLEVEL\fR \fIn\fR | \fBEXIST\fR \fIfile\fR | \fIa\fB==\fIb\fR  \fIcommand\fR
+ERRORLEVEL \fIn\fR holds when the last program's exit code is \fIn\fR or
+more.
+.TP
+\fBFOR %%\fIv\fB IN (\fIset\fB) DO\fR \fIcommand\fR
+for each word of the set (a wildcard: each file); %v at the prompt.
+.TP
+\fBCALL\fR \fIbatchfile\fR, \fBSHIFT\fR, \fBPAUSE\fR, \fBREM\fR
+as in DOS: starting a batch file from another without CALL doesn't come
+back.
+.TP
+\fBCHOICE\fR [\fB/C:\fIkeys\fR] [\fB/N\fR] [\fItext\fR]
+wait for one of the keys (default YN); ERRORLEVEL is its place.
+.PP
+\fBAUTOEXEC.BAT\fR next to DOS.TTP runs when DOS starts (the supplied one
+only sets the prompt).  ^C asks "Terminate batch job (Y/N)?".
+.SH PROGRAMS AND REDIRECTION
+A command that isn't built in is looked for in the current folder, then
+in each folder of \fBPATH\fR, as .BAT, .PRG, .TTP, .TOS, .APP, .GTP or
+as given.  > and >> send output to a file, < reads one, | pipes (through
+a temporary file, as DOS does); NUL, CON and PRN work as names.  MSHELL's
+Unix commands are found only with MSTerm's \fBUnix commands in ...\fR
+setting (\fBASH_UNIX=1\fR).
+.SH FILES
+.TP
+.B DOS.TTP
+the shell, next to MSHELL.PRG
+.TP
+.B AUTOEXEC.BAT
+next to it: run at start
+.TP
+.B DOS.HIS
+the history, in \fBHOME\fR (else next to DOS.TTP)
+.SH SEE ALSO
+.BR msh (1),
+.BR ash (1),
+.BR vsh (1),
+.BR cpm (1),
+.BR msterm (1),
+.BR tutorial (1)
+.SH AUTHOR
+Copyright (c) 2026 Francis C Bullen.  MIT License.
