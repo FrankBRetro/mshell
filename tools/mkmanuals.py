@@ -1034,6 +1034,11 @@ GETCWD tab :: RESULT the folder the shell is in (as it last told MSTerm).
 STATUS tab :: RESULT "prompt n" (at its prompt, the last command's status n), "busy" or "ended".
 CLEAR tab :: clears the screen and the scroll-back.
 INVERSE tab [ON|OFF|TOGGLE] :: inverse colours for the tab's shell, as the inverse command.
+FONT tab [SYSTEM|SYS8|6X8|GDOS id [points]|FILE] :: the tab's font, as the View menu sets it (only that tab). RESULT the font it draws with and its cell size, "SYS8 8 8"; a GDOS font also gives its id and size, "GDOS w h id points". With no font, the tab's. RC 10 for a font that isn't there.
+FONTS :: RESULT the GDOS fonts, "id name;id name;...".
+COLOURS tab [ON|OFF|bg text - cursor] :: the tab's own colours, as View > Colours sets them: four $RGB values in hex (0-F a gun), ON for the ones it had, OFF for the desktop's. RESULT "ON bg text - cursor" or "OFF". RC 10 on a screen with fewer than 4 colours. (COLORS too.)
+PRESET tab name :: one of the Colours dialog's sets: STANDARD (the shell's own), WB13, WB20, VMS, AMBER, PAPER, SOLAR, MIDNIGHT, PHOSPHOR, OCEAN. RESULT as COLOURS.
+PRESETS :: RESULT the names of the sets.
 OPENSESSION name :: opens a saved session (a .MSS file; a plain name is looked for next to MSHELL.PRG).
 SAVESESSION name :: saves the open windows and tabs as a session.
 QUIT :: closes MSTerm.
@@ -1043,12 +1048,19 @@ for an unknown command.
 
 = Examples
 
-REXX\\WORKSPC.REX and REXX\\RUNTEST.REX, next to MSHELL.PRG:
+In the STREX folder next to MSHELL.PRG:
 
-| RX REXX\\WORKSPC C:\\PROJECTS\\GAME
+| RX STREX\\WORKSPC C:\\PROJECTS\\GAME
 |     a DOS tab and an MSH tab in that folder, and a VSH window
-| RX REXX\\RUNTEST dos
+| RX STREX\\RUNTEST dos
 |     runs selftest dos in a tab of its own and says how it went
+| RX STREX\\TERMTEST [SLOW]
+|     unit tests for MSTerm itself, through this port: tabs, windows,
+|     every shell, typing, waiting, fonts, colours and the errors
+| RX STREX\\RUNALL [SLOW]
+|     every test at once: starts MultiShell if it isn't running, runs
+|     TERMTEST, then selftest all in a tab of its own, and says how
+|     both went (RC 0 when everything passed)
 """
 
 def strex_manual():

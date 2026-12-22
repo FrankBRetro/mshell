@@ -46,6 +46,10 @@ typedef struct {
 static const test tests[] = {
 	/* cmd                               in          rc   want            made          gone    out */
 	{ "echo hello world",                0,          0,   "hello world",  0,            0,      0 },
+	{ "date",                            0,          0,   " 20",          0,            0,      0 },
+	{ "date +[%Y-%m-%d]",                0,          0,   "[20",          0,            0,      0 },
+	{ "date +%H:%M:%S%%",                0,          0,   "%",            0,            0,      0 },
+	{ "date 1399",                       0,          2,   0,              0,            0,      0 },
 	{ "pwd",                             0,          0,   "STEST",        0,            0,      0 },
 	{ "ls",                              0,          0,   "fruit.txt",    0,            0,      0 },
 	{ "ls -l",                           0,          0,   "fruit.txt",    0,            0,      0 },

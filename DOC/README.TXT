@@ -1,6 +1,6 @@
 ============================================================================
                           MSHELL DOC - The manuals
-                  MShell 2.0 for MiNT, MultiTOS and MagiC
+                 MShell 2.0.1 for MiNT, MultiTOS and MagiC
              Copyright (c) 2026 Francis C Bullen - MIT License
 ============================================================================
 

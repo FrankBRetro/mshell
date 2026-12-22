@@ -294,6 +294,147 @@ static long rx_new(char *p, int in_window, RxsResult *res)
 	return 0;
 }
 
+/* --- the look of a tab: FONT, COLOURS, PRESET --- */
+static const char *const rx_font_names[] = { "SYSTEM", "SYS8", "6X8", "GDOS", "FILE" };
+static const struct { const char *name; const unsigned short *pal; } rx_presets[] = {
+	{ "STANDARD", 0 }, { "WB13", pal_wb13 }, { "WB20", pal_wb20 }, { "VMS", pal_vmsg },
+	{ "AMBER", pal_amber }, { "PAPER", pal_paper }, { "SOLAR", pal_solar },
+	{ "MIDNIGHT", pal_midnight }, { "PHOSPHOR", pal_phosphor }, { "OCEAN", pal_ocean },
+};
+#define RX_NPRESETS ((int)(sizeof rx_presets / sizeof rx_presets[0]))
+
+/* the window showing s, or 0 when another tab is in front of it */
+static win *rx_shown(session *s) { return s->win && is_visible(s) ? s->win : 0; }
+
+/* "SYSTEM 8 16": the font the tab draws with (after any fall back, as a
+ * GDOS font that isn't there gives the system font) and its cell size;
+ * a GDOS font also gives its id and size: "GDOS 8 16 14 10" */
+static void rx_font_result(session *s, RxsResult *res)
+{
+	char b[64];
+	use_font(s->font_mode, s->gdos_id, s->gdos_pt);
+	if (font_mode == FONT_GDOS) sprintf(b, "GDOS %d %d %d %d", cell_w, cell_h, gdos_id, gdos_pt);
+	else sprintf(b, "%s %d %d", rx_font_names[font_mode], cell_w, cell_h);
+	use_win(top_win());
+	rxs_set_result(res, b, -1);
+}
+
+static long rx_font(session *s, char *p, RxsResult *res)
+{
+	char *w = rx_word(&p);
+	int m;
+	win *tw;
+	if (!w) { rx_font_result(s, res); return 0; }
+	for (m = 0; m < 5; m++) if (rx_is(w, rx_font_names[m])) break;
+	if (rx_is(w, "SYSTEM8") || rx_is(w, "8X8")) m = FONT_SYS8;
+	if (m == 5) return RXS_RC_ERROR;
+	if (m == FONT_FILE && !ff_loaded) return RXS_RC_ERROR;
+	if (m == FONT_GDOS) {
+		char *id = rx_word(&p), *pt = rx_word(&p);
+		load_gdos_fonts();
+		if (!id || !nfonts || font_index((short)atoi(id)) < 0) return RXS_RC_ERROR;
+		s->gdos_id = (short)atoi(id);
+		s->gdos_pt = (short)(pt ? atoi(pt) : 10);
+		if (s->gdos_pt < 4 || s->gdos_pt > 99) return RXS_RC_ERROR;
+	}
+	s->font_mode = (short)m;
+	s->own_font = 1;
+	req_fm = -99;
+	if ((tw = rx_shown(s)) != 0) { use_win(tw); reshape_win(tw); }
+	use_win(top_win());
+	update_menu_checks();
+	rx_font_result(s, res);
+	return 0;
+}
+
+/* FONTS: the GDOS fonts there are, "id name;id name..." (empty: none) */
+static long rx_fonts(RxsResult *res)
+{
+	char *o, *q;
+	int i;
+	load_gdos_fonts();
+	o = q = malloc(nfonts * 40 + 1);
+	if (!o) return RXS_RC_ERROR;
+	*q = 0;
+	for (i = 0; i < nfonts; i++) q += sprintf(q, "%s%d %s", i ? ";" : "", font_ids[i], font_names[i]);
+	rxs_set_result(res, o, -1);
+	free(o);
+	return 0;
+}
+
+static void rx_colours_result(session *s, RxsResult *res)
+{
+	char b[40];
+	if (!s->mcol) strcpy(b, "OFF");
+	else sprintf(b, "ON %03X %03X %03X %03X", s->pal[0] & 0xfff, s->pal[1] & 0xfff, s->pal[2] & 0xfff, s->pal[3] & 0xfff);
+	rxs_set_result(res, b, -1);
+}
+
+/* the tab's own colours off: back to the desktop's */
+static void rx_colours_off(session *s)
+{
+	win *tw = rx_shown(s);
+	s->mcol = 0;
+	s->own_look = 1;
+	if (tw) {
+		tw->meagre = 0;
+		if (tw == pal_win) { pal_win = 0; meagre_palette(0); }
+		redraw_all(tw);
+	}
+	update_palette();
+	update_menu_checks();
+}
+
+static int rx_hex(const char *w, unsigned short *v)
+{
+	char *e;
+	unsigned long n;
+	if (!w) return 0;
+	if (*w == '$') w++;
+	n = strtoul(w, &e, 16);
+	if (*e || e == w || n > 0xfff) return 0;
+	*v = (unsigned short)n;
+	return 1;
+}
+
+/* COLOURS tab [ON|OFF|bg text - cursor]: the tab's own colours ($RGB, 0-F a gun) */
+static long rx_colours(session *s, char *p, RxsResult *res)
+{
+	char *w = rx_word(&p);
+	unsigned short np[4];
+	int i;
+	if (w && n_colours < 4) return RXS_RC_ERROR;           /* no palette for them */
+	if (!w) ;
+	else if (rx_is(w, "OFF")) rx_colours_off(s);
+	else if (rx_is(w, "ON")) {
+		/* the tab's own colours back: COLOURS OFF (and Shell colours off)
+		 * keep them, as View > Shell colours does (its shell's standard
+		 * ones until colours are chosen for it) */
+		memcpy(np, s->pal, sizeof np);
+		set_tab_colours(rx_shown(s), s, np);
+	} else {
+		for (i = 0; i < 4; i++, w = rx_word(&p)) if (!rx_hex(w, &np[i])) return RXS_RC_ERROR;
+		if (w) return RXS_RC_ERROR;
+		set_tab_colours(rx_shown(s), s, np);
+	}
+	rx_colours_result(s, res);
+	return 0;
+}
+
+/* PRESET tab name: one of the colour dialog's ready-made sets (STANDARD:
+ * the shell's own); PRESETS: their names */
+static long rx_preset(session *s, char *p, RxsResult *res)
+{
+	char *w = rx_word(&p);
+	int i;
+	if (n_colours < 4) return RXS_RC_ERROR;
+	for (i = 0; i < RX_NPRESETS; i++) if (rx_is(w, rx_presets[i].name)) break;
+	if (i == RX_NPRESETS) return RXS_RC_ERROR;
+	set_tab_colours(rx_shown(s), s, rx_presets[i].pal ? rx_presets[i].pal : prof[s->pk].pal);
+	rx_colours_result(s, res);
+	return 0;
+}
+
 static long rx_command(void *user, char *line, RxsResult *res)
 {
 	char *p = line, *cmd = rx_word(&p), *w;
@@ -321,6 +462,13 @@ static long rx_command(void *user, char *line, RxsResult *res)
 		}
 		rxs_set_result(res, o, -1);
 		free(o);
+		return 0;
+	}
+	if (!strcmp(cmd, "FONTS")) return rx_fonts(res);
+	if (!strcmp(cmd, "PRESETS")) {
+		char b[120]; int i;
+		for (b[0] = 0, i = 0; i < RX_NPRESETS; i++) sprintf(b + strlen(b), "%s%s", i ? " " : "", rx_presets[i].name);
+		rxs_set_result(res, b, -1);
 		return 0;
 	}
 	if (!strcmp(cmd, "NEWWINDOW")) return rx_new(p, 0, res);
@@ -351,6 +499,9 @@ static long rx_command(void *user, char *line, RxsResult *res)
 		close_tab(s->win, rx_tab_index(s));
 		return 0;
 	}
+	if (!strcmp(cmd, "FONT")) return rx_font(s, p, res);
+	if (!strcmp(cmd, "COLOURS") || !strcmp(cmd, "COLORS")) return rx_colours(s, p, res);
+	if (!strcmp(cmd, "PRESET")) return rx_preset(s, p, res);
 	if (!strcmp(cmd, "GETCWD")) { rxs_set_result(res, s->cwd, -1); return 0; }
 	if (!strcmp(cmd, "STATUS")) {
 		char b[24];

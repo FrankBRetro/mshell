@@ -2148,48 +2148,133 @@ static const char *last_line_of(const char *s)
 /* What the terminal shows of the line being edited, so that a key
  * sends only what changed: on a 68000 every character MSTerm draws
  * costs, and redrawing the prompt and the whole line on every key made
- * typing slow. */
+ * typing slow.
+ *
+ * A line longer than the window wraps onto the next screen lines, so the
+ * cursor is moved by row and column: character i of the line is at
+ * plen + i from the start of the prompt's last line (lw columns a row).
+ * \b and \r only move within a row; rows are crossed with ESC A, or by
+ * writing the characters on the way.  A row that is filled exactly
+ * leaves the cursor waiting at its end in MSTerm (and on the next row on
+ * other terminals), so after such output one character is written again
+ * and backed over: then the cursor is at the start of the next row on
+ * both. */
+static int term_cols(void);
 static char shown[LINEMAX];
 static int shown_len, shown_pos;
+static int lw = 80;                 /* the terminal's width */
+static int plen;                    /* the visible width of the prompt's last line */
 
-static void redraw_line(const char *prompt, const char *buf, int len, int pos)
+/* the visible width of a prompt line (VT52 escapes take no room) */
+static int vis_width(const char *t)
 {
-	str o;
-	int i;
-	sinit(&o);
-	sadd(&o, '\r');
-	sadds(&o, last_line_of(prompt));
-	for (i = 0; i < len; i++) sadd(&o, buf[i]);
-	sadds(&o, "\033K");
-	for (i = len; i > pos; i--) sadd(&o, '\b');
-	write(1, o.s, o.len);
-	free(o.s);
-	memcpy(shown, buf, len);
-	shown_len = len;
-	shown_pos = pos;
+	int n = 0;
+	while (*t) {
+		if (*t == 27 && t[1]) {
+			if (t[1] == 'Y') { t += t[2] && t[3] ? 4 : 2; continue; }
+			if (t[1] == 'b' || t[1] == 'c') { t += t[2] ? 3 : 2; continue; }
+			if (t[1] == ']') { t += 2; while (*t && *t != 7) t++; if (*t) t++; continue; }
+			t += 2;
+			continue;
+		}
+		if ((unsigned char)*t >= 32) n++;
+		t++;
+	}
+	return n;
+}
+
+/* after writing up to character at: a row filled exactly? (see above) */
+static void lw_norm(str *o, const char *buf, int len, int at)
+{
+	if (plen + at > 0 && (plen + at) % lw == 0) {
+		sadd(o, at < len ? buf[at] : ' ');
+		sadd(o, '\b');
+	}
+}
+
+/* the cursor from character from to character to of the line */
+static void lw_move(str *o, const char *buf, int len, int from, int to)
+{
+	int a = plen + from, b = plen + to, ra = a / lw, ca = a % lw, rb = b / lw, cb = b % lw, i;
+	if (to == from) return;
+	if (to > from) {
+		/* forwards: write what is there (it crosses rows by itself) */
+		for (i = from; i < to; i++) sadd(o, buf[i]);
+		lw_norm(o, buf, len, to);
+		return;
+	}
+	while (ra > rb) { sadds(o, "\033A"); ra--; }
+	if (cb < ca) {
+		if (ca - cb > 2 * cb + 1) { sadd(o, '\r'); for (i = 0; i < cb; i++) sadds(o, "\033C"); }
+		else for (i = ca; i > cb; i--) sadd(o, '\b');
+	} else for (i = ca; i < cb; i++) sadds(o, "\033C");
 }
 
 /* the line on the screen becomes buf: only the part from the first
  * change is written, then the cursor is put at pos */
 static void update_line(const char *buf, int len, int pos)
 {
-	static char o[LINEMAX * 2 + 8];
-	int n = 0, d = 0, cur = shown_pos, i;
+	str o;
+	int d = 0, cur = shown_pos;
+	sinit(&o);
 	while (d < len && d < shown_len && buf[d] == shown[d]) d++;
 	if (d < len || d < shown_len) {
-		/* to the first change: back over, or along, the line */
-		if (d < cur) for (i = cur; i > d; i--) o[n++] = '\b';
-		else for (i = cur; i < d; i++) o[n++] = buf[i];
-		for (i = d; i < len; i++) o[n++] = buf[i];
-		if (len < shown_len) { o[n++] = 27; o[n++] = 'K'; }
+		lw_move(&o, shown, shown_len, cur, d);       /* (up to d both are the same) */
+		for (cur = d; cur < len; cur++) sadd(&o, buf[cur]);
+		lw_norm(&o, buf, len, len);
+		if (len < shown_len) sadds(&o, "\033J");   /* what is left of the old line, rows too */
 		cur = len;
 	}
-	if (pos < cur) for (i = cur; i > pos; i--) o[n++] = '\b';
-	else for (i = cur; i < pos; i++) o[n++] = buf[i];
-	if (n) write(1, o, n);
+	lw_move(&o, buf, len, cur, pos);
+	if (o.len) write(1, o.s, o.len);
+	free(o.s);
 	memcpy(shown, buf, len);
 	shown_len = len;
 	shown_pos = pos;
+}
+
+/* The prompt and the line drawn again, from the start of a row: the whole
+ * prompt (whole: after ^L, a list of completions, a job's report), or
+ * only its last line, at the start of the row it was on. */
+static void redraw_line(const char *prompt, const char *buf, int len, int pos, int whole)
+{
+	str o;
+	lw = term_cols();
+	plen = vis_width(last_line_of(prompt));
+	sinit(&o);
+	if (!whole) sadd(&o, '\r');
+	sadds(&o, whole ? prompt : last_line_of(prompt));
+	lw_norm(&o, buf, len, 0);
+	sadds(&o, "\033J");                           /* whatever was after it, rows too */
+	write(1, o.s, o.len);
+	free(o.s);
+	shown_len = shown_pos = 0;
+	update_line(buf, len, pos);
+}
+
+/* the cursor to the start of the prompt's last line (to draw over it) */
+static void to_line_start(void)
+{
+	str o;
+	int r = (plen + shown_pos) / lw;
+	sinit(&o);
+	while (r-- > 0) sadds(&o, "\033A");
+	sadd(&o, '\r');
+	write(1, o.s, o.len);
+	free(o.s);
+	shown_pos = 0;
+}
+
+/* the cursor after the end of the line, then a new line (Return, ^C) */
+static void to_line_end(const char *extra)
+{
+	str o;
+	sinit(&o);
+	lw_move(&o, shown, shown_len, shown_pos, shown_len);
+	sadds(&o, extra);
+	write(1, o.s, o.len);
+	free(o.s);
+	shown_pos = shown_len;
 }
 
 static int add_history_mem(const char *line)
@@ -2430,7 +2515,7 @@ static void completions(const char *word, int mode, strlist *out)
 
 static void complete(char *buf, int *len, int *pos, int max, const char *prompt)
 {
-	int ws = *pos, first = 1, i, common, blen, mode, cmd_start;
+	int ws = *pos, first = 1, i, common, blen, mode, cmd_start, listed = 0;
 	char word[512], cmd[32];
 	strlist l;
 	const char *base, *p;
@@ -2513,18 +2598,20 @@ static void complete(char *buf, int *len, int *pos, int max, const char *prompt)
 			cols = term_cols();
 			per = cols / w;
 			if (per < 1) per = 1;
-			put("\n");
+			to_line_end("\r\n");
+			listed = 1;
 			for (k = 0; k < l.n; k++) {
 				int pad = w - strlen(l.v[k]);
 				put(l.v[k]);
-				if ((k + 1) % per == 0 || k == l.n - 1) put("\n");
+				if ((k + 1) % per == 0 || k == l.n - 1) put("\r\n");
 				else while (pad-- > 0) put(" ");
 			}
-			put(prompt);
 		}
 	}
 	lfree(&l);
-	redraw_line(prompt, buf, *len, *pos);
+	buf[*len] = 0;
+	if (listed) redraw_line(prompt, buf, *len, *pos, 1);
+	else update_line(buf, *len, *pos);
 }
 
 /* returns length, or -1 on EOF */
@@ -2570,8 +2657,7 @@ static int read_line(char *buf, int max)
 		snprintf(osc, sizeof osc, "\033]777;status;%d\007", shell_status());
 		put(osc);
 	}
-	put(prompt);
-	shown_len = shown_pos = 0;
+	redraw_line(prompt, "", 0, 0, 1);
 	tty_raw();
 	buf[0] = 0;
 	for (;;) {
@@ -2580,7 +2666,7 @@ static int read_line(char *buf, int max)
 		while (interactive && !key_waiting(500)) {
 			if (reap_jobs(2)) {
 				buf[len] = 0;
-				redraw_line(prompt, buf, len, pos);
+				redraw_line(prompt, buf, len, pos, 1);
 			}
 		}
 		r = read(tty_fd, &c, 1);
@@ -2589,16 +2675,15 @@ static int read_line(char *buf, int max)
 			tty_restore();
 			return -1;
 		}
-		if (c == '\r' || c == '\n') { put("\r\n"); break; }
+		if (c == '\r' || c == '\n') { to_line_end("\r\n"); break; }
 		if (c == 4) {                                  /* ^D */
-			if (len == 0) { put("\r\n"); tty_restore(); return -1; }
+			if (len == 0) { to_line_end("\r\n"); tty_restore(); return -1; }
 			if (pos < len) { memmove(buf + pos, buf + pos + 1, len - pos); len--; }
 		} else if (c == 3) {                           /* ^C */
-			put("^C\r\n");
+			to_line_end("^C\r\n");
 			len = pos = 0;
 			buf[0] = 0;
-			put(prompt);
-			shown_len = shown_pos = 0;
+			redraw_line(prompt, buf, 0, 0, 1);
 			continue;
 		} else if (c == 8 || c == 127) {
 			if (pos > 0) { memmove(buf + pos - 1, buf + pos, len - pos + 1); pos--; len--; }
@@ -2618,16 +2703,19 @@ static int read_line(char *buf, int max)
 			len -= pos - s; pos = s;
 		} else if (c == 12) {                          /* ^L */
 			put("\033E");
-			put(prompt);
-			full = 1;
+			full = 1;                                  /* the whole prompt, at the top */
 		} else if (c == 18) {                          /* ^R: search history */
 			char q[64];
 			int ql = 0, idx = hist_n, found = -1, run_now = 0;
 			q[0] = 0;
+			to_line_start();                           /* the search shows on the prompt's row */
+			put("\033J");
 			for (;;) {
 				char shown[LINEMAX + 100];
 				unsigned char k;
-				snprintf(shown, sizeof shown, "\r(search)'%s': %s\033K", q, found >= 0 ? history[found] : "");
+				snprintf(shown, sizeof shown, "\r(search)'%s': %s", q, found >= 0 ? history[found] : "");
+				if ((int)strlen(shown) > lw) shown[lw] = 0;   /* one row: no wrapping here */
+				strcat(shown, "\033K");
 				put(shown);
 				if (read(tty_fd, &k, 1) <= 0) break;
 				if (k == 18 || (k >= 32 && k != 127)) {
@@ -2656,12 +2744,10 @@ static int read_line(char *buf, int max)
 				buf[max - 1] = 0;
 				len = pos = strlen(buf);
 			}
-			put("\r");
-			put(last_line_of(prompt));
-			full = 1;
+			full = 2;                                  /* the prompt's last line again, here */
 			if (run_now && found >= 0) {
-				redraw_line(prompt, buf, len, pos);
-				put("\r\n");
+				redraw_line(prompt, buf, len, pos, 0);
+				to_line_end("\r\n");
 				break;
 			}
 		} else if (c == '\t') {
@@ -2704,7 +2790,7 @@ static int read_line(char *buf, int max)
 			len++;
 		}
 		buf[len] = 0;
-		if (full) redraw_line(prompt, buf, len, pos);
+		if (full) redraw_line(prompt, buf, len, pos, full == 1);
 		else update_line(buf, len, pos);
 	}
 	tty_restore();

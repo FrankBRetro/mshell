@@ -1474,9 +1474,8 @@ static void prof_changed(int k)
 
 /* View > font: the font of the tab in front (only that tab: new tabs
  * start in their shell's).  A GDOS font: the one in gdos_id, gdos_pt. */
-static void set_font(int mode)
+static void set_font_in(win *w, int mode)
 {
-	win *w = top_win();
 	session *s = cur_sess(w);
 	if (!s) return;
 	s->font_mode = (short)mode;
@@ -1487,6 +1486,7 @@ static void set_font(int mode)
 	reshape_win(w);
 	update_menu_checks();
 }
+static void set_font(int mode) { set_font_in(top_win(), mode); }
 
 /* text and background pens for drawing window w: the MeagRE pens only
  * for the active window that uses them, the normal ones elsewhere */
@@ -1581,9 +1581,8 @@ static void update_palette(void)
 }
 
 /* View > MeagRE colours: switch them on or off for the top window */
-static void set_meagre_cols(int on)
+static void set_meagre_cols_in(win *w, int on)
 {
-	win *w = top_win();
 	if (on && n_colours < 4) {
 		alert(1, AL_NEEDCOL);
 		return;
@@ -1599,6 +1598,7 @@ static void set_meagre_cols(int on)
 	}
 	update_palette();
 }
+static void set_meagre_cols(int on) { set_meagre_cols_in(top_win(), on); }
 
 /* --- View > Colours...: a shell's own colours, with sliders --- */
 /* each colour (background, text, cursor) has a red, green and blue
@@ -1662,18 +1662,39 @@ static void cd_preview(session *s, const unsigned short *p)
 }
 
 /* a colour was chosen in the dialog: show it in the tab (switching the
- * tab's colours on the first time, on screens with a palette at once) */
-static void cd_show(win *tw, session *ts, const unsigned short *np, int *changed)
+ * tab's colours on the first time, on screens with a palette at once).
+ * 1 when the window was drawn again: it is under the dialog, so the
+ * caller draws the dialog again over it. */
+static int cd_show(win *tw, session *ts, const unsigned short *np, int *changed)
 {
+	int redrawn = 0;
 	if (tw && !tw->meagre) {
 		meagre_base = n_colours >= 16 ? 12 : 0;
 		memcpy(ts->pal, np, sizeof ts->pal);
 		tw->meagre = SID(ts);
 		update_palette();
 		redraw_all(tw);
+		redrawn = 1;
 	}
 	cd_preview(ts, np);
 	*changed = 1;
+	return redrawn;
+}
+
+/* colours np (pens 0-3, $RGB) for tab ts, the one shown in window tw: only
+ * this tab; the shell's other tabs keep theirs, and new tabs start in the
+ * shell's own colours (the colour dialog's OK, and the port's COLOURS) */
+static void set_tab_colours(win *tw, session *ts, const unsigned short *np)
+{
+	if (!tw || !tw->meagre) meagre_base = n_colours >= 16 ? 12 : 0;
+	memcpy(ts->pal, np, sizeof ts->pal);
+	ts->mcol = SID(ts);
+	ts->own_look = 1;
+	if (tw) tw->meagre = ts->mcol;
+	if (pal_applied == SID(ts)) meagre_palette(SID(ts));   /* show the new colours now */
+	update_palette();
+	if (tw) redraw_all(tw);
+	update_menu_checks();
 }
 
 static void colour_dialog(void)
@@ -1729,9 +1750,12 @@ static void colour_dialog(void)
 				if (nv > 15) nv = 15;
 				np[c_pen[i]] = (unsigned short)((np[c_pen[i]] & ~(15 << (8 - 4 * j))) | (nv << (8 - 4 * j)));
 				cd_fill(np);
-				cd_redraw(t);
-				cd_redraw(t + 2);
-				cd_show(tw, ts, np, &changed);
+				if (cd_show(tw, ts, np, &changed))
+					objc_draw(cdlg, CD_BOX, 8, x, y, w, h);   /* the window was drawn over it */
+				else {
+					cd_redraw(t);
+					cd_redraw(t + 2);
+				}
 				btn = -1;
 			}
 		if (btn < 0) continue;
@@ -1740,8 +1764,8 @@ static void colour_dialog(void)
 		if (i < (int)(sizeof cd_sets / sizeof cd_sets[0])) {
 			memcpy(np, cd_sets[i].pal ? cd_sets[i].pal : prof[k].pal, sizeof np);
 			cd_fill(np);
+			cd_show(tw, ts, np, &changed);             /* may draw the window over the dialog */
 			objc_draw(cdlg, CD_BOX, 8, x, y, w, h);
-			cd_show(tw, ts, np, &changed);
 			continue;
 		}
 		done = 1;
@@ -1761,16 +1785,7 @@ static void colour_dialog(void)
 		}
 		return;
 	}
-	/* only this tab: the shell's other tabs keep theirs, and new tabs start
-	 * in the shell's own colours */
-	memcpy(ts->pal, np, sizeof np);
-	ts->mcol = SID(ts);
-	ts->own_look = 1;
-	if (tw) tw->meagre = ts->mcol;
-	if (pal_applied == SID(ts)) meagre_palette(SID(ts));   /* show the new colours now */
-	update_palette();
-	if (tw) redraw_all(tw);
-	update_menu_checks();
+	set_tab_colours(tw, ts, np);
 }
 
 /* ---------------------------------------------------------------- */

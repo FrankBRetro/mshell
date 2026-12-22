@@ -34,7 +34,7 @@
 #   $(OUT)/MAN/MAN1/*.1  manual pages
 #   $(OUT)/MAN/MANA/*.A  manual pages of the MeagREDOS commands (8.3 names)
 #   $(OUT)/DOC/*.TXT     the manuals: one per shell, the Unix commands, STREX
-#   $(OUT)/REXX/*.REX    example STREX scripts for MSTerm's port, MSHELL.1
+#   $(OUT)/STREX/*.REX   example STREX scripts for MSTerm's port, MSHELL.1
 #
 # Needs: m68k-atari-mint-gcc, MiNTLib and GEMlib (GNU make).
 
@@ -55,7 +55,7 @@ DOS     = $(wildcard src/shell/dos/*.c)
 
 # commands made from one source file
 SIMPLE  = cp rm mv ls cat echo pwd mkdir chmod du df grep xargs cd man less \
-          find sort uniq cut tail time vi inverse tutorial selftest
+          find sort uniq cut tail time vi inverse tutorial selftest date
 # commands that use the compression library
 ZTOOLS  = gzip tar zip
 # commands that read the process table
@@ -71,7 +71,7 @@ TOOLS   = $(foreach t,$(SIMPLE) $(ZTOOLS) $(PTOOLS),$(BIN)/$(call uc,$(t)).TTP) 
           $(foreach a,$(ALIASES),$(BIN)/$(call uc,$(firstword $(subst :, ,$(a)))).TTP)
 PAGES   = $(foreach p,$(wildcard man/man1/*.1),$(MAN)/$(call uc,$(notdir $(p))))
 DOCS    = $(patsubst DOC/%,$(OUT)/DOC/%,$(wildcard DOC/*.TXT))
-REXXS   = $(patsubst REXX/%,$(OUT)/REXX/%,$(wildcard REXX/*.REX))
+REXXS   = $(patsubst STREX/%,$(OUT)/STREX/%,$(wildcard STREX/*.REX))
 APAGES  = $(foreach p,$(wildcard man/mana/*.a),$(MANA)/$(call uc8,$(basename $(notdir $(p)))).A)
 
 RSCS    = $(OUT)/MSTERM.RSC $(OUT)/MSTERMDE.RSC $(OUT)/MSTERMFR.RSC $(OUT)/MSTERMIT.RSC $(OUT)/MSTERMES.RSC
@@ -79,7 +79,7 @@ RSCS    = $(OUT)/MSTERM.RSC $(OUT)/MSTERMDE.RSC $(OUT)/MSTERMFR.RSC $(OUT)/MSTER
 all: $(OUT)/LICENSE $(OUT)/MSHELL.PRG $(OUT)/MCPU.PRG $(RSCS) $(OUT)/MSH.TTP $(OUT)/ASH.TTP $(OUT)/VSH.TTP $(OUT)/SYLOGIN.COM $(OUT)/CPM.TTP $(OUT)/DOS.TTP $(OUT)/AUTOEXEC.BAT $(OUT)/RAMFS.PRG $(OUT)/RAMFS.XFS $(OUT)/CPM/A/PROFILE.SUB $(OUT)/CPM/B $(OUT)/MSH.RC $(OUT)/MSTERM.INF $(OUT)/S/SHELL-ST \
      $(OUT)/ENV $(TOOLS) $(PAGES) $(APAGES) $(DOCS) $(REXXS)
 
-$(OUT) $(BIN) $(MAN) $(MANA) $(OUT)/S $(OUT)/ENV $(OUT)/DOC $(OUT)/REXX:
+$(OUT) $(BIN) $(MAN) $(MANA) $(OUT)/S $(OUT)/ENV $(OUT)/DOC $(OUT)/STREX:
 	mkdir -p $@
 
 # --- programs ------------------------------------------------------------
@@ -202,12 +202,16 @@ $(foreach p,$(wildcard man/mana/*.a),$(eval $(call APAGE_RULE,$(p))))
 $(OUT)/DOC/%.TXT: DOC/%.TXT | $(OUT)/DOC
 	cp $< $@
 
-$(OUT)/REXX/%.REX: REXX/%.REX | $(OUT)/REXX
+$(OUT)/STREX/%.REX: STREX/%.REX | $(OUT)/STREX
 	cp $< $@
 
 # --- native test build ---------------------------------------------------
 HOSTCC     = cc
 HOSTCFLAGS = -O2 -Wall -Wno-unused-result
+
+# the line editor on wrapped lines, through a VT52 screen like MSTerm's
+lineedit-test: host
+	python3 tests/lineedit.py host
 
 host:
 	mkdir -p host
