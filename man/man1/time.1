@@ -27,6 +27,11 @@ POSIX format: seconds with two decimals.
 .B time gzip \-9 big.tar
 how long the compression takes
 .SH NOTES
+A command that isn't a program \- a built-in command of ASH, VSH or CPM,
+such as \fBDir\fR in \fBUNIX:time Dir\fR \- is run by the shell
+\fBtime\fR was started from (\fB$SHELL \-c\fR \fIcommand\fR), so the time
+includes starting that shell.
+.PP
 \fBtime\fR times one program.  To time a pipeline, time a shell
 running it: \fBtime msh \-c 'ls \-R / | wc'\fR.
 .SH SEE ALSO

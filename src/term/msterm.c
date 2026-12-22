@@ -5,7 +5,7 @@
  * SPDX-License-Identifier: MIT
  */
 /*
- * MSTERM.PRG - GEM console windows for MultiTOS / MiNT
+ * MSHELL.PRG (MultiShell; was MSTERM.PRG) - GEM console windows for MultiTOS / MiNT
  *
  *  - several windows, each with several tabs; every tab runs its own shell
  *  - VT52 terminal emulation (the TOS/MiNT console standard), plus the
@@ -19,7 +19,7 @@
  *    provides line discipline, ^C/^Z signals and window size; falls back
  *    to plain pipes with local line editing if no pseudo-tty can be made.
  *
- * Build: m68k-atari-mint-gcc -O2 -o msterm.prg msterm.c font6x8.c -lgem
+ * Build: m68k-atari-mint-gcc -O2 -o mshell.prg msterm.c font6x8.c -lgem
  *
  * Command line:
  *   -f s|8|6         start with system / system 8x8 / 6x8 font
@@ -34,6 +34,7 @@
 #include <mintbind.h>
 #include <mint/basepage.h>          /* _base: MagiC pipe workaround */
 #include "msterm_r.h"                /* resource numbers (tools/mkrsc.py) */
+#include "../version.h"
 #ifndef OF_HIDETREE
 #define OF_HIDETREE 0x0080
 #endif
@@ -44,6 +45,9 @@
 #include <unistd.h>
 #include <sys/ioctl.h>
 #include <ctype.h>
+#include <sys/stat.h>
+#include <time.h>
+#include "../cmds/faststat.h"        /* quick fstat()/stat()/time() on old kernels (MiNT 1.08) */
 
 /* GEMlib >= 0.43 names object flags/states OF_* / OS_*; older ones don't */
 #ifndef SELECTABLE
@@ -87,7 +91,8 @@
 extern const unsigned char font6x8[256][8];
 extern char **environ;
 
-#define APPNAME     "MSTerm"
+#define APPNAME     "MShell"
+#define TAB_MAXC    12              /* widest tab, in characters ("*12 MSTERM") */
 #define SB_DEFAULT  500
 #define MAXWIDTH    256
 #define MAXWIN      8
@@ -115,7 +120,15 @@ typedef struct session {
 	struct win *win;
 	char title[40];
 	char kind[12];                /* the shell: MSH, ASH or the own program's name */
-	int mcol;                     /* this tab uses the MeagRE colours */
+	int pk;                       /* its settings: the profile of its shell (P_MSH ...) */
+	int mcol;                     /* this tab shows its own colours: 0, or SID(it) */
+	unsigned short pal[4];        /* those colours (background, text, -, cursor), $RGB:
+	                                 the tab's own, from its shell's when it starts */
+	int inverse;                  /* inverse colours: the tab's own setting */
+	short font_mode, gdos_id, gdos_pt;   /* its font: the tab's own, from its shell's */
+	int own_font;                 /* chosen for it (View menu): kept when its shell changes */
+	int own_look;                 /* its colours (or Own colours on/off) were chosen for it:
+	                                 kept when its shell starts again or changes */
 	int activity;                 /* output while not the visible tab */
 
 	/* text buffer: ring of sb_lines lines, each `width` cells wide */
@@ -128,7 +141,9 @@ typedef struct session {
 	int cx, cy, view;
 	int rev, wrap, curs_on, sav_x, sav_y;
 	int esc_state, esc_arg;
-	char osc[48];
+	char osc[260];
+	char cwd[200];                /* the shell's folder, as it last reported it (OSC 777;cwd) */
+	char startdir[200];           /* where this tab's shell starts (a session's), or "" */
 	int osc_len;
 	int all_dirty, scrolled, drawn_cy, drawn_cx;
 
@@ -149,6 +164,13 @@ typedef struct session {
 	/* paste in progress */
 	char *paste_buf;
 	long paste_len, paste_pos;
+
+	/* STREX: the shell's state, and its recent output for WAITFOR */
+	int at_prompt;                /* it reported its prompt (OSC 777;status) */
+	int last_status;              /* the exit status it reported then */
+	long rx_total;                /* bytes of text seen in all (for WAITFOR) */
+	int rx_esc;                   /* skipping an escape sequence */
+	char rx_recent[1024];         /* the last text, escapes left out (a ring) */
 } session;
 
 typedef struct win {
@@ -160,10 +182,12 @@ typedef struct win {
 	GRECT prev;
 	char title[80];
 	int last_slpos, last_slsize;
-	int meagre;                    /* uses the MeagRE colours when active */
+	int meagre;                    /* draws with a profile's own colours (profile + 1), or 0 */
+	short lay_fm, lay_gid, lay_gpt;   /* the font it was laid out for (a tab's) */
 } win;
 
 static session sess[MAXSESS];
+#define SID(s) ((int)((s) - sess) + 1)   /* a tab's number: its colours' key (w->meagre) */
 static win wins[MAXWIN];
 static int pipe_counter;
 
@@ -210,7 +234,6 @@ static short fgc = 1, bgc = 0;
 static unsigned short pal12[4] = { 0x05A, 0xFFF, 0x002, 0xF80 };
 static const unsigned short pal_wb13[4] = { 0x05A, 0xFFF, 0x002, 0xF80 };
 static const unsigned short pal_wb20[4] = { 0xAAA, 0x000, 0xFFF, 0x68B };
-static int meagre_cols;            /* default for new windows (and saved) */
 static int n_colours = 2;         /* pens the screen has */
 static short meagre_base;          /* first of the 4 pens used */
 static short saved_rgb[4][3];
@@ -218,34 +241,17 @@ static int pal_applied;           /* the MeagRE colours are in the palette now *
 static int direct_colour;         /* high/true colour: no palette behind the pixels */
 static short scr_planes, scr_lut;   /* from vq_extnd, for the debug log */
 static struct win *pal_win;       /* the active window that uses them */
-static int draw_meagre;            /* drawing with coloured pens (MeagRE or a theme):
+static int draw_meagre;            /* drawing with a tab's own coloured pens:
                                     * the cursor is a coloured block */
 
-/* colour themes for the other (MSH) windows, on screens with 256 colours
- * or more: the theme's background, text and cursor colours go into pens
- * 240-242 (243-245: the preview in the Colour theme dialog) */
-#define N_THEMES     8              /* 0 System ... 7 Custom */
-#define THEME_CUSTOM 7
-#define THEME_BASE   240
-static const unsigned long theme_presets[THEME_CUSTOM][3] = {
-	{ 0x000000L, 0x000000L, 0x000000L },  /* System: the desktop's pens 0 and 1 */
-	{ 0xFDF6E3L, 0x3B3B3BL, 0x268BD2L },  /* Paper */
-	{ 0x002B36L, 0x93A1A1L, 0xB58900L },  /* Solarized */
-	{ 0x1E1E2EL, 0xCDD6F4L, 0xF5C2E7L },  /* Midnight */
-	{ 0x1C1200L, 0xFFB000L, 0xFFE0A0L },  /* Amber */
-	{ 0x001A0AL, 0x33FF66L, 0xB0FFB0L },  /* Phosphor */
-	{ 0x0B2942L, 0xD6DEEBL, 0x7FDBCAL },  /* Ocean */
-};
-static int theme_id;                     /* THEME= */
-static unsigned long theme_custom[3] = { 0x101820L, 0xE0E0E0L, 0xFFA040L };   /* THEMECOLOURS= */
-static short theme_saved[6][3];
-static int theme_saved_ok, theme_applied;
 static short cur_pen = 1;         /* cursor colour (0: XOR) */
 /* GDOS fonts */
 static int gdos_ok, n_sysfonts = 1, fonts_loaded, nfonts;
 static short font_ids[MAXFONTS];
 static char font_names[MAXFONTS][34];
 static short gdos_id = 1, gdos_pt = 10;
+static short req_fm = -99, req_gid, req_gpt;   /* the font asked for last (use_font) */
+static void use_font(short fm, short gid, short gpt);
 static int prop_font;             /* proportional: draw char by char */
 static unsigned char adv[256];    /* advance widths of the GDOS font */
 static int use_pty = 1;           /* 0: plain pipes (PTY=0, -p, Shift at start, MagiC) */
@@ -269,11 +275,15 @@ static int detect_magic(void)
 	return Supexec(find_cookie_super) != 0;
 }
 /* the shell to run: MSH.TTP (bash-like), ASH.TTP (MeagRE shell, next to
- * MSTERM.PRG) or the program in the "Own shell" setting */
-enum { SH_MSH, SH_ASH, SH_OWN };
+ * MSHELL.PRG) or the program in the "Own shell" setting */
+enum { SH_MSH, SH_ASH, SH_OWN, SH_VSH, SH_CPM, SH_DOS };
 static int shell_kind = SH_MSH;
-static int meagre = 0;             /* shell_kind == SH_ASH: MeagRE font and look */
+static int ash_unix;                /* ASH: Unix commands on its path too */
 static win *pending_newtab;       /* a shell asked for a new tab (NEWSHELL) */
+static int newtab_pk = -1;        /* ... of its own kind: the next tab's profile */
+static char newtab_dir[200];      /* the next tab's start folder (opening a session) */
+static struct session *inv_sess;  /* a shell asked for inverse colours (the inverse command) */
+static int inv_val;                /* 0 off, 1 on, 2 toggle */
 
 /* settings (see the Environment dialog) */
 enum { S_PATH, S_HOME, S_MANPATH, S_PAGER, S_SHELL, S_STARTDIR, S_EXTRA, S_COUNT };
@@ -284,14 +294,40 @@ static char inf_path[300];
 static char prog[256], prog_args[128];
 static int prog_from_cmdline;
 
+/* Settings per shell.  Each shell (MSH, ASH, VSH, an own shell) has its
+ * own font, colours, inverse setting and environment: its
+ * "profile".  The globals above (font_mode, cell_w, inverse, settings
+ * ...) hold the profile loaded last; load_prof() puts another
+ * one there, and use_win() the one of a window's visible tab before the
+ * window is drawn or measured.  A window takes the font of the tab it
+ * shows, so it can change size when another shell's tab comes up. */
+enum { P_MSH, P_ASH, P_VSH, P_CPM, P_DOS, P_OWN, NPROF };
+static const char *prof_tag[NPROF] = { "", "ASH.", "VSH.", "CPM.", "DOS.", "OWN." };
+typedef struct {
+	short font_mode, gdos_id, gdos_pt;
+	int inverse;
+	int cols;                      /* own colours (MeagRE look, VMS green) for new tabs */
+	unsigned short pal[4];         /* those colours, 12-bit $RGB: background, text, -, cursor */
+	char set[S_COUNT][SLEN + 1];   /* the environment */
+} profile;
+static profile prof[NPROF];
+static int cur_pk = -1;            /* the profile in the globals */
+
+static int pk_of_kind(int sk)
+{
+	return sk == SH_ASH ? P_ASH : sk == SH_VSH ? P_VSH : sk == SH_CPM ? P_CPM : sk == SH_DOS ? P_DOS : sk == SH_OWN ? P_OWN : P_MSH;
+}
+
 static void quit(void);
 static void refresh(session *s);
 static void use_colours(struct win *w);
+static void use_win(struct win *w);
+static void apply_settings_for(int k);
 
 /* ---------------------------------------------------------------- */
 /* resources: MSTERM.RSC, or MSTERMDE/FR/IT/ES.RSC for the language    */
 /* ---------------------------------------------------------------- */
-static OBJECT *menu, *cdlg, *dlg, *fdlg, *adlg, *tdlg;
+static OBJECT *menu, *cdlg, *dlg, *fdlg, *adlg;
 static char lang[4];               /* LANG= in MSTERM.INF: en, de, fr, it, es */
 
 /* a free string from the resource (alerts and texts) */
@@ -340,7 +376,7 @@ static int load_rsc(void)
 	}
 	if (!ok) ok = rsrc_load("MSTERM.RSC") != 0;
 	if (!ok) {
-		form_alert(1, "[3][ MSTERM.RSC is missing. | It belongs next to | MSTERM.PRG. ][ Quit ]");
+		form_alert(1, "[3][ MSTERM.RSC is missing. | It belongs next to | MSHELL.PRG. ][ Quit ]");
 		return -1;
 	}
 	rsrc_gaddr(R_TREE, TR_MENU, &menu);
@@ -348,7 +384,6 @@ static int load_rsc(void)
 	rsrc_gaddr(R_TREE, TR_COLOUR, &cdlg);
 	rsrc_gaddr(R_TREE, TR_FONT, &fdlg);
 	rsrc_gaddr(R_TREE, TR_ABOUT, &adlg);
-	rsrc_gaddr(R_TREE, TR_THEME, &tdlg);
 	menu[M_ROOT].ob_width = menu[M_BAR].ob_width = menu[M_SCREEN].ob_width =
 		desk_x + desk_w;
 	return 0;
@@ -488,6 +523,11 @@ static void clamp_cursor(session *s)
 
 static void update_titles(win *w);
 static void draw_tabbar(win *w);
+static void clear_scrollback(session *s);
+static void rx_prompt(session *s);
+static void rx_feed(session *s, const char *p, long n);
+static void rx_tick(void);
+static void new_shell_popup(short mx, short my);
 
 static void set_title(session *s, const char *t)
 {
@@ -511,7 +551,22 @@ static void do_escape(session *s, unsigned char c)
 			if ((s->osc[0] == '0' || s->osc[0] == '2') && s->osc[1] == ';') set_title(s, s->osc + 2);
 			else if (!strcmp(s->osc, "777;raw")) s->raw_keys = 1;       /* msh at its prompt */
 			else if (!strcmp(s->osc, "777;cooked")) s->raw_keys = 0;    /* msh running a command */
-			else if (!strcmp(s->osc, "777;newtab")) pending_newtab = s->win;  /* NEWSHELL */
+			else if (!strcmp(s->osc, "777;newtab")) { pending_newtab = s->win; newtab_pk = s->pk; }  /* NEWSHELL */
+			else if (!strcmp(s->osc, "777;clearsb")) clear_scrollback(s);    /* the shells' clear commands */
+			else if (!strncmp(s->osc, "777;status;", 11)) {                /* at its prompt: the last command's status */
+				s->last_status = atoi(s->osc + 11);
+				s->at_prompt = 1;
+				rx_prompt(s);
+			}
+			else if (!strncmp(s->osc, "777;cwd;", 8)) {                    /* the shell's folder, at its prompt */
+				strncpy(s->cwd, s->osc + 8, sizeof s->cwd - 1);
+				s->cwd[sizeof s->cwd - 1] = 0;
+			}
+			else if (!strncmp(s->osc, "777;inverse", 11)) {                /* the inverse command */
+				const char *a = s->osc + 11;
+				inv_sess = s;
+				inv_val = !strcmp(a, ";on") ? 1 : !strcmp(a, ";off") ? 0 : 2;
+			}
 		} else if (s->osc_len < (int)sizeof s->osc - 1) s->osc[s->osc_len++] = c;
 		return;
 	}
@@ -770,12 +825,12 @@ static void draw_tabbar_clip(win *w, const GRECT *clip)
 {
 	GRECT work;
 	int i, tw;
-	short d;
+	short d, tab_light, tab_dark;
 	if (w->ntabs < 2) return;
 	use_colours(w);
 	get_work(w, &work);
 	tw = work.g_w / w->ntabs;
-	if (tw > 22 * tab_cw) tw = 22 * tab_cw;
+	if (tw > TAB_MAXC * tab_cw) tw = TAB_MAXC * tab_cw;
 	set_clip(clip, 1);
 	/* background: grey pattern */
 	{
@@ -791,26 +846,46 @@ static void draw_tabbar_clip(win *w, const GRECT *clip)
 	vst_font(vdih, 1);
 	vst_effects(vdih, 0);
 	vst_alignment(vdih, 0, 5, &d, &d);
-	vst_height(vdih, 6, &d, &d, &d, &d);
+	vst_height(vdih, sys_h_big, &d, &d, &d, &d);     /* the AES's own size, as the menu bar */
+	/* The active tab stands out: it is taller and light, with its label in
+	 * bold; the others sit lower and are dark.  Light and dark are the
+	 * window's text and background colours, whichever is the brighter -
+	 * so with inverse colours, or light text on dark, the active tab is
+	 * still the light one. */
+	{
+		short a[3], b[3];
+		long la, lb;
+		vq_color(vdih, fgc, 1, a);
+		vq_color(vdih, bgc, 1, b);
+		la = 3L * a[0] + 6L * a[1] + a[2];
+		lb = 3L * b[0] + 6L * b[1] + b[2];
+		tab_light = la > lb ? fgc : bgc;
+		tab_dark = la > lb ? bgc : fgc;
+	}
 	for (i = 0; i < w->ntabs; i++) {
 		session *s = w->tab[i];
 		char label[64];
 		short x = work.g_x + i * tw, pxy[10];
-		int maxc = (tw - 6) / tab_cw, active = i == w->cur;
-		fill_rect(x + 1, work.g_y + (active ? 1 : 2), tw - 2, tab_h - (active ? 1 : 3), active ? bgc : 0);
+		int active = i == w->cur, maxc = (tw - 6) / (tab_cw + active);   /* bold is a pixel wider */
+		short top = work.g_y + (active ? 0 : 2);
+		fill_rect(x + 1, top + 1, tw - 2, work.g_y + tab_h - 1 - top, active ? tab_light : tab_dark);
+		if (!active) fill_rect(x + tw - 2, top + 1, 1, work.g_y + tab_h - 1 - top, tab_light);   /* a gap between dark tabs */
 		pxy[0] = x; pxy[1] = work.g_y + tab_h - 1;
-		pxy[2] = x; pxy[3] = work.g_y + (active ? 0 : 1);
-		pxy[4] = x + tw - 1; pxy[5] = pxy[3];
+		pxy[2] = x; pxy[3] = top;
+		pxy[4] = x + tw - 1; pxy[5] = top;
 		pxy[6] = x + tw - 1; pxy[7] = pxy[1];
 		vswr_mode(vdih, MD_REPLACE);
 		vsl_color(vdih, 1);
 		v_pline(vdih, 4, pxy);
-		snprintf(label, sizeof label, "%s%d %s", s->activity ? "*" : "", i + 1, s->title);
+		/* the tab names the shell (the window title shows the folder) */
+		snprintf(label, sizeof label, "%s%d %s", s->activity ? "*" : "", i + 1, s->kind[0] ? s->kind : APPNAME);
 		if (maxc < 1) maxc = 1;
 		if ((int)strlen(label) > maxc) label[maxc] = 0;
 		vswr_mode(vdih, MD_TRANS);
-		vst_color(vdih, active ? fgc : 1);
-		v_gtext(vdih, x + 4, work.g_y + (tab_h - tab_ch) / 2, label);
+		vst_color(vdih, active ? tab_dark : tab_light);
+		vst_effects(vdih, active ? 1 : 0);          /* bold */
+		v_gtext(vdih, x + 4, top + 1 + (work.g_y + tab_h - 1 - top - 1 - tab_ch) / 2, label);
+		vst_effects(vdih, 0);
 	}
 	set_clip(clip, 0);
 	text_font();
@@ -841,6 +916,7 @@ static void redraw(win *w, const GRECT *area, int only_dirty)
 	int i;
 
 	if (!s) return;
+	use_win(w);
 	use_colours(w);
 	text_area(w, &text);
 	get_work(w, &bar);
@@ -939,6 +1015,7 @@ static void refresh(session *s)
 	GRECT text;
 	win *w = s->win;
 	int i;
+	if (w && is_visible(s)) use_win(w);
 
 	if (!w || !is_visible(s)) {
 		if (w && (s->scrolled || s->all_dirty || memchr(s->dirty, 1, s->rows)) && !s->activity) {
@@ -1027,8 +1104,15 @@ static void layout_win(win *w)
 {
 	GRECT text;
 	int i;
+	use_win(w);
 	text_area(w, &text);
-	for (i = 0; i < w->ntabs; i++) resize_session(w->tab[i], text.g_h / cell_h, text.g_w / cell_w);
+	for (i = 0; i < w->ntabs; i++) {
+		session *t = w->tab[i];
+		use_font(t->font_mode, t->gdos_id, t->gdos_pt);   /* each tab in its own font */
+		resize_session(t, text.g_h / cell_h, text.g_w / cell_w);
+	}
+	use_win(w);
+	w->lay_fm = req_fm; w->lay_gid = req_gid; w->lay_gpt = req_gpt;
 	w->last_slpos = w->last_slsize = -1;
 }
 
@@ -1037,6 +1121,7 @@ static void snap(win *w, GRECT *r)
 {
 	short wx, wy, ww, wh2;
 	int th = win_tabh(w);
+	use_win(w);
 	wind_calc(WC_WORK, wkind, r->g_x, r->g_y, r->g_w, r->g_h, &wx, &wy, &ww, &wh2);
 	/* The window may be any size, so it can reach the screen edge (as
 	 * an MeagRE Shell window does); the text uses whole character cells
@@ -1275,10 +1360,11 @@ static void font_file_dialog(void)
 	set_font(FONT_FILE);
 }
 
-static void set_font(int mode)
+/* the cell size of the font in font_mode (GDOS: gdos_id, gdos_pt) */
+static void font_metrics(void)
 {
 	short d, cellw, cellh;
-	int i;
+	int mode = font_mode;
 	if (mode == FONT_GDOS) {
 		load_gdos_fonts();
 		if (!nfonts || font_index(gdos_id) < 0) mode = FONT_SYS;
@@ -1303,19 +1389,108 @@ static void set_font(int mode)
 		cell_w = cellw; cell_h = cellh;
 	}
 	text_font();
-	menu_icheck(menu, I_FSYS, mode == FONT_SYS);
-	menu_icheck(menu, I_FSYS8, mode == FONT_SYS8);
-	menu_icheck(menu, I_F6X8, mode == FONT_6X8);
-	menu_icheck(menu, I_FGDOS, mode == FONT_GDOS);
-	menu_icheck(menu, I_FFILE, mode == FONT_FILE);
-	for (i = 0; i < MAXWIN; i++) if (wins[i].used) reshape_win(&wins[i]);
+}
+
+/* make a font the current one (font_mode, cell_w ...); only measured
+ * when it changes.  req_*: the font asked for, as font_metrics may fall
+ * back to the system font. */
+static void use_font(short fm, short gid, short gpt)
+{
+	if (fm == req_fm && gid == req_gid && gpt == req_gpt) return;
+	req_fm = fm; req_gid = gid; req_gpt = gpt;
+	font_mode = fm;
+	gdos_id = gid;
+	gdos_pt = gpt;
+	font_metrics();
+}
+
+/* profile k's settings into the globals (not its font) */
+static void prof_settings(int k)
+{
+	profile *p;
+	if (k == cur_pk) return;
+	p = &prof[k];
+	inverse = p->inverse;
+	memcpy(settings, p->set, sizeof settings);
+	cur_pk = k;
+}
+
+/* put profile k into the globals, its font too */
+static void load_prof(int k)
+{
+	prof_settings(k);
+	use_font(prof[k].font_mode, prof[k].gdos_id, prof[k].gdos_pt);
+}
+
+/* the globals back into the loaded profile, after a change */
+static void store_prof(void)
+{
+	profile *p;
+	if (cur_pk < 0) return;
+	p = &prof[cur_pk];
+	memcpy(p->set, settings, sizeof settings);     /* (fonts are the tabs': not from here) */
+}
+
+/* the profile of the shell shown in window w (or of the default shell) */
+static int win_pk(win *w)
+{
+	session *s = cur_sess(w);
+	return s ? s->pk : pk_of_kind(shell_kind);
+}
+
+static void use_win(win *w)
+{
+	session *s = cur_sess(w);
+	int k = w ? win_pk(w) : pk_of_kind(shell_kind);
+	prof_settings(k);
+	if (s) {
+		inverse = s->inverse;                            /* the tab's own */
+		use_font(s->font_mode, s->gdos_id, s->gdos_pt);
+	} else use_font(prof[k].font_mode, prof[k].gdos_id, prof[k].gdos_pt);
+}
+
+/* the View menu's ticks: the settings of the top window's shell */
+static void update_menu_checks(void)
+{
+	static int shown[7] = { -1, -1, -1, -1, -1, -1, -1 };
+	static const int item[7] = { I_FSYS, I_FSYS8, I_F6X8, I_FGDOS, I_FFILE, I_INVERSE, I_MEAGRECOL };
+	win *t = top_win();
+	profile *p = &prof[win_pk(t)];
+	int v[7], i;
+	for (i = 0; i < 5; i++) v[i] = (cur_sess(t) ? cur_sess(t)->font_mode : p->font_mode) == i;
+	v[5] = cur_sess(t) ? cur_sess(t)->inverse : p->inverse;
+	v[6] = t ? t->meagre != 0 : p->cols;
+	for (i = 0; i < 7; i++) if (v[i] != shown[i]) { menu_icheck(menu, item[i], v[i]); shown[i] = v[i]; }
+}
+
+/* reshape and redraw every window that shows a tab of profile k */
+static void prof_changed(int k)
+{
+	int i;
+	for (i = 0; i < MAXWIN; i++)
+		if (wins[i].used && win_pk(&wins[i]) == k) reshape_win(&wins[i]);
+	update_menu_checks();
+}
+
+/* View > font: the font of the tab in front (only that tab: new tabs
+ * start in their shell's).  A GDOS font: the one in gdos_id, gdos_pt. */
+static void set_font(int mode)
+{
+	win *w = top_win();
+	session *s = cur_sess(w);
+	if (!s) return;
+	s->font_mode = (short)mode;
+	if (mode == FONT_GDOS) { s->gdos_id = gdos_id; s->gdos_pt = gdos_pt; }
+	s->own_font = 1;
+	req_fm = -99;                    /* measure it again (a font file just loaded, say) */
+	use_win(w);
+	reshape_win(w);
+	update_menu_checks();
 }
 
 /* text and background pens for drawing window w: the MeagRE pens only
  * for the active window that uses them, the normal ones elsewhere */
 static void meagre_palette(int on);
-static int theme_active(void);
-static void theme_palette(int on);
 
 static void use_colours(struct win *w)
 {
@@ -1324,21 +1499,14 @@ static void use_colours(struct win *w)
 		 * from now on, so every MeagRE window keeps its colours; the pens
 		 * are set while we draw and put back after each round of events */
 		draw_meagre = w && w->meagre;
-		if (draw_meagre && !pal_applied) meagre_palette(1);
+		if (draw_meagre && pal_applied != w->meagre) meagre_palette(w->meagre);
 	} else
-		draw_meagre = w && w->meagre && w == pal_win && pal_applied;
+		draw_meagre = w && w->meagre && w == pal_win && pal_applied == w->meagre;
 	if (draw_meagre) {
 		short blue = meagre_base, white = meagre_base + 1;
 		fgc = inverse ? blue : white;
 		bgc = inverse ? white : blue;
 		cur_pen = meagre_base + 3;
-	} else if (w && theme_active()) {
-		short b = THEME_BASE;
-		if (!theme_applied) theme_palette(1);
-		fgc = inverse ? b : b + 1;
-		bgc = inverse ? b + 1 : b;
-		cur_pen = b + 2;
-		draw_meagre = 1;                 /* a coloured block cursor too */
 	} else {
 		fgc = inverse ? 0 : 1;
 		bgc = inverse ? 1 : 0;
@@ -1346,13 +1514,21 @@ static void use_colours(struct win *w)
 	}
 }
 
-static void set_inverse(int on)
+/* View > Inverse colours: for one tab (the one in front, or a shell's
+ * own: the inverse command) */
+static void set_tab_inverse(session *s, int on)
 {
-	int i;
-	inverse = on;
-	menu_icheck(menu, I_INVERSE, on);
-	for (i = 0; i < MAXWIN; i++) if (wins[i].used) redraw_all(&wins[i]);
+	if (!s) return;
+	s->inverse = on;
+	s->own_look = 1;
+	if (s->win && is_visible(s)) {
+		inverse = on;
+		redraw_all(s->win);
+	}
+	update_menu_checks();
 }
+
+static void set_inverse(int on) { set_tab_inverse(cur_sess(top_win()), on); }
 
 static void pal_vdi(unsigned short rgb12, short *out)
 {
@@ -1363,15 +1539,25 @@ static void pal_vdi(unsigned short rgb12, short *out)
 
 /* put the MeagRE colours into the palette (again, if they changed), or
  * the screen's own colours back */
+/* VSH, the VMS shell: green text on black (background, text, -, cursor) */
+static const unsigned short vms_pal12[4] = { 0x000, 0x0C0, 0x060, 0x0F0 };
+/* CPM, the CP/M shell: amber on black, as on an amber monitor */
+static const unsigned short cpm_pal12[4] = { 0x000, 0xFA0, 0x530, 0xFC4 };
+/* DOS, the DOS shell: light grey text on black, as on a PC's screen */
+static const unsigned short dos_pal12[4] = { 0x000, 0xCCC, 0x555, 0xFFF };
+
+/* on: a tab (SID), whose own colours go into the pens; 0 the screen's own.
+ * Each tab has its own, so two tabs of one shell keep different colours. */
 static void meagre_palette(int on)
 {
 	int i;
+	const unsigned short *pp = on > 0 && on <= MAXSESS ? sess[on - 1].pal : pal12;
 	if (!on && !pal_applied) return;
 	for (i = 0; i < 4; i++) {
 		if (on) {
 			short rgb[3];
 			if (!pal_applied) vq_color(vdih, meagre_base + i, 0, saved_rgb[i]);
-			pal_vdi(pal12[i], rgb);
+			pal_vdi(pp[i], rgb);
 			vs_color(vdih, meagre_base + i, rgb);
 		} else vs_color(vdih, meagre_base + i, saved_rgb[i]);
 	}
@@ -1384,14 +1570,12 @@ static void meagre_palette(int on)
 static void update_palette(void)
 {
 	win *top = top_win(), *want = top && top->meagre ? top : 0, *old = pal_win;
-	static int shown = -1;
-	int chk = top ? top->meagre : meagre_cols;
 	if (n_colours < 4) want = 0;
-	if (chk != shown) { menu_icheck(menu, I_MEAGRECOL, chk); shown = chk; }
+	update_menu_checks();
 	if (direct_colour) return;             /* nothing to switch: see use_colours */
-	if (want == pal_win) return;
+	if (want == pal_win && (!want || pal_applied == want->meagre)) return;
 	pal_win = want;
-	meagre_palette(want != 0);
+	meagre_palette(want ? want->meagre : 0);
 	if (old && old->used) redraw_all(old);
 	if (want) redraw_all(want);
 }
@@ -1405,417 +1589,188 @@ static void set_meagre_cols(int on)
 		return;
 	}
 	meagre_base = n_colours >= 16 ? 12 : 0;
-	meagre_cols = on;                    /* new windows follow the last choice */
+	/* only this tab: new tabs start as their shell's settings say */
+	if (on) on = cur_sess(w) ? SID(cur_sess(w)) : 0;   /* the tab's own colours */
 	if (w) {
 		w->meagre = on;
-		if (cur_sess(w)) cur_sess(w)->mcol = on;     /* the setting is the tab's */
+		if (cur_sess(w)) { cur_sess(w)->mcol = on; cur_sess(w)->own_look = 1; }   /* the tab's */
 		if (w == pal_win && !on) { pal_win = 0; meagre_palette(0); }
 		redraw_all(w);
 	}
 	update_palette();
 }
 
-/* --- View > MeagRE colour settings... --- */
-static char c_text[3][4];
+/* --- View > Colours...: a shell's own colours, with sliders --- */
+/* each colour (background, text, cursor) has a red, green and blue
+ * slider, 0-15 a gun (the $RGB of the STE, TT and Falcon palettes); on
+ * screens with a palette the window shows the colours as they move */
+#define CD_TRACK(i, j) (CD_T00 + (i) * (CD_T10 - CD_T00) + (j) * (CD_T01 - CD_T00))
 static const int c_pen[3] = { 0, 1, 3 };
+static char c_val[3][3][4];
+static char c_shell[16];
+static const unsigned short pal_amber[4] = { 0x100, 0xFB0, 0x000, 0xFE8 };
+static const unsigned short pal_vmsg[4] = { 0x000, 0x0C0, 0x060, 0x0F0 };
+/* (the colour themes of older versions, in the palette's 0-15 steps) */
+static const unsigned short pal_paper[4] = { 0xFED, 0x333, 0x998, 0x28C };
+static const unsigned short pal_solar[4] = { 0x033, 0x999, 0x466, 0xB80 };
+static const unsigned short pal_midnight[4] = { 0x223, 0xCDE, 0x779, 0xEBE };
+static const unsigned short pal_phosphor[4] = { 0x021, 0x3F6, 0x283, 0xAFA };
+static const unsigned short pal_ocean[4] = { 0x124, 0xDDE, 0x789, 0x7DC };
+
+/* the ready-made sets: a button and its colours (0: the shell's own) */
+static const struct { int obj; const unsigned short *pal; } cd_sets[] = {
+	{ CD_STD, 0 }, { CD_WB13, pal_wb13 }, { CD_WB20, pal_wb20 }, { CD_VMS, pal_vmsg },
+	{ CD_AMBER, pal_amber }, { CD_PAPER, pal_paper }, { CD_SOLAR, pal_solar },
+	{ CD_MIDNIGHT, pal_midnight }, { CD_PHOSPHOR, pal_phosphor }, { CD_OCEAN, pal_ocean },
+};
 
 static void setup_colour_dialog(void)
 {
-	int i;
-	for (i = 0; i < 3; i++) {
-		TEDINFO *t = cdlg[CD_BG + i].ob_spec.tedinfo;
-		t->te_ptext = c_text[i];
-		t->te_txtlen = 4;
-	}
+	int i, j;
+	for (i = 0; i < 3; i++)
+		for (j = 0; j < 3; j++) cdlg[CD_TRACK(i, j) + 2].ob_spec.free_string = c_val[i][j];
+	cdlg[CD_SHELL].ob_spec.free_string = c_shell;
 }
 
+static int cd_gun(unsigned short v, int j) { return (v >> (8 - 4 * j)) & 15; }
+
+/* the knobs and numbers for the colours p */
 static void cd_fill(const unsigned short *p)
 {
-	int i;
-	for (i = 0; i < 3; i++) sprintf(c_text[i], "%03X", p[c_pen[i]] & 0xfff);
+	int i, j;
+	for (i = 0; i < 3; i++)
+		for (j = 0; j < 3; j++) {
+			int t = CD_TRACK(i, j), v = cd_gun(p[c_pen[i]], j);
+			cdlg[t + 1].ob_x = (short)((long)(cdlg[t].ob_width - cdlg[t + 1].ob_width) * v / 15);
+			sprintf(c_val[i][j], "%2d", v);
+		}
 }
 
-static int cd_parse(unsigned short *p)
+/* redraw one object of the dialog (with what is behind it) */
+static void cd_redraw(int obj)
 {
-	int i, k;
-	for (i = 0; i < 3; i++) {
-		unsigned v = 0;
-		if (strlen(c_text[i]) != 3) return -1;
-		for (k = 0; k < 3; k++) {
-			int c = toupper((unsigned char)c_text[i][k]);
-			if (c >= '0' && c <= '9') v = v * 16 + (c - '0');
-			else if (c >= 'A' && c <= 'F') v = v * 16 + (c - 'A' + 10);
-			else return -1;
-		}
-		p[c_pen[i]] = v;
+	short ox, oy;
+	objc_offset(cdlg, obj, &ox, &oy);
+	objc_draw(cdlg, CD_BOX, 8, ox, oy, cdlg[obj].ob_width, cdlg[obj].ob_height);
+}
+
+/* show colours p in the tab as they are set (palette screens) */
+static void cd_preview(session *s, const unsigned short *p)
+{
+	memcpy(s->pal, p, sizeof s->pal);
+	if (!direct_colour && pal_applied == SID(s)) meagre_palette(SID(s));
+}
+
+/* a colour was chosen in the dialog: show it in the tab (switching the
+ * tab's colours on the first time, on screens with a palette at once) */
+static void cd_show(win *tw, session *ts, const unsigned short *np, int *changed)
+{
+	if (tw && !tw->meagre) {
+		meagre_base = n_colours >= 16 ? 12 : 0;
+		memcpy(ts->pal, np, sizeof ts->pal);
+		tw->meagre = SID(ts);
+		update_palette();
+		redraw_all(tw);
 	}
-	return 0;
+	cd_preview(ts, np);
+	*changed = 1;
 }
 
 static void colour_dialog(void)
 {
 	short x, y, w, h, btn;
-	unsigned short np[4];
-	int i;
+	unsigned short np[4], old[4];
+	win *tw = top_win();
+	session *ts = cur_sess(tw);
+	int i, j, k = win_pk(tw), done = 0, old_meagre = tw ? tw->meagre : 0, changed = 0;
 	if (n_colours < 4) {
 		alert(1, AL_NEEDCOL);
 		return;
 	}
-	memcpy(np, pal12, sizeof np);
+	if (!ts) return;
+	memcpy(old, ts->pal, sizeof old);
+	memcpy(np, old, sizeof np);
+	snprintf(c_shell, sizeof c_shell, "%s", ts && ts->kind[0] ? ts->kind : k == P_ASH ? "ASH" : k == P_VSH ? "VSH" : k == P_CPM ? "CPM" : k == P_DOS ? "DOS" : "MSH");
+	/* Nothing changes until a colour is chosen.  A tab in the desktop's
+	 * colours starts the sliders from those (pens 0 and 1). */
+	if (!old_meagre) {
+		short rgb[3];
+		int p2;
+		for (p2 = 0; p2 < 2; p2++) {
+			vq_color(vdih, p2, 0, rgb);
+			np[p2] = (unsigned short)((((rgb[0] * 15 + 500) / 1000) << 8) | (((rgb[1] * 15 + 500) / 1000) << 4) |
+			                          ((rgb[2] * 15 + 500) / 1000));
+		}
+		np[2] = np[1];
+		np[3] = np[1];
+	}
 	cd_fill(np);
 	wind_update(BEG_UPDATE);
 	wind_update(BEG_MCTRL);
 	form_center(cdlg, &x, &y, &w, &h);
 	form_dial(FMD_START, 0, 0, 0, 0, x, y, w, h);
 	objc_draw(cdlg, CD_BOX, 8, x, y, w, h);
-	for (;;) {
-		btn = form_do(cdlg, CD_BG) & 0x7fff;
+	while (!done) {
+		btn = form_do(cdlg, 0) & 0x7fff;
+		for (i = 0; i < 3; i++)
+			for (j = 0; j < 3; j++) {
+				int t = CD_TRACK(i, j), v = cd_gun(np[c_pen[i]], j), nv = v;
+				if (btn == t + 1) {
+					/* the knob dragged */
+					nv = (graf_slidebox(cdlg, t, t + 1, 0) * 15 + 500) / 1000;
+				} else if (btn == t) {
+					/* a click beside the knob: a step towards it */
+					short kx, ky, mx, my, mb, ks;
+					objc_offset(cdlg, t + 1, &kx, &ky);
+					graf_mkstate(&mx, &my, &mb, &ks);
+					nv = mx < kx ? v - 1 : v + 1;
+				} else continue;
+				if (nv < 0) nv = 0;
+				if (nv > 15) nv = 15;
+				np[c_pen[i]] = (unsigned short)((np[c_pen[i]] & ~(15 << (8 - 4 * j))) | (nv << (8 - 4 * j)));
+				cd_fill(np);
+				cd_redraw(t);
+				cd_redraw(t + 2);
+				cd_show(tw, ts, np, &changed);
+				btn = -1;
+			}
+		if (btn < 0) continue;
 		cdlg[btn].ob_state &= ~SELECTED;
-		if (btn == CD_WB13 || btn == CD_WB20) {
-			memcpy(np, btn == CD_WB13 ? pal_wb13 : pal_wb20, sizeof np);
+		for (i = 0; i < (int)(sizeof cd_sets / sizeof cd_sets[0]); i++) if (btn == cd_sets[i].obj) break;
+		if (i < (int)(sizeof cd_sets / sizeof cd_sets[0])) {
+			memcpy(np, cd_sets[i].pal ? cd_sets[i].pal : prof[k].pal, sizeof np);
 			cd_fill(np);
 			objc_draw(cdlg, CD_BOX, 8, x, y, w, h);
+			cd_show(tw, ts, np, &changed);
 			continue;
 		}
-		if (btn == CD_OK && cd_parse(np) < 0) {
-			alert(1, AL_HEX);
-			objc_draw(cdlg, CD_BOX, 8, x, y, w, h);
-			continue;
-		}
-		break;
+		done = 1;
 	}
 	form_dial(FMD_FINISH, 0, 0, 0, 0, x, y, w, h);
 	wind_update(END_MCTRL);
 	wind_update(END_UPDATE);
-	if (btn != CD_OK) return;
-	memcpy(pal12, np, sizeof pal12);
-	if (pal_applied) meagre_palette(1);           /* show the new colours now */
-	for (i = 0; i < MAXWIN; i++) if (wins[i].used && wins[i].meagre) redraw_all(&wins[i]);
-}
-
-/* ---------------------------------------------------------------- */
-/* View > Colour theme...: a dialog in a window (it stays open)       */
-/* ---------------------------------------------------------------- */
-static short th_wh = -1;                 /* its window */
-static int th_sel;                       /* the theme chosen in it */
-static short th_edit, th_idx;            /* the field being edited, cursor */
-static int th_shown;                     /* the text cursor is drawn */
-static char th_text[3][8];
-
-static int theme_ok(void) { return n_colours >= 256; }
-static int theme_active(void) { return theme_ok() && theme_id > 0; }
-static const unsigned long *theme_rgb(int id)
-{
-	return id == THEME_CUSTOM ? theme_custom : theme_presets[id];
-}
-
-static void rgb24_vdi(unsigned long c, short *out)
-{
-	out[0] = (short)(((c >> 16) & 255) * 1000L / 255);
-	out[1] = (short)(((c >> 8) & 255) * 1000L / 255);
-	out[2] = (short)((c & 255) * 1000L / 255);
-}
-
-/* put colours into three pens: off 0 = the theme, 3 = the preview */
-static void theme_pens(int off, const unsigned long *rgb)
-{
-	int i;
-	if (!theme_saved_ok) {
-		for (i = 0; i < 6; i++) vq_color(vdih, THEME_BASE + i, 0, theme_saved[i]);
-		theme_saved_ok = 1;
-	}
-	for (i = 0; i < 3; i++) {
-		short v[3];
-		rgb24_vdi(rgb[i], v);
-		vs_color(vdih, THEME_BASE + off + i, v);
-	}
-}
-
-/* the theme's colours into its pens, or the pens' own colours back */
-static void theme_palette(int on)
-{
-	int i;
-	if (on) {
-		if (!theme_active()) return;
-		theme_pens(0, theme_rgb(theme_id));
-		theme_applied = 1;
-	} else {
-		if (!theme_saved_ok) return;
-		for (i = 0; i < 6; i++) vs_color(vdih, THEME_BASE + i, theme_saved[i]);
-		theme_applied = 0;
-	}
-}
-
-static void th_fields(int id)
-{
-	int i;
-	for (i = 0; i < 3; i++) {
-		unsigned long c;
-		if (id == 0) {                    /* System: show pens 0 and 1 */
-			short v[3];
-			vq_color(vdih, i == 0 ? 0 : 1, 0, v);
-			c = ((v[0] * 255L / 1000) << 16) | ((v[1] * 255L / 1000) << 8) | (v[2] * 255L / 1000);
-		} else c = theme_rgb(id)[i];
-		sprintf(th_text[i], "%06lX", c & 0xFFFFFFL);
-	}
-}
-
-/* the three fields as colours; -1 if one isn't six hex digits */
-static int th_parse(unsigned long *rgb)
-{
-	int i, k;
-	for (i = 0; i < 3; i++) {
-		unsigned long v = 0;
-		if (strlen(th_text[i]) != 6) return -1;
-		for (k = 0; k < 6; k++) {
-			int c = toupper((unsigned char)th_text[i][k]);
-			if (c >= '0' && c <= '9') v = v * 16 + (c - '0');
-			else if (c >= 'A' && c <= 'F') v = v * 16 + (c - 'A' + 10);
-			else return -1;
+	if (btn == CD_OK && !changed) return;        /* nothing chosen: nothing changes */
+	if (btn != CD_OK) {
+		/* Cancel: the colours (and the window's look) as they were */
+		cd_preview(ts, old);
+		if (tw && tw->meagre != old_meagre) {
+			tw->meagre = old_meagre;
+			if (tw == pal_win && !old_meagre) { pal_win = 0; meagre_palette(0); }
+			update_palette();
+			redraw_all(tw);
 		}
-		rgb[i] = v;
-	}
-	return 0;
-}
-
-static void th_radios(int id)
-{
-	int i;
-	th_sel = id;
-	for (i = 0; i < N_THEMES; i++) {
-		if (i == id) tdlg[TH_T0 + i].ob_state |= SELECTED;
-		else tdlg[TH_T0 + i].ob_state &= ~SELECTED;
-	}
-}
-
-static void th_cursor(int on)
-{
-	short top, d;
-	if (th_wh < 0 || !th_edit) return;
-	wind_get(0, WF_TOP, &top, &d, &d, &d);
-	if (on && !th_shown && top == th_wh) {
-		objc_edit(tdlg, th_edit, 0, &th_idx, ED_INIT);
-		th_shown = 1;
-	} else if (!on && th_shown) {
-		if (top == th_wh) objc_edit(tdlg, th_edit, 0, &th_idx, ED_END);
-		th_shown = 0;
-	}
-}
-
-/* the preview: a few lines of a shell in the chosen colours */
-static void th_preview(const GRECT *clip)
-{
-	static const char *const lines[] = { "msh 1.2", "/dev/c $ ls", "bin  man  msh.rc", "/dev/c $ " };
-	short x, y, d, cw, ch, bg, fg, cur, pxy[4];
-	unsigned long rgb[3];
-	GRECT r;
-	int i;
-	objc_offset(tdlg, TH_PREVIEW, &x, &y);
-	r.g_x = x; r.g_y = y; r.g_w = tdlg[TH_PREVIEW].ob_width; r.g_h = tdlg[TH_PREVIEW].ob_height;
-	if (!rect_isect(clip, &r)) return;
-	if (th_sel == 0) { bg = 0; fg = 1; cur = 1; }
-	else {
-		if (th_sel != THEME_CUSTOM || th_parse(rgb) < 0)
-			memcpy(rgb, theme_rgb(th_sel), sizeof rgb);
-		theme_pens(3, rgb);
-		bg = THEME_BASE + 3; fg = bg + 1; cur = bg + 2;
-	}
-	set_clip(&r, 1);
-	fill_rect(x, y, tdlg[TH_PREVIEW].ob_width, tdlg[TH_PREVIEW].ob_height, bg);
-	vst_font(vdih, 1);
-	vst_height(vdih, char_h_aes >= 16 ? 13 : 6, &d, &d, &cw, &ch);
-	vst_effects(vdih, 0);
-	vst_alignment(vdih, 0, 5, &d, &d);
-	vswr_mode(vdih, MD_TRANS);
-	vst_color(vdih, fg);
-	for (i = 0; i < 4; i++) v_gtext(vdih, x + cw, y + ch / 2 + i * ch, (char *)lines[i]);
-	pxy[0] = x + cw + 9 * cw; pxy[1] = y + ch / 2 + 3 * ch;
-	pxy[2] = pxy[0] + cw - 1; pxy[3] = pxy[1] + ch - 1;
-	vswr_mode(vdih, MD_REPLACE);
-	vsf_interior(vdih, FIS_SOLID);
-	vsf_color(vdih, cur);
-	vr_recfl(vdih, pxy);
-	set_clip(&r, 0);
-	text_font();
-}
-
-static void th_redraw(const GRECT *area)
-{
-	GRECT r;
-	wind_update(BEG_UPDATE);
-	graf_mouse(M_OFF, 0);
-	th_cursor(0);
-	wind_get(th_wh, WF_FIRSTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
-	while (r.g_w > 0 && r.g_h > 0) {
-		GRECT c = r;
-		if (rect_isect(area, &c)) {
-			objc_draw(tdlg, TH_BOX, 8, c.g_x, c.g_y, c.g_w, c.g_h);
-			th_preview(&c);
-		}
-		wind_get(th_wh, WF_NEXTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
-	}
-	th_cursor(1);
-	graf_mouse(M_ON, 0);
-	wind_update(END_UPDATE);
-}
-
-static void th_redraw_obj(int obj)
-{
-	GRECT r;
-	objc_offset(tdlg, obj, &r.g_x, &r.g_y);
-	r.g_x -= 3; r.g_y -= 3;
-	r.g_w = tdlg[obj].ob_width + 6; r.g_h = tdlg[obj].ob_height + 6;
-	th_redraw(&r);
-}
-
-static void th_place(void)
-{
-	short x, y, w, h;
-	wind_get(th_wh, WF_WORKXYWH, &x, &y, &w, &h);
-	tdlg[TH_BOX].ob_x = x;
-	tdlg[TH_BOX].ob_y = y;
-}
-
-static void theme_close(void)
-{
-	if (th_wh < 0) return;
-	th_shown = 0;
-	wind_close(th_wh);
-	wind_delete(th_wh);
-	th_wh = -1;
-	if (theme_saved_ok) {                     /* the preview pens back */
-		int i;
-		for (i = 3; i < 6; i++) vs_color(vdih, THEME_BASE + i, theme_saved[i]);
-	}
-}
-
-static int save_inf(void);
-static void redraw_all(struct win *w);
-
-/* Apply (and Save): the chosen theme for all MSH windows */
-static void th_apply(int save)
-{
-	int i;
-	if (th_sel == THEME_CUSTOM && th_parse(theme_custom) < 0) {
-		alert(1, AL_HEX6);
 		return;
 	}
-	theme_id = th_sel;
-	theme_applied = 0;
-	if (!direct_colour) {
-		if (theme_id) theme_palette(1);
-		else { theme_palette(0); }
-	}
-	for (i = 0; i < MAXWIN; i++) if (wins[i].used && !wins[i].meagre) redraw_all(&wins[i]);
-	if (save && save_inf() < 0) alert(1, AL_INF);
-}
-
-static void th_button(int obj)
-{
-	tdlg[obj].ob_state |= SELECTED;
-	th_redraw_obj(obj);
-	evnt_timer(80L);
-	tdlg[obj].ob_state &= ~SELECTED;
-	th_redraw_obj(obj);
-	if (obj == TH_APPLY) th_apply(0);
-	else if (obj == TH_SAVE) th_apply(1);
-	else theme_close();
-}
-
-static void theme_dialog(void)
-{
-	short x, y, w, h, bx, by, bw, bh;
-	if (!theme_ok()) return;
-	if (th_wh >= 0) { wind_set(th_wh, WF_TOP, 0, 0, 0, 0); return; }
-	tdlg[TH_BOX].ob_state &= ~OUTLINED;          /* in a window: no outline */
-	tdlg[TH_TITLE].ob_flags |= OF_HIDETREE;          /* the window has the title */
-	tdlg[TH_BG].ob_spec.tedinfo->te_ptext = th_text[0];
-	tdlg[TH_FG].ob_spec.tedinfo->te_ptext = th_text[1];
-	tdlg[TH_CUR].ob_spec.tedinfo->te_ptext = th_text[2];
-	th_radios(theme_id);
-	th_fields(theme_id);
-	form_center(tdlg, &x, &y, &w, &h);
-	wind_calc(WC_BORDER, NAME | CLOSER | MOVER, tdlg[TH_BOX].ob_x, tdlg[TH_BOX].ob_y,
-	          tdlg[TH_BOX].ob_width, tdlg[TH_BOX].ob_height, &bx, &by, &bw, &bh);
-	if (by < desk_y) by = desk_y;
-	th_wh = wind_create(NAME | CLOSER | MOVER, bx, by, bw, bh);
-	if (th_wh < 0) { alert(1, AL_AESWIN); return; }
-	wind_set_str(th_wh, WF_NAME, tdlg[TH_TITLE].ob_spec.free_string);
-	wind_open(th_wh, bx, by, bw, bh);
-	th_place();
-	th_edit = TH_BG;
-	th_shown = 0;
-}
-
-/* a click in the theme window (when it is on top) */
-static void theme_click(short mx, short my)
-{
-	short obj = objc_find(tdlg, TH_BOX, 8, mx, my);
-	if (obj >= TH_T0 && obj < TH_T0 + N_THEMES) {
-		th_cursor(0);
-		th_radios(obj - TH_T0);
-		th_fields(th_sel);
-		th_redraw_obj(TH_BOX);
-	} else if (obj == TH_BG || obj == TH_FG || obj == TH_CUR) {
-		th_cursor(0);
-		th_edit = obj;
-		th_cursor(1);
-	} else if (obj == TH_APPLY || obj == TH_SAVE || obj == TH_CLOSE) th_button(obj);
-}
-
-/* a key for the theme window; 0 if it isn't one for it */
-static int theme_key(short key, short kstate)
-{
-	short next, kr;
-	if (kstate & K_ALT) return 0;                /* the menu shortcuts */
-	if ((key & 0xff) == 27) { theme_close(); return 1; }
-	th_cursor(1);
-	if (!form_keybd(tdlg, th_edit, th_edit, key, &next, &kr)) {
-		th_button(TH_APPLY);                     /* Return: the default button */
-		return 1;
-	}
-	if (kr) {
-		objc_edit(tdlg, th_edit, kr, &th_idx, ED_CHAR);
-		/* typing makes the colours the Custom theme */
-		if (th_sel != THEME_CUSTOM) {
-			th_radios(THEME_CUSTOM);
-			th_redraw_obj(TH_T0);                 /* the radio column(s) */
-			th_redraw_obj(TH_T0 + 4);
-			th_redraw_obj(TH_T0 + THEME_CUSTOM);
-		}
-		th_redraw_obj(TH_PREVIEW);
-	}
-	if (next && next != th_edit) {
-		th_cursor(0);
-		th_edit = next;
-		th_cursor(1);
-	}
-	return 1;
-}
-
-static void theme_message(short *msg)
-{
-	GRECT r;
-	switch (msg[0]) {
-	case WM_REDRAW:
-		r.g_x = msg[4]; r.g_y = msg[5]; r.g_w = msg[6]; r.g_h = msg[7];
-		th_redraw(&r);
-		break;
-	case WM_TOPPED:
-		wind_set(th_wh, WF_TOP, 0, 0, 0, 0);
-		th_cursor(1);
-		break;
-	case WM_UNTOPPED:
-		th_shown = 0;
-		break;
-	case WM_CLOSED:
-		theme_close();
-		break;
-	case WM_MOVED:
-		wind_set(th_wh, WF_CURRXYWH, msg[4], msg[5], msg[6], msg[7]);
-		th_place();
-		break;
-	}
+	/* only this tab: the shell's other tabs keep theirs, and new tabs start
+	 * in the shell's own colours */
+	memcpy(ts->pal, np, sizeof np);
+	ts->mcol = SID(ts);
+	ts->own_look = 1;
+	if (tw) tw->meagre = ts->mcol;
+	if (pal_applied == SID(ts)) meagre_palette(SID(ts));   /* show the new colours now */
+	update_palette();
+	if (tw) redraw_all(tw);
+	update_menu_checks();
 }
 
 /* ---------------------------------------------------------------- */
@@ -1968,10 +1923,14 @@ static int start_child(session *s)
 	else setenv("MSTERM_PIPE", "1", 1);       /* msh edits lines itself */
 	sprintf(num, "%d", (int)(s - sess) + 1);
 	setenv("MSTERM_ID", num, 1);              /* MeagREDOS shells show it as the CLI number */
+	if (ash_unix) setenv("ASH_UNIX", "1", 1);  /* ASH keeps the Unix BIN on its path */
+	else unsetenv("ASH_UNIX");
 	s->raw_keys = 0;
-	if (settings[S_STARTDIR][0] && chdir(settings[S_STARTDIR]) < 0) {
-		char msg[160];
-		sprintf(msg, fstr(TM_STARTDIR), settings[S_STARTDIR]);
+	apply_settings_for(s->pk);
+	if (s->startdir[0] ? chdir(s->startdir) < 0 :
+	    (prof[s->pk].set[S_STARTDIR][0] && chdir(prof[s->pk].set[S_STARTDIR]) < 0)) {
+		char msg[300];
+		sprintf(msg, fstr(TM_STARTDIR), s->startdir[0] ? s->startdir : prof[s->pk].set[S_STARTDIR]);
 		term_puts(s, msg);
 		term_puts(s, "\r\n");
 	}
@@ -1987,9 +1946,19 @@ static int start_child(session *s)
 			k++;
 		}
 		s->kind[k] = 0;
-		/* ASH starts in the MeagRE colours, other shells in the normal ones;
-		 * View > MeagRE colours changes it for the tab */
-		s->mcol = !strcmp(s->kind, "ASH") && n_colours >= 4;
+		/* ASH starts in the MeagRE colours, VSH in green on black, as
+		 * their profiles say; View > MeagRE colours changes it for the tab */
+		if (!s->own_font) {
+			s->font_mode = prof[s->pk].font_mode;
+			s->gdos_id = prof[s->pk].gdos_id;
+			s->gdos_pt = prof[s->pk].gdos_pt;
+		}
+		if (!s->own_look) {
+			memcpy(s->pal, prof[s->pk].pal, sizeof s->pal);
+			s->inverse = prof[s->pk].inverse;
+			s->mcol = n_colours >= 4 && prof[s->pk].cols ? SID(s) : 0;
+			if (pal_applied == SID(s)) meagre_palette(s->mcol);
+		}
 		if (s->win && is_visible(s)) s->win->meagre = s->mcol;
 	}
 
@@ -2074,9 +2043,27 @@ static void stop_child(session *s)
 	s->child_pid = -1;
 }
 
+/* After a key, give the shell a moment to echo it and show the echo
+ * straight away, rather than at the next poll: Fselect lets the shell
+ * run and wakes us as soon as it has written (at most 60 ms). */
+static long drain(session *s);
+static void wait_echo(session *s)
+{
+	long fd, m;
+	if (!s || s->child_gone) return;
+	fd = s->tty_mode ? s->master : s->from_child;
+	if (fd < 0 || fd > 31) return;
+	m = 1L << fd;
+	if (Fselect(60, &m, 0L, 0L) > 0) {
+		drain(s);
+		refresh(s);
+	}
+}
+
 static void send_bytes(session *s, const char *p, long n)
 {
-	long fd = s->tty_mode ? s->master : s->to_child;
+	long fd = s->tty_mode ? s->master : s->to_child, i;
+	for (i = 0; i < n; i++) if (p[i] == '\r' || p[i] == '\n') { s->at_prompt = 0; break; }
 	if (fd >= 0 && !s->child_gone) Fwrite(fd, n, p);
 }
 
@@ -2094,6 +2081,7 @@ static long drain(session *s)
 		n = Fread(fd, n, buf);
 		mlog("session %ld: read %ld bytes from handle %ld\n", (long)(s - sess) + 1, n, fd, 0);
 		if (n <= 0) break;
+		rx_feed(s, buf, n);
 		term_write(s, buf, n);
 		total += n;
 	}
@@ -2169,6 +2157,8 @@ static session *new_session(win *w)
 
 static void free_session(session *s)
 {
+	/* its colours leave the pens: a new tab that gets its number has its own */
+	if (pal_applied == SID(s)) meagre_palette(0);
 	stop_child(s);
 	free(s->chars); free(s->attrs); free(s->dirty); free(s->paste_buf);
 	s->used = 0;
@@ -2180,6 +2170,8 @@ static void switch_tab(win *w, int idx)
 	if (idx < 0 || idx >= w->ntabs) return;
 	w->cur = idx;
 	s = w->tab[idx];
+	if (s->font_mode != w->lay_fm || s->gdos_id != w->lay_gid || s->gdos_pt != w->lay_gpt)
+		reshape_win(w);                       /* this tab's font: whole cells again */
 	s->activity = 0;
 	s->all_dirty = 1;
 	if (w->meagre != s->mcol) {
@@ -2212,9 +2204,18 @@ static int add_tab(win *w)
 		alert(1, AL_NOMEMSH);
 		return -1;
 	}
+	s->pk = newtab_pk >= 0 ? newtab_pk : prog_from_cmdline ? P_OWN : pk_of_kind(shell_kind);
+	newtab_pk = -1;
+	s->font_mode = prof[s->pk].font_mode;            /* its shell's font, to start with */
+	s->gdos_id = prof[s->pk].gdos_id;
+	s->gdos_pt = prof[s->pk].gdos_pt;
+	strcpy(s->startdir, newtab_dir);
+	newtab_dir[0] = 0;
 	w->tab[w->ntabs++] = s;
 	w->cur = w->ntabs - 1;
+	use_win(w);
 	if (!had_bar && win_tabh(w) > 0) reshape_win(w);   /* tab bar appears */
+	use_win(w);
 	text_area(w, &text);
 	resize_session(s, text.g_h / cell_h, text.g_w / cell_w);
 	s->top_line = 0; s->abs_top = 0; s->filled = s->rows; s->cx = s->cy = 0;
@@ -2254,7 +2255,10 @@ static void close_window(win *w)
 	if (!any_window()) quit();
 }
 
-static int new_window(void)
+/* Open an empty window, sized for profile pk.  at: where its outer
+ * rectangle goes (its size too, if g_w and g_h are set), or 0 for the
+ * middle of the screen, a little lower and to the right of the others. */
+static win *open_win(int pk, const GRECT *at)
 {
 	win *w = 0;
 	GRECT r;
@@ -2265,31 +2269,158 @@ static int new_window(void)
 	}
 	if (!w) {
 		alert(1, AL_NOWIN);
-		return -1;
+		return 0;
 	}
 	memset(w, 0, sizeof *w);
 	w->wh = wind_create(wkind, desk_x, desk_y, desk_w, desk_h);
 	if (w->wh < 0) {
 		alert(1, AL_AESWIN);
-		return -1;
+		return 0;
 	}
 	w->used = 1;
-	w->meagre = meagre_cols && n_colours >= 4;
+	w->meagre = 0;                    /* set by the first tab's shell */
 	w->last_slpos = w->last_slsize = -1;
+	load_prof(pk);
+	w->lay_fm = req_fm; w->lay_gid = req_gid; w->lay_gpt = req_gpt;
 	wind_calc(WC_BORDER, wkind, desk_x, desk_y, 80 * cell_w, 25 * cell_h,
 	          &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+	if (at && at->g_w > 0 && at->g_h > 0) { r.g_w = at->g_w; r.g_h = at->g_h; }
 	if (r.g_w > desk_w) r.g_w = desk_w;
 	if (r.g_h > desk_h) r.g_h = desk_h;
-	r.g_x = desk_x + (desk_w - r.g_w) / 2 + n * 16;
-	r.g_y = desk_y + (desk_h - r.g_h) / 2 + n * 16;
+	if (at) {
+		r.g_x = at->g_x;
+		r.g_y = at->g_y;
+	} else {
+		r.g_x = desk_x + (desk_w - r.g_w) / 2 + n * 16;
+		r.g_y = desk_y + (desk_h - r.g_h) / 2 + n * 16;
+	}
 	if (r.g_x + r.g_w > desk_x + desk_w) r.g_x = desk_x + desk_w - r.g_w;
 	if (r.g_y + r.g_h > desk_y + desk_h) r.g_y = desk_y + desk_h - r.g_h;
+	if (r.g_x < desk_x) r.g_x = desk_x;
+	if (r.g_y < desk_y) r.g_y = desk_y;
 	snap(w, &r);
 	sprintf(w->title, " %s %d ", APPNAME, (int)(w - wins) + 1);
 	wind_set_str(w->wh, WF_NAME, w->title);
 	wind_open(w->wh, r.g_x, r.g_y, r.g_w, r.g_h);
+	return w;
+}
+
+static int new_window(void)
+{
+	win *w = open_win(prog_from_cmdline ? P_OWN : pk_of_kind(shell_kind), 0);
+	if (!w) return -1;
 	if (add_tab(w) < 0) { close_window(w); return -1; }
 	return 0;
+}
+
+/* Move tab idx of window w, shell and all, into window `to` - or, with
+ * to 0, into a new window at `at` (as open_win).  The shell goes on
+ * running: only its window changes.  A window left with no tabs closes. */
+static void move_tab(win *w, int idx, win *to, const GRECT *at)
+{
+	session *s;
+	GRECT text;
+	int i, had_bar;
+	if (idx < 0 || idx >= w->ntabs || to == w) return;
+	if (!to && w->ntabs < 2 && !at) return;       /* it has a window to itself */
+	if (to && to->ntabs >= MAXTAB) {
+		alert(1, AL_MAXTABS);
+		return;
+	}
+	s = w->tab[idx];
+	if (!to) {
+		if (w->ntabs < 2) {
+			/* the only tab: just move its window */
+			GRECT r;
+			wind_get(w->wh, WF_CURRXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+			r.g_x = at->g_x; r.g_y = at->g_y;
+			if (r.g_x + r.g_w > desk_x + desk_w) r.g_x = desk_x + desk_w - r.g_w;
+			if (r.g_y + r.g_h > desk_y + desk_h) r.g_y = desk_y + desk_h - r.g_h;
+			if (r.g_x < desk_x) r.g_x = desk_x;
+			if (r.g_y < desk_y) r.g_y = desk_y;
+			apply_geometry(w, &r);
+			return;
+		}
+		to = open_win(s->pk, at);
+		if (!to) return;
+	}
+
+	/* out of the old window */
+	had_bar = win_tabh(w) > 0;
+	for (i = idx; i < w->ntabs - 1; i++) w->tab[i] = w->tab[i + 1];
+	w->ntabs--;
+	if (w->ntabs == 0) {
+		wind_close(w->wh);
+		wind_delete(w->wh);
+		w->used = 0;
+		if (pal_win == w) pal_win = 0;
+		if (pending_newtab == w) pending_newtab = 0;
+	} else {
+		if (w->cur >= w->ntabs) w->cur = w->ntabs - 1;
+		if (had_bar && win_tabh(w) == 0) reshape_win(w);   /* tab bar goes away */
+		switch_tab(w, w->cur);
+	}
+
+	/* into the new one, as its current tab */
+	had_bar = win_tabh(to) > 0;
+	s->win = to;
+	s->sel_on = 0;
+	to->tab[to->ntabs++] = s;
+	if (to->ntabs == 1) to->cur = 0;
+	switch_tab(to, to->ntabs - 1);
+	if (!had_bar && win_tabh(to) > 0) reshape_win(to);   /* tab bar appears */
+	use_win(to);
+	text_area(to, &text);
+	resize_session(s, text.g_h / cell_h, text.g_w / cell_w);
+	s->all_dirty = 1;
+	to->last_slpos = to->last_slsize = -1;
+	update_titles(to);
+	redraw_all(to);
+	update_slider(to);
+	wind_set(to->wh, WF_TOP, 0, 0, 0, 0);
+	update_palette();
+}
+
+/* File > Tab to new window: the top window's tab, a little below it */
+static void split_tab(win *w)
+{
+	GRECT r;
+	if (!w || w->ntabs < 2) return;
+	wind_get(w->wh, WF_CURRXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+	r.g_x += 16;
+	r.g_y += 16;
+	move_tab(w, w->cur, 0, &r);
+}
+
+/* A tab dragged out of the tab bar: dropped on another MSTerm window it
+ * joins that window's tabs; dropped anywhere else (the desktop, another
+ * program's window) it gets a window of its own there. */
+static void drag_tab(win *w, int idx, const GRECT *tab)
+{
+	short ex, ey, mx, my, mb, ks;
+	short h;
+	GRECT cur, work;
+	win *to;
+	wind_update(BEG_MCTRL);
+	graf_mouse(FLAT_HAND, 0);
+	graf_dragbox(tab->g_w, tab->g_h, tab->g_x, tab->g_y,
+	             desk_x, desk_y, desk_w, desk_h, &ex, &ey);
+	graf_mouse(ARROW, 0);
+	wind_update(END_MCTRL);
+	graf_mkstate(&mx, &my, &mb, &ks);
+	if (ex - tab->g_x < 4 && tab->g_x - ex < 4 && ey - tab->g_y < 4 && tab->g_y - ey < 4)
+		return;                                     /* hardly moved: just a click */
+	get_work(w, &work);
+	if (mx >= work.g_x && mx < work.g_x + work.g_w && my >= work.g_y && my < work.g_y + work.g_h)
+		return;                                     /* still in its own window */
+	h = wind_find(mx, my);
+	to = h > 0 ? find_win(h) : 0;
+	if (to && to != w) { move_tab(w, idx, to, 0); return; }
+	/* a new window whose tab bar is about where the tab was dropped */
+	wind_get(w->wh, WF_CURRXYWH, &cur.g_x, &cur.g_y, &cur.g_w, &cur.g_h);
+	cur.g_x = ex - (work.g_x - cur.g_x);
+	cur.g_y = ey - (work.g_y - cur.g_y);
+	move_tab(w, idx, 0, &cur);
 }
 
 /* ---------------------------------------------------------------- */
@@ -2304,7 +2435,7 @@ static void clip_file(char *path)
 	if (!dir[0]) {
 		long map = Drvmap();
 		strcpy(dir, (map & 4) ? "C:\\CLIPBRD" : "A:\\CLIPBRD");
-		Dcreate(dir);
+		(void)Dcreate(dir);
 		scrp_write(dir);
 	}
 	n = strlen(dir);
@@ -2414,6 +2545,7 @@ static void mouse_cell(win *w, session *s, short mx, short my, long *line, int *
 {
 	GRECT text;
 	int r, c;
+	use_win(w);
 	text_area(w, &text);
 	c = (mx - text.g_x) / cell_w;
 	r = (my - text.g_y) / cell_h;
@@ -2445,8 +2577,21 @@ static void mouse_select(win *w, short mx, short my, short clicks, short kstate)
 		int tw;
 		get_work(w, &work);
 		tw = work.g_w / w->ntabs;
-		if (tw > 22 * tab_cw) tw = 22 * tab_cw;
-		if (mx - work.g_x < tw * w->ntabs) switch_tab(w, (mx - work.g_x) / tw);
+		if (tw > TAB_MAXC * tab_cw) tw = TAB_MAXC * tab_cw;
+		if (mx - work.g_x < tw * w->ntabs) {
+			int idx = (mx - work.g_x) / tw;
+			GRECT tab;
+			short bx, by;
+			switch_tab(w, idx);
+			graf_mkstate(&bx, &by, &mb, &ks);
+			if (mb & 1) {                          /* held down: drag it off */
+				tab.g_x = work.g_x + idx * tw;
+				tab.g_y = work.g_y;
+				tab.g_w = tw;
+				tab.g_h = tab_h;
+				drag_tab(w, idx, &tab);
+			}
+		} else new_shell_popup(mx, my);          /* the empty part of the bar: New shell... */
 		return;
 	}
 
@@ -2481,6 +2626,7 @@ static void mouse_select(win *w, short mx, short my, short clicks, short kstate)
 		int nc;
 		graf_mkstate(&mx, &my, &mb, &ks);
 		if (!(mb & 1)) break;
+		use_win(w);
 		if (my < text.g_y && s->view < s->filled - s->rows) set_view(s, s->view + 1);
 		else if (my >= text.g_y + s->rows * cell_h && s->view > 0) set_view(s, s->view - 1);
 		mouse_cell(w, s, mx, my, &nl, &nc);
@@ -2511,97 +2657,152 @@ static const char *s_key[S_COUNT] = {
 static void settings_from_env(void)
 {
 	const char *home = getenv("HOME");
+	int k;
 	strcpy(settings[S_PATH], INSTALL_DIR "\\BIN");
 	strcpy(settings[S_MANPATH], INSTALL_DIR "\\MAN");
 	strncpy(settings[S_HOME], home ? home : "", SLEN);
 	settings[S_HOME][SLEN] = 0;
 	strcpy(settings[S_PAGER], "less");
+	/* every shell starts from these, with its own look */
+	for (k = 0; k < NPROF; k++) {
+		profile *p = &prof[k];
+		memset(p, 0, sizeof *p);
+		memcpy(p->set, settings, sizeof settings);
+		p->font_mode = -1;                       /* decided at start-up */
+		p->gdos_id = 1;
+		p->gdos_pt = 10;
+		memcpy(p->pal, k == P_VSH ? vms_pal12 : k == P_CPM ? cpm_pal12 : k == P_DOS ? dos_pal12 : pal_wb13, sizeof p->pal);
+		p->cols = k == P_ASH || k == P_VSH || k == P_CPM || k == P_DOS;
+	}
 }
 
-static int want_inverse = -1, want_meagre = -1;
+/* which settings an MSTERM.INF gave for each shell */
+enum { G_FONT = 1, G_GDOS = 2, G_INV = 4, G_COLS = 8, G_PAL = 16, G_ENV = 64 };
+static int prof_given[NPROF];
+
+/* one per-shell key of MSTERM.INF into profile k */
+static int prof_key(int k, const char *key, const char *val)
+{
+	profile *p = &prof[k];
+	int i;
+	for (i = 0; i < S_COUNT; i++)
+		if (!strcmp(key, s_key[i])) {
+			strncpy(p->set[i], val, SLEN); p->set[i][SLEN] = 0;
+			prof_given[k] |= G_ENV;
+			return 1;
+		}
+	if (!strcmp(key, "FONT")) { p->font_mode = atoi(val); prof_given[k] |= G_FONT; return 1; }
+	if (!strcmp(key, "GDOSFONT")) { p->gdos_id = atoi(val); prof_given[k] |= G_GDOS; return 1; }
+	if (!strcmp(key, "GDOSPT")) { p->gdos_pt = atoi(val); prof_given[k] |= G_GDOS; return 1; }
+	if (!strcmp(key, "INVERSE")) { p->inverse = atoi(val) != 0; prof_given[k] |= G_INV; return 1; }
+	if (!strcmp(key, "MEAGRECOLOURS") || !strcmp(key, "COLOURS")) { p->cols = atoi(val) != 0; prof_given[k] |= G_COLS; return 1; }
+	if (!strcmp(key, "MEAGREPALETTE") || !strcmp(key, "PALETTE")) {
+		unsigned a, b2, c, d;
+		if (sscanf(val, "%x,%x,%x,%x", &a, &b2, &c, &d) == 4) {
+			p->pal[0] = a & 0xfff; p->pal[1] = b2 & 0xfff; p->pal[2] = c & 0xfff; p->pal[3] = d & 0xfff;
+			prof_given[k] |= G_PAL;
+		}
+		return 1;
+	}
+	/* the colour themes of older versions: accepted and left alone */
+	if (!strcmp(key, "THEME") || !strcmp(key, "THEMECOLOURS")) return 1;
+	return 0;
+}
 
 static void load_inf(void)
 {
 	FILE *f = fopen(inf_path, "r");
 	char line[400];
-	int i, have_kind = 0;
+	int k, have_kind = 0;
 	if (!f) return;
 	while (fgets(line, sizeof line, f)) {
 		char *eq, *e = line + strlen(line);
 		while (e > line && (e[-1] == '\n' || e[-1] == '\r')) *--e = 0;
 		if (line[0] == '#' || !(eq = strchr(line, '='))) continue;
 		*eq++ = 0;
-		for (i = 0; i < S_COUNT; i++)
-			if (!strcmp(line, s_key[i])) { strncpy(settings[i], eq, SLEN); settings[i][SLEN] = 0; }
-		if (!strcmp(line, "FONT")) font_mode = atoi(eq);
-		if (!strcmp(line, "GDOSFONT")) gdos_id = atoi(eq);
-		if (!strcmp(line, "GDOSPT")) gdos_pt = atoi(eq);
+		for (k = 1; k < NPROF; k++)
+			if (!strncmp(line, prof_tag[k], strlen(prof_tag[k]))) break;
+		if (k < NPROF) { prof_key(k, line + strlen(prof_tag[k]), eq); continue; }
+		if (prof_key(P_MSH, line, eq)) continue;
 		if (!strcmp(line, "SCROLLBACK")) sb_lines = atoi(eq);
-		if (!strcmp(line, "INVERSE")) want_inverse = atoi(eq);
-		if (!strcmp(line, "MEAGRECOLOURS")) want_meagre = atoi(eq);
 		if (!strcmp(line, "MEAGREFONT")) { strncpy(ff_path, eq, sizeof ff_path - 1); ff_path[sizeof ff_path - 1] = 0; }
 		if (!strcmp(line, "MEAGREFONTDOUBLE")) ff_dbl_pref = atoi(eq);
-		if (!strcmp(line, "MEAGREPALETTE")) {
-			unsigned a, b2, c, d;
-			if (sscanf(eq, "%x,%x,%x,%x", &a, &b2, &c, &d) == 4) {
-				pal12[0] = a & 0xfff; pal12[1] = b2 & 0xfff; pal12[2] = c & 0xfff; pal12[3] = d & 0xfff;
-			}
-		}
 		if (!strcmp(line, "PTY")) use_pty = atoi(eq) != 0;
 		if (!strcmp(line, "DEBUG")) debug_log = atoi(eq) != 0;
-		if (!strcmp(line, "THEME")) theme_id = atoi(eq);
-		if (!strcmp(line, "THEMECOLOURS"))
-			sscanf(eq, "%lx,%lx,%lx", &theme_custom[0], &theme_custom[1], &theme_custom[2]);
 		if (!strcmp(line, "LANG")) { strncpy(lang, eq, sizeof lang - 1); lang[sizeof lang - 1] = 0; }
+		if (!strcmp(line, "ASHUNIX")) ash_unix = atoi(eq) != 0;
 		if (!strcmp(line, "PERSONALITY")) {
-			shell_kind = !strcasecmp(eq, "meagre") ? SH_ASH : !strcasecmp(eq, "own") ? SH_OWN : SH_MSH;
+			shell_kind = !strcasecmp(eq, "meagre") ? SH_ASH : !strcasecmp(eq, "own") ? SH_OWN :
+			             !strcasecmp(eq, "vms") ? SH_VSH : !strcasecmp(eq, "cpm") ? SH_CPM : !strcasecmp(eq, "dos") ? SH_DOS : SH_MSH;
 			have_kind = 1;
 		}
 	}
 	fclose(f);
-	/* older MSTERM.INF files: a shell program set meant "use it" */
-	if (!have_kind && settings[S_SHELL][0]) shell_kind = SH_OWN;
-	meagre = shell_kind == SH_ASH;
+	/* older MSTERM.INF files: one set of settings for every shell */
+	for (k = 1; k < NPROF; k++) {
+		profile *p = &prof[k], *m = &prof[P_MSH];
+		if (!(prof_given[k] & G_ENV)) memcpy(p->set, m->set, sizeof p->set);
+		if (!(prof_given[k] & G_FONT) && k != P_ASH) p->font_mode = m->font_mode;
+		if (!(prof_given[k] & G_GDOS)) { p->gdos_id = m->gdos_id; p->gdos_pt = m->gdos_pt; }
+		if (!(prof_given[k] & G_INV)) p->inverse = m->inverse;
+		if (k == P_ASH && !(prof_given[k] & G_PAL) && (prof_given[P_MSH] & G_PAL)) memcpy(p->pal, m->pal, sizeof p->pal);
+	}
+	/* (MEAGRECOLOURS=1 of an older file meant "MeagRE colours in new windows") */
+	if (!have_kind && prof[P_MSH].set[S_SHELL][0]) shell_kind = SH_OWN;
 }
 
 static int save_inf(void)
 {
 	FILE *f = fopen(inf_path, "w");
-	int i;
+	int i, k;
+	store_prof();
 	if (!f) return -1;
 	fprintf(f, "# MSTERM.INF - settings for MSTerm\n");
-	for (i = 0; i < S_COUNT; i++) fprintf(f, "%s=%s\n", s_key[i], settings[i]);
-	fprintf(f, "FONT=%d\nSCROLLBACK=%d\nINVERSE=%d\nPTY=%d\n", font_mode, sb_lines, inverse, use_pty);
-	fprintf(f, "GDOSFONT=%d\nGDOSPT=%d\n", gdos_id, gdos_pt);
+	fprintf(f, "# plain keys: MSH (and anything not given for the others);\n");
+	fprintf(f, "# ASH.x, VSH.x, CPM.x, DOS.x and OWN.x: the settings of those shells\n");
+	fprintf(f, "SCROLLBACK=%d\nPTY=%d\n", sb_lines, use_pty);
 	fprintf(f, "MEAGREFONT=%s\nMEAGREFONTDOUBLE=%d\n", ff_path, ff_dbl_pref);
 	if (lang[0]) fprintf(f, "LANG=%s\n", lang);
-	fprintf(f, "PERSONALITY=%s\n", shell_kind == SH_ASH ? "meagre" : shell_kind == SH_OWN ? "own" : "mint");
-	fprintf(f, "MEAGRECOLOURS=%d\nMEAGREPALETTE=%03X,%03X,%03X,%03X\n", meagre_cols,
-	        pal12[0], pal12[1], pal12[2], pal12[3]);
-	fprintf(f, "THEME=%d\nTHEMECOLOURS=%06lX,%06lX,%06lX\n", theme_id,
-	        theme_custom[0] & 0xFFFFFFL, theme_custom[1] & 0xFFFFFFL, theme_custom[2] & 0xFFFFFFL);
+	fprintf(f, "PERSONALITY=%s\n", shell_kind == SH_ASH ? "meagre" : shell_kind == SH_OWN ? "own" :
+	        shell_kind == SH_VSH ? "vms" : shell_kind == SH_CPM ? "cpm" : shell_kind == SH_DOS ? "dos" : "mint");
+	fprintf(f, "ASHUNIX=%d\n", ash_unix);
+	for (k = 0; k < NPROF; k++) {
+		profile *p = &prof[k];
+		const char *t = prof_tag[k];
+		fprintf(f, "%s", k ? "\n" : "");
+		for (i = 0; i < S_COUNT; i++) fprintf(f, "%s%s=%s\n", t, s_key[i], p->set[i]);
+		fprintf(f, "%sFONT=%d\n%sGDOSFONT=%d\n%sGDOSPT=%d\n%sINVERSE=%d\n", t, p->font_mode, t, p->gdos_id,
+		        t, p->gdos_pt, t, p->inverse);
+		fprintf(f, "%s%s=%d\n", t, k ? "COLOURS" : "MEAGRECOLOURS", p->cols);
+		fprintf(f, "%s%s=%03X,%03X,%03X,%03X\n", t, k ? "PALETTE" : "MEAGREPALETTE",
+		        p->pal[0], p->pal[1], p->pal[2], p->pal[3]);
+	}
 	fclose(f);
 	return 0;
 }
 
-static void apply_settings(void)
+static void apply_settings_for(int k)
 {
 	char extra[SLEN + 1], *p, *tok;
+	profile *pr = &prof[k];
 	int i;
 	for (i = 0; i <= S_PAGER; i++) {
-		if (settings[i][0]) setenv(s_key[i], settings[i], 1);
+		if (pr->set[i][0]) setenv(s_key[i], pr->set[i], 1);
 		else unsetenv(s_key[i]);
 	}
-	setenv("MSH_PERSONALITY", meagre ? "meagre" : "mint", 1);
-	strcpy(extra, settings[S_EXTRA]);
+	setenv("MSH_PERSONALITY", k == P_ASH ? "meagre" : k == P_VSH ? "vms" : k == P_CPM ? "cpm" : k == P_DOS ? "dos" : "mint", 1);
+	strcpy(extra, pr->set[S_EXTRA]);
 	for (p = extra; (tok = strtok(p, " ")) != 0; p = 0) {
 		char *eq = strchr(tok, '=');
 		if (eq && eq != tok) { *eq = 0; setenv(tok, eq + 1, 1); }
 	}
 	if (!prog_from_cmdline) {
 		const char *env = getenv("MSHELL");
-		if (shell_kind == SH_OWN && settings[S_SHELL][0]) strcpy(prog, settings[S_SHELL]);
-		else if (shell_kind == SH_ASH) sprintf(prog, "%sASH.TTP", app_dir);
+		if (k == P_OWN && pr->set[S_SHELL][0]) strcpy(prog, pr->set[S_SHELL]);
+		else if (k == P_ASH) sprintf(prog, "%sASH.TTP", app_dir);
+		else if (k == P_VSH) sprintf(prog, "%sVSH.TTP", app_dir);
+		else if (k == P_CPM) sprintf(prog, "%sCPM.TTP", app_dir);
+		else if (k == P_DOS) sprintf(prog, "%sDOS.TTP", app_dir);
 		else if (env && *env) { strncpy(prog, env, sizeof prog - 1); prog[sizeof prog - 1] = 0; }
 		else sprintf(prog, "%sMSH.TTP", app_dir);
 	}
@@ -2622,44 +2823,110 @@ static void setup_env_dialog(void)
 
 static void restart_session(session *s);
 
+/* the Shell buttons, in profile order */
+static const int env_radio[NPROF] = { DL_PMINT, DL_PMEAGRE, DL_PVMS, DL_PCPM, DL_PDOS, DL_POWN };
+static const int env_kind[NPROF] = { SH_MSH, SH_ASH, SH_VSH, SH_CPM, SH_DOS, SH_OWN };
+static profile env_ed[NPROF];             /* the settings being edited */
+
+static void env_to_dialog(int k)
+{
+	int i;
+	for (i = 0; i < NPROF; i++) dlg[env_radio[i]].ob_state = i == k ? SELECTED : 0;
+	for (i = 0; i < S_COUNT; i++) strcpy(d_text[i], env_ed[k].set[i]);
+	/* the built-in fonts; none is lit while a GDOS or MeagRE font is in use */
+	dlg[DL_FSYS].ob_state = env_ed[k].font_mode == FONT_SYS ? SELECTED : 0;
+	dlg[DL_FSYS8].ob_state = env_ed[k].font_mode == FONT_SYS8 ? SELECTED : 0;
+	dlg[DL_F6X8].ob_state = env_ed[k].font_mode == FONT_6X8 ? SELECTED : 0;
+}
+
+static void env_from_dialog(int k)
+{
+	int i;
+	for (i = 0; i < S_COUNT; i++) strcpy(env_ed[k].set[i], d_text[i]);
+	if (dlg[DL_FSYS].ob_state & SELECTED) env_ed[k].font_mode = FONT_SYS;
+	else if (dlg[DL_FSYS8].ob_state & SELECTED) env_ed[k].font_mode = FONT_SYS8;
+	else if (dlg[DL_F6X8].ob_state & SELECTED) env_ed[k].font_mode = FONT_6X8;
+}
+
+/* File > Environment...: the shell of the current tab (and of new tabs),
+ * and each shell's own settings - clicking a Shell button shows that
+ * shell's.  OK with another shell chosen switches the tab to it. */
 static void env_dialog(void)
 {
 	short x, y, w, h, btn;
-	int i;
-	for (i = 0; i < S_COUNT; i++) strcpy(d_text[i], settings[i]);
-	dlg[DL_PMINT].ob_state = shell_kind == SH_MSH ? SELECTED : 0;
-	dlg[DL_PMEAGRE].ob_state = shell_kind == SH_ASH ? SELECTED : 0;
-	dlg[DL_POWN].ob_state = shell_kind == SH_OWN ? SELECTED : 0;
+	int i, k, shown, need_restart;
+	use_win(top_win());
+	store_prof();
+	memcpy(env_ed, prof, sizeof env_ed);
+	shown = cur_sess(top_win()) ? cur_sess(top_win())->pk : pk_of_kind(shell_kind);
+	env_to_dialog(shown);
+	dlg[DL_ASHUNIX].ob_state = ash_unix ? SELECTED : 0;
 	wind_update(BEG_UPDATE);
 	wind_update(BEG_MCTRL);
 	form_center(dlg, &x, &y, &w, &h);
 	form_dial(FMD_START, 0, 0, 0, 0, x, y, w, h);
 	objc_draw(dlg, DL_BOX, 8, x, y, w, h);
-	btn = form_do(dlg, DL_F0) & 0x7fff;
+	for (;;) {
+		btn = form_do(dlg, DL_F0) & 0x7fff;
+		for (k = 0; k < NPROF; k++) if (btn == env_radio[k]) break;
+		if (k == NPROF) break;
+		/* another shell: keep what was typed for this one, show that one's */
+		if (k != shown) {
+			for (i = 0; i < NPROF; i++) dlg[env_radio[i]].ob_state = i == shown ? SELECTED : 0;
+			env_from_dialog(shown);
+			shown = k;
+			env_to_dialog(shown);
+			objc_draw(dlg, DL_BOX, 8, x, y, w, h);
+		}
+	}
 	dlg[btn].ob_state &= ~SELECTED;
 	form_dial(FMD_FINISH, 0, 0, 0, 0, x, y, w, h);
 	wind_update(END_MCTRL);
 	wind_update(END_UPDATE);
 	if (btn == DL_CANCEL) return;
 
-	for (i = 0; i < S_COUNT; i++) strcpy(settings[i], d_text[i]);
+	env_from_dialog(shown);
+	shell_kind = env_kind[shown];
+	if (shell_kind == SH_OWN && !env_ed[P_OWN].set[S_SHELL][0]) alert(1, AL_OWNSHELL);
 	{
-		int was = meagre;
-		shell_kind = (dlg[DL_PMEAGRE].ob_state & SELECTED) ? SH_ASH :
-		             (dlg[DL_POWN].ob_state & SELECTED) ? SH_OWN : SH_MSH;
-		if (shell_kind == SH_OWN && !settings[S_SHELL][0]) {
-			alert(1, AL_OWNSHELL);
+		/* only a change to what the shell in the top window was started
+		 * with (its environment, or the Unix commands for ASH and VSH)
+		 * is a reason to offer a restart */
+		session *ts = cur_sess(top_win());
+		int au = (dlg[DL_ASHUNIX].ob_state & SELECTED) != 0;
+		need_restart = ts && (memcmp(env_ed[ts->pk].set, prof[ts->pk].set, sizeof prof[0].set) != 0 ||
+		                      (au != ash_unix && (ts->pk == P_ASH || ts->pk == P_VSH || ts->pk == P_CPM || ts->pk == P_DOS)));
+		ash_unix = au;
+	}
+	{
+		int font_changed[NPROF];
+		for (k = 0; k < NPROF; k++) font_changed[k] = env_ed[k].font_mode != prof[k].font_mode;
+		memcpy(prof, env_ed, sizeof prof);
+		cur_pk = -1;                          /* the globals from the new settings */
+		for (k = 0; k < NPROF; k++) {
+			/* a shell's font: its tabs that have no font of their own */
+			if (!font_changed[k]) continue;
+			for (i = 0; i < MAXSESS; i++)
+				if (sess[i].used && sess[i].pk == k && !sess[i].own_font) sess[i].font_mode = prof[k].font_mode;
 		}
-		meagre = shell_kind == SH_ASH;
-		/* the MeagRE shell brings the MeagRE font, if one is set */
-		if (meagre && !was && ff_loaded) set_font(FONT_FILE);
-		else if (!meagre && was && font_mode == FONT_FILE) set_font(desk_h < 300 ? FONT_SYS8 : FONT_SYS);
+		use_win(top_win());
+		for (k = 0; k < NPROF; k++) if (font_changed[k]) prof_changed(k);
 	}
 	if (btn == DL_SAVE && save_inf() < 0)
 		alert(1, AL_INF);
-	apply_settings();
-	if (alert(1, AL_RESTART) == 1)
-		restart_session(cur_sess(top_win()));
+	{
+		win *tw = top_win();
+		session *ts = cur_sess(tw);
+		if (ts && ts->pk != shown) {
+			/* another shell for this tab: start it now, in its own font */
+			short ofm = ts->font_mode, ogid = ts->gdos_id, ogpt = ts->gdos_pt;
+			ts->pk = shown;
+			restart_session(ts);       /* (its shell's font and colours, unless chosen for it) */
+			update_palette();
+			if (ts->font_mode != ofm || ts->gdos_id != ogid || ts->gdos_pt != ogpt) reshape_win(tw);
+			else redraw_all(tw);
+		} else if (need_restart) restart_session(ts);   /* the new settings at once */
+	}
 }
 
 
@@ -2714,6 +2981,8 @@ static void font_dialog(void)
 	short x, y, w, h, btn;
 	int idx;
 	short pt;
+
+	use_win(top_win());                   /* the GDOS font of the tab in front */
 
 	if (!gdos_ok) {
 		alert(1, AL_NOGDOS);
@@ -2828,15 +3097,16 @@ static void clear_scrollback(session *s)
 	}
 }
 
+static void rx_close_port(void);
+
 static void quit(void)
 {
 	int i;
+	rx_close_port();
 	for (i = 0; i < MAXSESS; i++) if (sess[i].used) stop_child(&sess[i]);
 	for (i = 0; i < MAXWIN; i++)
 		if (wins[i].used) { wind_close(wins[i].wh); wind_delete(wins[i].wh); }
 	meagre_palette(0);                       /* the desktop's colours back */
-	theme_close();
-	theme_palette(0);
 	menu_bar(menu, 0);
 	rsrc_free();
 	if (fonts_loaded) vst_unload_fonts(vdih, 0);
@@ -2870,10 +3140,263 @@ static void about(void)
 	wind_update(END_UPDATE);
 }
 
+/* ---------------------------------------------------------------- */
+/* sessions: sets of windows and tabs, saved to and opened from a file */
+/* ---------------------------------------------------------------- */
+/*
+ * A session file (*.MSS) is text:
+ *   WINDOW x y w h current-tab
+ *   TAB shell own-colours folder      (shell: MSH ASH VSH CPM DOS OWN)
+ * one WINDOW line followed by its TAB lines, for each window.  The folder
+ * is where the tab's shell was (shells report it at their prompt), so the
+ * session opens where you left off.  DEFAULT.MSS next to MSHELL.PRG is
+ * opened when MSTerm starts.
+ */
+static const char *pk_name[NPROF] = { "MSH", "ASH", "VSH", "CPM", "DOS", "OWN" };
+
+static int pk_from_name(const char *n)
+{
+	int k;
+	for (k = 0; k < NPROF; k++) if (!strcasecmp(n, pk_name[k])) return k;
+	return P_MSH;
+}
+
+/* the file selector, for a *.MSS file: 1 = chosen (full name in out) */
+static int pick_session(char *out, int max, int title, const char *defname)
+{
+	static char dir[300], name[20];
+	short btn = 0;
+	char *bs;
+	if (!dir[0]) sprintf(dir, "%s*.MSS", app_dir);
+	if (defname && !name[0]) strcpy(name, defname);
+	if (!fsel_exinput(dir, name, &btn, (char *)fstr(title)) || btn != 1 || !name[0]) return 0;
+	snprintf(out, max, "%s", dir);
+	bs = strrchr(out, '\\');
+	if (bs) bs[1] = 0;
+	else out[0] = 0;
+	if (!strchr(name, '.')) strcat(name, ".MSS");
+	strncat(out, name, max - strlen(out) - 1);
+	return 1;
+}
+
+static int save_session_file(const char *path)
+{
+	FILE *f = fopen(path, "w");
+	int i, t;
+	if (!f) return -1;
+	fprintf(f, "# MSTerm session: WINDOW x y w h current-tab, then TAB shell colours folder\n"
+	           "# and COLOURS background text - cursor ($RGB) inverse for each tab,\n"
+	           "# FONT mode gdos-font gdos-size for a tab whose font was chosen for it\n");
+	for (i = 0; i < MAXWIN; i++) {
+		win *w = &wins[i];
+		short x, y, ww, hh;
+		if (!w->used) continue;
+		wind_get(w->wh, WF_CURRXYWH, &x, &y, &ww, &hh);
+		fprintf(f, "WINDOW %d %d %d %d %d\n", x, y, ww, hh, w->cur);
+		for (t = 0; t < w->ntabs; t++) {
+			session *s = w->tab[t];
+			const char *dir = s->cwd[0] ? s->cwd : s->startdir;
+			fprintf(f, "TAB %s %d %s\n", pk_name[s->pk], s->mcol ? 1 : 0, dir);
+			fprintf(f, "COLOURS %03X %03X %03X %03X %d\n", s->pal[0], s->pal[1], s->pal[2], s->pal[3], s->inverse);
+			if (s->own_font) fprintf(f, "FONT %d %d %d\n", s->font_mode, s->gdos_id, s->gdos_pt);
+		}
+	}
+	return fclose(f) == 0 ? 0 : -1;
+}
+
+/* open a session's windows (as well as those already open): how many */
+static int open_session_file(const char *path)
+{
+	FILE *f = fopen(path, "r");
+	char line[300];
+	win *w = 0;
+	int cur = 0, opened = 0;
+	if (!f) return -1;
+	while (fgets(line, sizeof line, f)) {
+		char *e = line + strlen(line);
+		while (e > line && (e[-1] == '\n' || e[-1] == '\r')) *--e = 0;
+		if (!strncmp(line, "WINDOW ", 7)) {
+			GRECT r;
+			int x, y, ww, hh;
+			if (w && w->ntabs) switch_tab(w, cur < w->ntabs ? cur : 0);
+			w = 0;
+			if (sscanf(line + 7, "%d %d %d %d %d", &x, &y, &ww, &hh, &cur) < 4) continue;
+			r.g_x = (short)x; r.g_y = (short)y; r.g_w = (short)ww; r.g_h = (short)hh;
+			w = open_win(P_MSH, &r);
+			if (w) opened++;
+		} else if (!strncmp(line, "TAB ", 4) && w) {
+			char kind[8];
+			int cols = 0, n = 0;
+			session *s;
+			if (sscanf(line + 4, "%7s %d %n", kind, &cols, &n) < 2) continue;
+			newtab_pk = pk_from_name(kind);
+			snprintf(newtab_dir, sizeof newtab_dir, "%s", n ? line + 4 + n : "");
+			if (add_tab(w) < 0) { newtab_dir[0] = 0; continue; }
+			s = w->tab[w->ntabs - 1];
+			if (n_colours >= 4) {
+				s->own_look = 1;
+				s->mcol = cols ? SID(s) : 0;
+				if (is_visible(s)) { w->meagre = s->mcol; redraw_all(w); }
+			}
+		} else if (!strncmp(line, "FONT ", 5) && w && w->ntabs) {
+			/* the last tab's own font (shown when its tab is) */
+			session *s = w->tab[w->ntabs - 1];
+			int fm, gid, gpt;
+			if (sscanf(line + 5, "%d %d %d", &fm, &gid, &gpt) == 3 && fm >= FONT_SYS && fm <= FONT_FILE &&
+			    !(fm == FONT_FILE && !ff_loaded) && !(fm == FONT_GDOS && !gdos_ok)) {
+				s->font_mode = (short)fm; s->gdos_id = (short)gid; s->gdos_pt = (short)gpt;
+				s->own_font = 1;
+				if (is_visible(s)) reshape_win(w); else layout_win(w);
+			}
+		} else if (!strncmp(line, "COLOURS ", 8) && w && w->ntabs) {
+			/* the last tab's own colours */
+			session *s = w->tab[w->ntabs - 1];
+			unsigned int c[4];
+			int inv = -1;
+			if (sscanf(line + 8, "%x %x %x %x %d", &c[0], &c[1], &c[2], &c[3], &inv) >= 4) {
+				int k;
+				for (k = 0; k < 4; k++) s->pal[k] = (unsigned short)(c[k] & 0xfff);
+				if (inv >= 0) { s->inverse = inv != 0; if (is_visible(s)) inverse = s->inverse; }
+				if (s->mcol && pal_applied == s->mcol) meagre_palette(s->mcol);
+				if (is_visible(s)) redraw_all(w);
+			}
+		}
+	}
+	fclose(f);
+	if (w && w->ntabs) switch_tab(w, cur < w->ntabs ? cur : 0);
+	/* a window that got no tabs closes again */
+	{
+		int i;
+		for (i = 0; i < MAXWIN; i++)
+			if (wins[i].used && wins[i].ntabs == 0) {
+				wind_close(wins[i].wh);
+				wind_delete(wins[i].wh);
+				wins[i].used = 0;
+				opened--;
+			}
+	}
+	update_palette();
+	return opened;
+}
+
+static void open_session(void)
+{
+	char path[400];
+	if (!pick_session(path, sizeof path, TM_SESOPEN, 0)) return;
+	if (open_session_file(path) < 0) alert(1, AL_SESREAD);
+}
+
+static void save_session(void)
+{
+	char path[400];
+	if (!pick_session(path, sizeof path, TM_SESSAVE, "DEFAULT.MSS")) return;
+	if (save_session_file(path) < 0) alert(1, AL_SESWRITE);
+}
+
 static void next_tab(win *w, int dir)
 {
 	if (!w || w->ntabs < 2) return;
 	switch_tab(w, (w->cur + dir + w->ntabs) % w->ntabs);
+}
+
+/* File > New shell... (Alt-M), or a click on the empty part of the tab
+ * bar: a popup to open a tab or a window of any shell.  The AES's own
+ * popup menu where it has one (AES 4, MagiC), else a simple one. */
+static void new_shell_popup(short mx, short my)
+{
+	static const int order[NPROF] = { P_MSH, P_ASH, P_VSH, P_CPM, P_DOS, P_OWN };
+	static OBJECT pt[3 + 2 * NPROF];             /* the box, then the n lines */
+	static char txt[3 + 2 * NPROF][32];
+	static int has_popup = -1;
+	short cw, ch, d, wch = 0;
+	int n = 2 + 2 * NPROF, i, choice = -1, pk;
+	win *w;
+
+	if (has_popup < 0) {
+		/* menu_popup: AES 4.0 and up, or an AES that says so (MagiC) */
+		short a = 0, b = 0, c = 0, e = 0;
+		has_popup = _AESversion >= 0x0400;
+		if (!has_popup && appl_find("?AGI") == 0 && appl_getinfo(9, &a, &b, &c, &e)) has_popup = b != 0;
+	}
+	graf_handle(&cw, &ch, &d, &d);
+	for (i = 0; i < n; i++) {
+		int sect = i / (NPROF + 1), k = i % (NPROF + 1);
+		OBJECT *o = &pt[i + 1];
+		char *t = txt[i + 1];
+		memset(o, 0, sizeof *o);
+		o->ob_type = G_STRING;
+		o->ob_spec.free_string = t;
+		if (k == 0) {
+			/* a heading: New tab / New window */
+			snprintf(t, sizeof txt[0], " %s", fstr(sect ? FS_PP_WIN : FS_PP_TAB));
+			o->ob_state = DISABLED;
+		} else {
+			pk = order[k - 1];
+			snprintf(t, sizeof txt[0], "    %s ", dlg[env_radio[pk]].ob_spec.free_string);
+			if (pk == P_OWN && !prof[P_OWN].set[S_SHELL][0]) o->ob_state = DISABLED;   /* none set */
+		}
+		if ((short)strlen(t) > wch) wch = (short)strlen(t);
+	}
+	/* the box round them */
+	memset(&pt[0], 0, sizeof pt[0]);
+	pt[0].ob_type = G_BOX;
+	pt[0].ob_spec.index = 0x00FF1100L;          /* 1-pixel border, white inside */
+	pt[0].ob_next = -1;
+	pt[0].ob_head = 1;
+	pt[0].ob_tail = (short)n;
+	pt[0].ob_width = (short)((wch + 1) * cw);
+	pt[0].ob_height = (short)(n * ch);
+	for (i = 1; i <= n; i++) {
+		pt[i].ob_next = (short)(i < n ? i + 1 : 0);
+		pt[i].ob_head = pt[i].ob_tail = -1;
+		pt[i].ob_x = 0;
+		pt[i].ob_y = (short)((i - 1) * ch);
+		pt[i].ob_width = pt[0].ob_width;
+		pt[i].ob_height = ch;
+		pt[i].ob_flags = i == n ? LASTOB : 0;
+	}
+
+	if (has_popup) {
+		MENU m, out;
+		m.mn_tree = pt;
+		m.mn_menu = 0;
+		m.mn_item = 2;
+		m.mn_scroll = SCROLL_NO;
+		m.mn_keystate = 0;
+		memset(&out, 0, sizeof out);
+		if (menu_popup(&m, mx, my, &out) && out.mn_tree == pt) choice = out.mn_item;
+	} else {
+		/* our own: shown at the mouse until the next click */
+		short x = mx, y = my, bx, by, bb, bk;
+		if (x + pt[0].ob_width > desk_x + desk_w) x = desk_x + desk_w - pt[0].ob_width;
+		if (y + pt[0].ob_height > desk_y + desk_h) y = desk_y + desk_h - pt[0].ob_height;
+		if (x < desk_x) x = desk_x;
+		if (y < desk_y) y = desk_y;
+		pt[0].ob_x = x; pt[0].ob_y = y;
+		wind_update(BEG_UPDATE);
+		wind_update(BEG_MCTRL);
+		form_dial(FMD_START, 0, 0, 0, 0, x - 2, y - 2, pt[0].ob_width + 4, pt[0].ob_height + 4);
+		objc_draw(pt, 0, 1, x - 2, y - 2, pt[0].ob_width + 4, pt[0].ob_height + 4);
+		evnt_button(1, 1, 0, &bx, &by, &bb, &bk);        /* the button that opened it, up */
+		evnt_button(1, 1, 1, &bx, &by, &bb, &bk);        /* the choice */
+		choice = objc_find(pt, 0, 1, bx, by);
+		evnt_button(1, 1, 0, &bx, &by, &bb, &bk);
+		form_dial(FMD_FINISH, 0, 0, 0, 0, x - 2, y - 2, pt[0].ob_width + 4, pt[0].ob_height + 4);
+		wind_update(END_MCTRL);
+		wind_update(END_UPDATE);
+	}
+	if (choice < 1 || (pt[choice].ob_state & DISABLED)) return;
+	i = choice - 1;                              /* its place in the list */
+	pk = order[i % (NPROF + 1) - 1];
+	if (i / (NPROF + 1) == 0 && (w = top_win()) != 0) {
+		newtab_pk = pk;                          /* a tab in the window in front */
+		add_tab(w);
+	} else {
+		w = open_win(pk, 0);                     /* a window of its own */
+		if (!w) return;
+		newtab_pk = pk;
+		if (add_tab(w) < 0) close_window(w);
+	}
 }
 
 static void do_menu(short title, short item)
@@ -2882,10 +3405,13 @@ static void do_menu(short title, short item)
 	session *s = cur_sess(w);
 	switch (item) {
 	case I_ABOUT:    about(); break;
-	case I_THEME:    theme_dialog(); break;
 	case I_NEWWIN:   new_window(); break;
 	case I_NEWTAB:   if (w) add_tab(w); else new_window(); break;
+	case I_NEWPICK:  { short mx, my, mb, ks; graf_mkstate(&mx, &my, &mb, &ks); new_shell_popup(mx, my); break; }
 	case I_CLOSETAB: if (w) close_tab(w, w->cur); break;
+	case I_SPLITTAB: split_tab(w); break;
+	case I_OPENSESS: open_session(); break;
+	case I_SAVESESS: save_session(); break;
 	case I_ENV:      env_dialog(); break;
 	case I_RESTART:  restart_session(s); break;
 	case I_CLEAR:    clear_scrollback(s); break;
@@ -2898,8 +3424,8 @@ static void do_menu(short title, short item)
 	case I_F6X8:     set_font(FONT_6X8); break;
 	case I_FFILE:    font_file_dialog(); break;
 	case I_FGDOS:    font_dialog(); break;
-	case I_INVERSE:  set_inverse(!inverse); break;
-	case I_MEAGRECOL: { win *t = top_win(); set_meagre_cols(t ? !t->meagre : !meagre_cols); break; }
+	case I_INVERSE:  set_inverse(s ? !s->inverse : 0); break;
+	case I_MEAGRECOL: { win *t = top_win(); set_meagre_cols(t ? !t->meagre : !prof[win_pk(t)].cols); break; }
 	case I_MEAGREEDIT: colour_dialog(); break;
 	case I_NEXTTAB:  next_tab(w, 1); break;
 	case I_PREVTAB:  next_tab(w, -1); break;
@@ -2919,21 +3445,24 @@ static void do_key(short key, short kstate)
 		case 0x10: confirm_quit(); return;                       /* Alt-Q */
 		case 0x31: new_window(); return;                         /* Alt-N */
 		case 0x14: if (w) add_tab(w); else new_window(); return; /* Alt-T */
+		case 0x32: { short mx, my, mb, ks; graf_mkstate(&mx, &my, &mb, &ks); new_shell_popup(mx, my); return; }  /* Alt-M */
 		case 0x11: if (w) close_tab(w, w->cur); return;          /* Alt-W */
+		case 0x20: split_tab(w); return;                         /* Alt-D */
+		case 0x18: open_session(); return;                       /* Alt-O */
+		case 0x1f: save_session(); return;                       /* Alt-S */
 		case 0x25: clear_scrollback(s); return;                  /* Alt-K */
 		case 0x12: env_dialog(); return;                         /* Alt-E */
 		case 0x13: restart_session(s); return;                   /* Alt-R */
 		case 0x2e: copy_selection(s); return;                    /* Alt-C */
 		case 0x2f: paste_clipboard(s); return;                   /* Alt-V */
 		case 0x1e: select_all(s); return;                        /* Alt-A */
-		case 0x17: set_inverse(!inverse); return;                /* Alt-I */
+		case 0x17: set_inverse(s ? !s->inverse : 0); return;     /* Alt-I */
 		case 0x19: if (w) set_meagre_cols(!w->meagre); return;     /* Alt-P */
 		case 0x78: set_font(FONT_SYS); return;                   /* Alt-1 */
 		case 0x79: set_font(FONT_SYS8); return;                  /* Alt-2 */
 		case 0x7a: set_font(FONT_6X8); return;                   /* Alt-3 */
 		case 0x7b: if (ff_loaded) set_font(FONT_FILE); else font_file_dialog(); return; /* Alt-4 */
 		case 0x22: font_dialog(); return;                        /* Alt-G */
-		case 0x23: theme_dialog(); return;                       /* Alt-H */
 		}
 	}
 	if (!s) return;
@@ -2976,7 +3505,6 @@ static void do_message(short *msg)
 	win *w;
 	if (msg[0] == MN_SELECTED) { do_menu(msg[3], msg[4]); return; }
 	if (msg[0] == AP_TERM) quit();
-	if (th_wh >= 0 && msg[3] == th_wh) { theme_message(msg); return; }
 	w = find_win(msg[3]);
 	if (!w) return;
 	switch (msg[0]) {
@@ -3077,6 +3605,7 @@ static int poll_all(void)
 		}
 	}
 	for (i = 0; i < MAXSESS; i++) if (sess[i].used) refresh(&sess[i]);
+	rx_tick();
 	return busy;
 }
 
@@ -3126,6 +3655,8 @@ static int open_vdi(void)
 	return vdih > 0;
 }
 
+#include "msrexx.c"                   /* the STREX port, MSHELL.1 */
+
 int main(int argc, char **argv)
 {
 	int i, want_font = -1;
@@ -3149,11 +3680,6 @@ int main(int argc, char **argv)
 		rsrc_free(); v_clsvwk(vdih); appl_exit(); return 1;
 	}
 	if (ff_path[0] && load_font_file(ff_path, 0) < 0) ff_path[0] = 0;
-	if (font_mode >= FONT_SYS && font_mode <= FONT_FILE) want_font = font_mode;
-	if (want_font == FONT_FILE && !ff_loaded) want_font = -1;
-	/* the MeagRE personality starts in the MeagRE font, if one is set */
-	if (meagre && ff_loaded && font_mode < 0) want_font = FONT_FILE;
-	if (want_font == FONT_GDOS && !gdos_ok) want_font = -1;
 
 	prog[0] = 0;
 	strcpy(prog_args, "-i");
@@ -3176,7 +3702,6 @@ int main(int argc, char **argv)
 			}
 		}
 	}
-	apply_settings();
 	if (Kbshift(-1) & 3) use_pty = 0;     /* Shift held at start: safe mode */
 	on_magic = detect_magic();
 	if (on_magic) use_pty = 0;            /* MagiC: pipes, the shell edits and echoes */
@@ -3192,12 +3717,15 @@ int main(int argc, char **argv)
 		v_clsvwk(vdih); appl_exit(); return 1;
 	}
 
-	/* fonts: system font sizes and the tab bar's small font */
+	/* fonts: system font sizes, and the tab bar's: the size the AES uses
+	 * for menus and dialogs (8x16 on high resolutions, 8x8 on low and
+	 * medium), so tabs look the same whatever the VDI does with a small
+	 * height */
 	{
 		short d, cw, ch;
 		sys_h_big = char_h_aes >= 16 ? 13 : 6;
 		vst_font(vdih, 1);
-		vst_height(vdih, 6, &d, &d, &cw, &ch);
+		vst_height(vdih, sys_h_big, &d, &d, &cw, &ch);
 		tab_cw = cw; tab_ch = ch;
 		tab_h = ch + 6;
 	}
@@ -3206,18 +3734,25 @@ int main(int argc, char **argv)
 	setup_font_dialog();
 	if (!gdos_ok) menu_ienable(menu, I_FGDOS, 0);
 	menu_bar(menu, 1);
-	menu_register(ap_id, "  MSTerm ");
+	menu_register(ap_id, "  MShell ");
 
-	if (want_font < 0) want_font = (desk_h < 300) ? FONT_SYS8 : FONT_SYS;
-	set_font(want_font);
-	if (want_inverse == 1) set_inverse(1);
+	/* each shell's font: as saved, else the system font (8x8 on low and
+	 * medium resolution); ASH starts in the MeagRE font if one is set;
+	 * -f on the command line for all of them */
+	for (i = 0; i < NPROF; i++) {
+		profile *p = &prof[i];
+		if (want_font >= 0) p->font_mode = want_font;
+		if (p->font_mode == FONT_FILE && !ff_loaded) p->font_mode = -1;
+		if (p->font_mode == FONT_GDOS && !gdos_ok) p->font_mode = -1;
+		if (p->font_mode < FONT_SYS || p->font_mode > FONT_FILE)
+			p->font_mode = (i == P_ASH && ff_loaded) ? FONT_FILE : (desk_h < 300) ? FONT_SYS8 : FONT_SYS;
+	}
+	cur_pk = -1;
+	load_prof(pk_of_kind(shell_kind));
+	update_menu_checks();
 	meagre_base = n_colours >= 16 ? 12 : 0;
 	setup_colour_dialog();
 	if (n_colours < 4) { menu_ienable(menu, I_MEAGRECOL, 0); menu_ienable(menu, I_MEAGREEDIT, 0); }
-	if (theme_id < 0 || theme_id >= N_THEMES || !theme_ok()) theme_id = 0;
-	if (!theme_ok()) menu_ienable(menu, I_THEME, 0);
-	else if (theme_id && !direct_colour) theme_palette(1);   /* palette screens: for good */
-	else if (want_meagre == 1) meagre_cols = 1;      /* windows opened from now on */
 
 	/* A stopped GEM program would freeze MultiTOS, so MSTerm ignores the
 	 * job-control signals (the shell resets them for the programs it runs)
@@ -3230,35 +3765,50 @@ int main(int argc, char **argv)
 	signal(SIGTTOU, SIG_IGN);
 	signal(SIGPIPE, SIG_IGN);
 
-	if (new_window() < 0) quit();
+	{
+		/* DEFAULT.MSS next to MSHELL.PRG: the session to start with */
+		char def[300];
+		sprintf(def, "%sDEFAULT.MSS", app_dir);
+		if (prog_from_cmdline || open_session_file(def) <= 0)
+			if (new_window() < 0) quit();
+	}
+	/* STREX: the port MSHELL.1, while REXXD runs (nothing without it) */
+	rx_port = rxs_open("MSHELL", ap_id, rx_command, NULL);
 
 	for (;;) {
 		short msg[8], mx, my, mb, ks, key, nc;
+		/* Poll the shells every 20 ms while something is happening, and
+		 * every 100 ms once things have been quiet for a second: on a
+		 * 68000 polling at 50 Hz takes time from the programs we run. */
+		static int quiet;
 		short ev = evnt_multi(MU_MESAG | MU_KEYBD | MU_TIMER | MU_BUTTON,
 		                      2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-		                      msg, 20L, &mx, &my, &mb, &ks, &key, &nc);
-		if (ev & MU_MESAG) do_message(msg);
-		{
-			short top = -1, d;
-			if (th_wh >= 0) wind_get(0, WF_TOP, &top, &d, &d, &d);
-			if (ev & MU_KEYBD) {
-				if (!(th_wh >= 0 && top == th_wh && theme_key(key, ks))) do_key(key, ks);
-			}
-			if (ev & MU_BUTTON) {
-				if (th_wh >= 0 && wind_find(mx, my) == th_wh) {
-					if (top == th_wh) theme_click(mx, my);
-				} else do_button(mx, my, nc, ks);
-			}
+		                      msg, rxs_pending(rx_port) ? 0L : quiet >= 50 && !rx_nwait ? 100L : 20L,
+		                      &mx, &my, &mb, &ks, &key, &nc);
+		if (ev & (MU_MESAG | MU_KEYBD | MU_BUTTON)) quiet = 0;
+		if ((ev & MU_MESAG) && !rxs_message(rx_port, msg)) do_message(msg);
+		rxs_idle(rx_port);
+		if (rx_quit) quit();
+		if (ev & MU_KEYBD) {
+			do_key(key, ks);
+			wait_echo(cur_sess(top_win()));
 		}
-		poll_all();
+		if (ev & MU_BUTTON) do_button(mx, my, nc, ks);
+		if (poll_all()) quiet = 0;
+		else if (quiet < 50) quiet++;
 		if (direct_colour && pal_applied) meagre_palette(0);   /* pens back for others */
-		if (direct_colour && theme_applied) theme_palette(0);
 		/* the MeagRE colours follow the active window: the AES 4.0 messages
 		 * WM_UNTOPPED / WM_ONTOP do it at once (see do_message); this also
 		 * catches older AESes and windows closed by other programs */
 		{
 			static int tick;
 			if (++tick >= 25) { tick = 0; update_palette(); }
+		}
+		if (inv_sess) {
+			/* inverse colours for the tab whose shell asked */
+			session *t = inv_sess;
+			inv_sess = 0;
+			if (t->used) set_tab_inverse(t, inv_val == 2 ? !t->inverse : inv_val);
 		}
 		if (pending_newtab) {
 			win *w = pending_newtab;

@@ -1,4 +1,4 @@
-.TH PATHPART A "November 2026" "ash 1.2" "MeagREDOS commands"
+.TH PATHPART A "December 2026" "ash 2.0" "MeagREDOS commands"
 .SH NAME
 PathPart \- split or join paths
 .SH TEMPLATE

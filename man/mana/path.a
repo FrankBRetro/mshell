@@ -1,4 +1,4 @@
-.TH PATH A "November 2026" "ash 1.2" "MeagREDOS commands"
+.TH PATH A "December 2026" "ash 2.0" "MeagREDOS commands"
 .SH NAME
 Path \- the command search path
 .SH TEMPLATE
@@ -8,10 +8,13 @@ PATH/M,ADD/S,SHOW/S,RESET/S,REMOVE/S,QUIET/S,HEAD/S
 Shows or changes the command search path ($PATH). Directories given are added (ADD is optional; HEAD puts them first); REMOVE takes them away; RESET starts again with the given ones, or with the path the shell started with. SHOW lists the path.
 .PP
 Path is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBPath ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+The Unix commands (ls, grep, top ...) are not on ASH's path: run them as UNIX:ls, or add them all with PATH UNIX: ADD. ASHUNIX=1 in MSTERM.INF (Unix commands in ASH, in MSTerm's Environment dialog) keeps them on the path from the start.
 .SH EXAMPLE
 .nf
 Path
 Path WORK:bin ADD
+Path UNIX: ADD
 Path WORK:bin REMOVE
 .fi
 .SH SEE ALSO

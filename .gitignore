@@ -2,3 +2,4 @@ host/
 *.o
 .DS_Store
 _to_delete/
+tools/__pycache__/

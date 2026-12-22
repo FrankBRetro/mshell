@@ -11,6 +11,9 @@
  * Prints the elapsed (real) time and the processor time used by the
  * command (user and system), on the error output, after it finishes.
  * The exit status is the command's.
+ *
+ * A command that isn't a program (a built-in of ASH, VSH or CPM, such
+ * as Dir) is run by the shell time was started from: $SHELL -c.
  */
 #include "common.h"
 #include <signal.h>
@@ -31,6 +34,7 @@ int main(int argc, char **argv)
 	struct timeval t0, t1;
 	struct rusage ru;
 	const char *prog;
+	char **cmd;
 	pid_t pid;
 	int st = 0, posix = 0, code;
 	volatile int i = 1;
@@ -41,10 +45,38 @@ int main(int argc, char **argv)
 		fprintf(stderr, "usage: time [-p] command [args...]\n");
 		return 2;
 	}
+	cmd = argv + i;
 	prog = find_exe(argv[i]);
 	if (!prog) {
-		fprintf(stderr, "time: %s: command not found\n", argv[i]);
-		return 127;
+		/* not a program: maybe a command of the shell we came from
+		 * ("UNIX:time Dir" in ASH): $SHELL -c "command args" */
+		const char *sh = getenv("SHELL");
+		static char shell[600], *sav[4];
+		const char *sp = sh && *sh ? find_exe(sh) : 0;
+		size_t len = 1;
+		int k;
+		char *line;
+		if (!sp) {
+			fprintf(stderr, "time: %s: command not found\n", argv[i]);
+			return 127;
+		}
+		snprintf(shell, sizeof shell, "%s", sp);
+		for (k = i; k < argc; k++) len += strlen(argv[k]) + 3;
+		if (!(line = malloc(len))) return 1;
+		line[0] = 0;
+		for (k = i; k < argc; k++) {
+			int q = !argv[k][0] || strpbrk(argv[k], " \t") != 0;
+			if (k > i) strcat(line, " ");
+			if (q) strcat(line, "\"");
+			strcat(line, argv[k]);
+			if (q) strcat(line, "\"");
+		}
+		sav[0] = shell;
+		sav[1] = "-c";
+		sav[2] = line;
+		sav[3] = 0;
+		prog = shell;
+		cmd = sav;
 	}
 	gettimeofday(&t0, 0);
 	if (is_magic()) {
@@ -52,14 +84,14 @@ int main(int argc, char **argv)
 		long r;
 		signal(SIGINT, SIG_IGN);
 		signal(SIGQUIT, SIG_IGN);
-		r = tp_spawn(0, prog, argv + i);
+		r = tp_spawn(0, prog, cmd);
 		if (r < 0) { fprintf(stderr, "time: %s: cannot run (error %ld)\n", argv[i], r); return 126; }
 		st = (int)((r & 0xff) << 8);
 		pid = 0;
 	} else {
 		pid = vfork();
 		if (pid == 0) {
-			execv(prog, argv + i);
+			execv(prog, cmd);
 			_exit(126);
 		}
 		if (pid < 0) { perror("time: fork"); return 1; }

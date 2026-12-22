@@ -58,7 +58,12 @@ int main(int argc, char **argv)
 			int st = prog ? tp_run_wait(prog, argv + i) : -1;
 			if (st >= 0) return WEXITSTATUS(st);
 			errno = ENOENT;
-		} else execvp(argv[i], argv + i);
+		} else {
+			/* find it ourselves: execvp doesn't try .ttp, .tos and .prg */
+			const char *prog = find_exe(argv[i]);
+			if (prog) execv(prog, argv + i);
+			else errno = ENOENT;
+		}
 		fprintf(stderr, "cd: %s: %s\n", argv[i], strerror(errno));
 		return 127;
 	}

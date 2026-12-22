@@ -1,0 +1,637 @@
+============================================================================
+                      MSHELL MSH - The bash-like shell
+                  MShell 2.0 for MiNT, MultiTOS and MagiC
+             Copyright (c) 2026 Francis C Bullen - MIT License
+============================================================================
+
+
+CONTENTS
+
+  1.  Getting started
+  2.  The MSH shell in detail
+  3.  Command reference
+  4.  Quick reference
+      Appendix A: the Unix commands
+
+
+============================================================================
+1  GETTING STARTED
+============================================================================
+
+  MSH is the bash-like shell of MSHELL: the Unix way of working, with pipes,
+  redirection, job control and the Unix commands in the BIN folder (ls, cp,
+  grep, less, vi, tar ...). It is the default shell of MSTerm.
+
+A first session
+---------------
+
+    $ pwd                     where am I?
+    $ ls -l                   what is here, in detail
+    $ cd /dev/c/apps          change directory (C:\APPS works too)
+    $ cat readme.txt | less   read a file a screen at a time
+    $ grep -i atari *.txt     search files for text
+    $ cp notes.txt notes.bak  copy a file
+    $ mkdir work && cd work   make a directory, and go into it
+    $ man ls                  the manual page of a command
+    $ help                    the shell's own (builtin) commands
+    $ tutorial                a safe, guided tour
+
+Paths
+-----
+
+  MiNT gives every drive a Unix-style path: C:\APPS\MSHELL is
+  /dev/c/apps/mshell (also c:/apps/mshell or u:/c/apps/mshell), and MSH
+  shows paths that way. TOS paths with backslashes can be typed as they are.
+  On TOS drives names are 8.3 and case doesn't matter.
+
+Programs
+--------
+
+  A command that isn't a builtin is looked for in the folders of PATH, with
+  or without its .TTP, .PRG or .TOS. GEM programs (.PRG, .APP) are started
+  through the AES, so they open their windows as usual; open starts a
+  program on its own, without waiting for it.
+
+Getting help
+------------
+
+  help lists the builtins, man <command> shows a manual page, and appendix A
+  below lists every Unix command with what it does. UNIX.TXT has all their
+  manual pages.
+
+
+Starting MSH
+------------
+
+  The shells run in MSTerm, the MShell terminal (MSHELL.PRG), in windows and
+  tabs. File > Environment... (Alt-E) chooses the shell a new tab runs: MSH,
+  ASH, VSH, CP/M, DOS or a program of your own, and its settings: PATH,
+  HOME, the start folder and any other variables. View > Custom colours...
+  sets a tab's colours, and View > Shell colours turns them on or off. File
+  > New tab (Alt-T) opens another tab, File > New shell... (Alt-M) a tab or
+  a window of any shell, and every shell can also be started by its name
+  from another one (msh, ash, vsh, cpm, dos).
+
+  MSH is the program MSH.TTP next to MSHELL.PRG. Started with -c "command"
+  it runs that one command and ends; with a script's name it runs the
+  script.
+
+
+Editing the command line
+------------------------
+
+  All five shells share one line editor, so the keys are the same
+  everywhere:
+
+  Left Right    move the cursor (also ^B ^F)
+  Up Down       step through earlier commands (the history)
+  ^A ^E         start / end of the line (also Clr/Home)
+  Backspace Delete
+                delete before / under the cursor
+  ^K ^U ^W      delete to the end / to the start of the line / the word
+                before
+  ^R            search the history: type part of an earlier command; ^R
+                again finds an older one, Return runs it
+  Tab           complete a command or file name; press it twice to see the
+                choices
+  ^L            clear the screen
+  ^C            abandon the line, or interrupt the program that is running
+  ^Z            stop the program that is running and get the prompt back (FG
+                continues it)
+  ^D            on an empty line, leave the shell
+
+  The history is saved when the shell ends and is there again next time.
+
+
+Safe to try
+-----------
+
+  TUTORIAL (tutorial in MSH) walks through the shell step by step in a
+  practice folder of its own, removed at the end, and runs only the commands
+  it asks for, so nothing of yours can be changed. selftest msh checks the
+  shell, selftest all every shell and command.
+
+
+============================================================================
+2  THE MSH SHELL IN DETAIL
+============================================================================
+
+
+Synopsis
+--------
+
+  msh [-i] [-c command] [script [args...]]
+
+Description
+-----------
+
+  msh reads command lines, either typed at the prompt or from a script, and
+  runs them. It is normally started by MSTerm, but runs in any MiNT
+  terminal.
+
+  MSHELL has a second shell, ASH.TTP, with MeagREDOS commands, paths,
+  patterns and scripts; MSTerm runs either, chosen in its Environment
+  dialog. See ash(1).
+
+Syntax
+------
+
+  a | b         pipe: standard output of a becomes the input of b
+
+  a ; b         run a, then b
+
+  a && b        run b only if a succeeded
+
+  a || b        run b only if a failed
+
+  a &           run a in the background as a numbered job
+
+  < file        read standard input from file
+
+  > file        write standard output to file (>> appends)
+
+  2> file       write error output to file (2>> appends)
+
+  2>&1          send errors where output goes (1>&2 the other way)
+
+  &> file       output and errors to file
+
+  # comment     the rest of the line is ignored
+
+Quoting and expansion
+---------------------
+
+  Text in 'single quotes' is taken literally. In "double quotes" variables
+  are expanded but spaces and wildcards are kept. A backslash quotes the
+  next character only if that character is special to the shell, so TOS
+  paths like C:\BIN\LS.TTP can be typed as they are.
+
+  $NAME ${NAME} are replaced by variables; $? is the last exit status, $$
+  the shell's process ID, $0..$9, $#, $@ and $* the script arguments. A
+  leading ~ means $HOME.
+
+  * ? [abc] [a-z] [!x] match file names (case-blind on TOS drives). A
+  pattern that matches nothing is left as it is.
+
+  !! !n !prefix repeat the last command, command n from history, or the last
+  command starting with prefix.
+
+  NAME=value on its own sets a variable for the shell and every program it
+  starts. Written before a command, as in PAGER= man ls, it applies to that
+  command only.
+
+History
+-------
+
+  Every command typed is kept, up to the last 200, and saved in
+  $HOME\MSH.HIS (or MSH.HIS next to MSH.TTP when HOME is not set; $HISTFILE
+  overrides both), so it is there again next time. Use the arrow keys, ^R,
+  the ! forms above, or history to list it.
+
+Job control
+-----------
+
+  Every command line runs as a job in its own process group, and is given
+  the terminal while it runs.
+
+  command &     starts a background job and prints its number and process
+                ID, e.g. [1] 42. When it ends, the next prompt reports [1]+
+                Done.
+
+  ^Z            stops the job that is running in the foreground; it is
+                listed as Stopped.
+
+  jobs          lists running and stopped jobs. + marks the current job, -
+                the previous one.
+
+  fg            brings a job back to the foreground (and continues it if
+                stopped).
+
+  bg            lets a stopped job carry on in the background.
+
+  kill          sends a signal to a job or process.
+
+  wait          waits for background jobs to finish.
+
+  Jobs are named %1, %2 ..., %% or %+ (current), %- (previous) or %prefix
+  (the job whose command starts with prefix). Leaving the shell with stopped
+  jobs gives a warning first; jobs still running when the shell ends are
+  sent a hang-up signal.
+
+  Background jobs read from /dev/null, so they never stop waiting for
+  keyboard input, and may write to the console. When a background job ends
+  or stops, it is reported straight away, even at an idle prompt.
+
+  Builtins in a pipeline, and lists such as a && b &, run in a new msh; like
+  in other shells, cd dir & does not change the shell's own directory.
+
+Gem programs
+------------
+
+  GEM programs (.PRG, .APP, .GTP) run like any other program: xload waits
+  until the program ends, xload & runs it as a background job that jobs
+  lists and kill can end. They are protected from ^Z and from being stopped
+  by job control (a GEM program stopped while it holds the screen would
+  freeze every window), and read nothing from the keyboard of the console.
+
+  open program [args] instead hands the program to the AES to start, exactly
+  like a double click on the desktop: it runs on its own, in the shell's
+  current directory and environment, and is not a job.
+
+Running programs
+----------------
+
+  A command name without a path is looked up in the directories of $PATH,
+  which may be written TOS style (c:\bin;d:\tools) or Unix style
+  (/bin:/usr/bin). If there is no file with exactly that name, .ttp .tos
+  .prg .app and .gtp are tried, so ls finds LS.TTP.
+
+  As in other Unix shells, an unknown command gives msh: name: command not
+  found and exit status 127; a path that does not exist gives No such file
+  or directory (127); a directory or a file that cannot be run gives Is a
+  directory or Permission denied (126). Messages always appear in the
+  console window.
+
+Files
+-----
+
+  MSH.RC  commands run when an interactive shell starts. The first file
+          found of $HOME\MSH.RC, $HOME/.mshrc (on MiNT file systems with
+          long names) and MSH.RC next to MSH.TTP is used, e.g.
+        alias ll='ls -l'
+        export PS1='\w> '
+
+Environment
+-----------
+
+  PS1     the prompt. \w is the directory (with ~ for $HOME), \W its last
+          part, \u the user, \h the host, \$ $ (or # for root), \n a new
+          line, \e escape. Default: msh:\w\$.
+
+  PATH HOME
+          as described above; set them in MSTerm with File > Environment.
+
+  MSTERM  set by MSTerm; msh then shows the current directory, or the
+          running command, as the tab and window title.
+
+Limitations
+-----------
+
+  There are no control structures (if, for, while) or functions. Job control
+  needs a terminal: in MSTerm's safe (pipe) mode there is no ^Z, and ^C goes
+  to everything the shell is running. Line editing, history and completion
+  work in both modes.
+
+
+============================================================================
+3  COMMAND REFERENCE
+============================================================================
+
+  These commands are built into MSH. Everything else - ls, cp, grep and the
+  rest - is a program in the BIN folder: see appendix A, and UNIX.TXT for
+  their full manual pages.
+
+----------------------------------------------------------------------------
+cd                                                        - change directory
+
+  Usage:  cd [dir|-]
+
+  Changes the current directory. Without an argument goes to $HOME; - goes
+  back to the previous directory (and prints it). Paths may be Unix-style
+  (/dev/c/apps) or TOS-style (C:\APPS); ~ is $HOME. On TOS drives case
+  doesn't matter.
+
+  Examples:
+    cd /dev/c/apps/mshell
+    cd ..
+    cd -
+    cd ~/work
+
+----------------------------------------------------------------------------
+pwd                                                - print working directory
+
+  Usage:  pwd
+
+  Prints the current directory, Unix-style.
+
+  Examples:
+    pwd
+
+----------------------------------------------------------------------------
+echo                                                       - print arguments
+
+  Usage:  echo [-n] [-e] ...
+
+  Prints its arguments separated by spaces, then a newline. -n leaves out
+  the newline; -e understands \n (newline), \t (tab) and \e (ESC), so it can
+  send VT52 sequences to MSTerm.
+
+  Examples:
+    echo Hello $USER
+    echo -n "no newline"
+    echo -e "one\ntwo"
+
+----------------------------------------------------------------------------
+export                                           - set environment variables
+
+  Usage:  export [N=V ...]
+
+  Sets variables for the shell and every program it starts (NAME=value alone
+  does the same). Without arguments lists them all.
+
+  Examples:
+    export PATH=$PATH:/dev/d/tools
+    export PAGER=less
+    export
+
+----------------------------------------------------------------------------
+unset                                                     - remove variables
+
+  Usage:  unset NAME ...
+
+  Removes variables.
+
+  Examples:
+    unset PAGER
+
+----------------------------------------------------------------------------
+set                                                         - list variables
+
+  Usage:  set
+
+  Lists all variables with their values.
+
+  Examples:
+    set
+
+----------------------------------------------------------------------------
+exit                                                       - leave the shell
+
+  Usage:  exit [n]
+
+  Leaves the shell, with exit status n (default: the last command's). ^D on
+  an empty line does the same. When jobs are stopped, the first exit (or ^D)
+  only warns; a second one leaves.
+
+  Examples:
+    exit
+    exit 1
+
+----------------------------------------------------------------------------
+history                                        - list (or clear) the history
+
+  Usage:  history [-c] [n]
+
+  Lists the commands typed before, numbered (with n, only the last n). -c
+  clears the history. !n runs command n again, !! the last one, !text the
+  last one starting with text.
+
+  Examples:
+    history 20
+    !42
+    !make
+    history -c
+
+----------------------------------------------------------------------------
+alias                                               - define or list aliases
+
+  Usage:  alias [N=V ...]
+
+  Defines a short name for a command line; the rest of the line typed after
+  the alias is added to it. Without arguments lists the aliases. Put aliases
+  in MSH.RC to have them in every shell.
+
+  Examples:
+    alias ll='ls -l'
+    alias ..='cd ..'
+    alias
+
+----------------------------------------------------------------------------
+unalias                                                     - remove aliases
+
+  Usage:  unalias NAME ...
+
+  Removes aliases.
+
+  Examples:
+    unalias ll
+
+----------------------------------------------------------------------------
+type                                                 - show what a name runs
+
+  Usage:  type NAME ...
+
+  Tells what each name would run: an alias (and its text), a builtin, or a
+  program and its path.
+
+  Examples:
+    type ls cd ll
+
+----------------------------------------------------------------------------
+which                                                         - same as type
+
+  Usage:  which NAME ...
+
+  The same as type.
+
+  Examples:
+    which vi
+
+----------------------------------------------------------------------------
+source                                              - run commands from FILE
+
+  Usage:  source FILE
+
+  Runs the commands in a file in this shell, so variables, aliases and cd
+  stay in effect afterwards (a script started by its name runs in a new
+  shell).
+
+  Examples:
+    source MSH.RC
+    . ~/aliases.sh
+
+----------------------------------------------------------------------------
+.                                                           - same as source
+
+  Usage:  . FILE
+
+  The same as source.
+
+----------------------------------------------------------------------------
+jobs                                                             - list jobs
+
+  Usage:  jobs [-l]
+
+  Lists the jobs of this shell: their numbers, whether they are running or
+  stopped, and their command lines. -l adds the process IDs.
+
+  Examples:
+    jobs
+    jobs -l
+
+----------------------------------------------------------------------------
+fg                                        - continue a job in the foreground
+
+  Usage:  fg [%n]
+
+  Brings a job to the foreground and gives it the terminal, continuing it if
+  it was stopped. Without an argument, the current job (the one marked +).
+
+  Examples:
+    fg
+    fg %2
+
+----------------------------------------------------------------------------
+bg                                - continue a stopped job in the background
+
+  Usage:  bg [%n]
+
+  Continues a stopped job in the background, as if it had been started with
+  &.
+
+  Examples:
+    bg %1
+
+----------------------------------------------------------------------------
+kill                                    - send a signal (kill -l lists them)
+
+  Usage:  kill [-sig] pid|%n
+
+  Sends a signal to processes or jobs: TERM by default, or -sig given by
+  name or number (-9, -KILL, -INT, -STOP, -CONT ...). kill -l lists the
+  signal names.
+
+  Examples:
+    kill %1
+    kill -KILL 42
+    kill -l
+
+----------------------------------------------------------------------------
+wait                                              - wait for background jobs
+
+  Usage:  wait [%n|pid]
+
+  Waits until background jobs have finished: all of them, or the job or
+  process given.
+
+  Examples:
+    make all & wait
+    wait %1
+
+----------------------------------------------------------------------------
+clear                       - clear the screen and scroll-back (-x: keep it)
+
+  Usage:  clear [-x]
+
+  Clears the screen and, in MSTerm, the scroll-back too. -x keeps the
+  scroll-back. ^L clears the screen while typing.
+
+  Examples:
+    clear
+    clear -x
+
+----------------------------------------------------------------------------
+open                                - let the AES start a program on its own
+
+  Usage:  open prog [args]
+
+  Lets the AES start a program on its own, as the Desktop does, and returns
+  at once. Useful for GEM programs that should keep running after the shell
+  (or MSTerm) ends.
+
+  Examples:
+    open /dev/c/apps/edword/edword.prg letter.rtf
+
+----------------------------------------------------------------------------
+help                                                             - this list
+
+  Usage:  help
+
+  Lists the builtins, the operators and the keys.
+
+  Examples:
+    help
+
+----------------------------------------------------------------------------
+true                                                        - return success
+
+  Usage:  true
+
+  Does nothing, successfully (exit status 0).
+
+  Examples:
+    while true; do ...
+
+----------------------------------------------------------------------------
+false                                                       - return failure
+
+  Usage:  false
+
+  Does nothing, unsuccessfully (exit status 1).
+
+
+============================================================================
+4  QUICK REFERENCE
+============================================================================
+
+    pwd  cd DIR  cd -  cd ~         where am I / go there / back / home
+    ls -l  ls -a  ls -lt            list: long / all / newest first
+    cp A B   mv A B   rm A          copy / move or rename / delete
+    mkdir D  rmdir D  rm -r D       make / remove a directory
+    cat F  less F  tail F  head     show files
+    grep -i TEXT FILES              search
+    find . -name '*.c'              find files
+    tar czf X.tgz DIR  unzip X.zip  archives
+    ps  top  kill %1                processes
+    a | b   a > f   a >> f   a < f  pipes and redirection
+    a && b   a || b   a ; b   a &   conditional, sequence, background
+    jobs  fg  bg  ^Z                job control
+    export N=V  echo $N  unset N    variables
+    alias ll='ls -l'                aliases (in MSH.RC to keep them)
+    history  !!  !n  ^R             history
+    man CMD  help  tutorial         help
+
+
+============================================================================
+APPENDIX A: THE UNIX COMMANDS
+============================================================================
+
+  The programs in MSHELL's BIN folder. man <command> shows a page in the
+  shell; UNIX.TXT has them all.
+
+  cat       concatenate and print files
+  cd        change the working directory
+  chmod     change file access permissions
+  cp        copy files and directories
+  cut       print selected parts of lines
+  df        report free disk space
+  du        estimate disk space used by files and directories
+  echo      print a line of text
+  find      search for files in a directory tree
+  grep      print lines that match a pattern
+  gunzip    compress or expand files
+  gzip      compress or expand files
+  inverse   inverse colours in MSTerm
+  less      view text a screen at a time
+  ls        list directory contents
+  man       display manual pages
+  mkdir     make directories
+  mv        move or rename files
+  ps        report process status
+  pwd       print the name of the current directory
+  rm        remove files or directories
+  selftest  check that every MSHELL command starts and works
+  sort      sort lines of text
+  tail      show the last part of files
+  tar       create, list and extract archives
+  time      time how long a command takes
+  top       display the busiest processes, continuously updated
+  tutorial  a safe, step-by-step tour of an MSHELL shell
+  uniq      report or omit repeated lines
+  unzip     list, test and extract zip archives
+  uptime    how long the system has been running
+  vi        screen text editor
+  w         show the shells that are running and what they are doing
+  xargs     build and run command lines from standard input
+  zcat      compress or expand files
+  zip       package and compress files into a zip archive

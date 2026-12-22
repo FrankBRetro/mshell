@@ -1,8 +1,8 @@
 .TH MSTERM 1 "October 2026" "MSH tools" "User Commands"
 .SH NAME
-msterm \- GEM console windows with tabs for MultiTOS / MiNT
+msterm \- MultiShell (MSHELL.PRG, formerly MSTERM.PRG): GEM console windows with tabs for MultiTOS / MiNT
 .SH SYNOPSIS
-.B MSTERM.PRG
+.B MSHELL.PRG
 [\fB\-f s\fR|\fB8\fR|\fB6\fR] [\fB\-s\fR \fIlines\fR] [\fB\-e\fR \fIprogram\fR [\fIargs\fR...]]
 .SH DESCRIPTION
 .B MSTerm
@@ -22,14 +22,35 @@ Besides the system fonts and the built-in 6x8 font, \fBView > GDOS
 font...\fR offers every font GDOS knows about.  Step through the fonts
 with the arrow buttons and through the sizes the font really has with
 \fB\-\fR and \fB+\fR; the dialog says whether the font is fixed-width.
-The choice applies to all windows and is saved with the Environment
-dialog's \fBSave\fR button.
+The choice applies to the shell of the top window (see \fBSETTINGS PER
+SHELL\fR) and is saved with the Environment dialog's \fBSave\fR button.
 .PP
 A terminal needs every character to be the same width.  Fixed-width
 fonts (Courier, Monaco, Letter Gothic and the like) look best;
 proportional fonts work, but each character is centred in a cell as
 wide as the widest one.  The menu item is disabled when no GDOS is
 loaded.
+.SH SETTINGS PER SHELL AND PER TAB
+Each shell \- MSH, ASH, VSH, CPM, DOS and an own shell \- has its own
+standard settings: the font and colours its tabs start with, whether
+they are inverse, and the environment of the Environment dialog.
+.PP
+Each tab then has its own font, colours and inverse setting.  The View
+menu changes those of the tab in front only, and its ticks show them;
+other tabs, of the same shell or not, keep theirs.  New tabs, and a tab
+whose shell is changed in the Environment dialog, start with the shell's
+standard ones, unless they were chosen for that tab.  A saved session
+keeps every tab's.  A window takes the font of the tab it shows, so it
+can change size when you switch between tabs with different fonts.
+.PP
+In the Environment dialog the \fBShell\fR buttons show the shell of the
+current tab and choose the one new windows and tabs run; clicking one
+shows that shell's settings (its PATH, start folder, font and so on).
+OK with another shell chosen switches the current tab to it at once.  OK keeps
+the changes of every shell, Save writes them to MSTERM.INF, where the
+plain keys are MSH's and \fBASH.\fR, \fBVSH.\fR, \fBCPM.\fR, \fBDOS.\fR and \fBOWN.\fR keys
+(ASH.FONT=2, VSH.PATH=...) the other shells'.  An older MSTERM.INF with
+one set of settings gives them to every shell.
 .SH SAFE MODE
 Hold \fBShift\fR while MSTerm starts, start it with \fB\-p\fR, or put
 \fBPTY=0\fR in \fBMSTERM.INF\fR, to use plain pipes instead of
@@ -84,18 +105,58 @@ the window slider and arrows, or \fBShift+Up\fR / \fBShift+Down\fR to page,
 .TP
 .B File > New tab  Alt-T
 .TP
+.B File > New shell...  Alt-M
+a popup to open a tab (in the window in front) or a window of any
+shell: MSH, ASH, VSH, CP/M, DOS or Own (when the Own shell is set).
+Clicking the empty part of the tab bar opens it too.
+.TP
 .B File > Close tab  Alt-W
 the window close box closes all its tabs
+.TP
+.B File > Tab to new window  Alt-D
+move the current tab into a window of its own; the shell goes on
+running, with its scrollback.  A tab can also be dragged out of the tab
+bar with the mouse: dropped on the desktop (or another program's window)
+it gets a new window there, dropped on another MSTerm window it joins
+that window's tabs.  A window left with no tabs closes.
+.TP
+.B File > Open session...  Alt-O
+open a saved session: its windows, where they were and as big as they
+were, each with its tabs, their shells, own-colours setting and the
+folder each shell was in (the shells tell MSTerm their folder at every
+prompt).  The windows open as well as those already there.
+.TP
+.B File > Save session...  Alt-S
+save the open windows and tabs as a session file (*.MSS; any name).
+\fBDEFAULT.MSS\fR next to MSHELL.PRG is opened when MSTerm starts,
+instead of one new window; save a session under that name to start
+with it.  Sessions are plain text:
+\fBWINDOW\fR \fIx y w h current-tab\fR, then one
+\fBTAB\fR \fIshell own-colours folder\fR line for each tab (shell: MSH,
+ASH, VSH, CPM, DOS or OWN).
 .TP
 .B File > Environment...  Alt-E
 set \fBPATH\fR, \fBHOME\fR, \fBMANPATH\fR, \fBPAGER\fR, the shell's start
 directory and any other variables (\fBExtra\fR: \fINAME\fB=\fIvalue\fR ...),
 and the shell to run: \fBMSH\fR (bash-like, the default; \fBmsh\fR(1)),
-\fBASH\fR (the MeagREDOS shell; \fBash\fR(1)), both next to MSTERM.PRG,
-or \fBOwn shell\fR: the program in the \fBOwn shell\fR field.
+\fBASH\fR (the MeagREDOS shell; \fBash\fR(1)), \fBVSH\fR (the DCL shell of
+VMS; \fBvsh\fR(1)), \fBCP/M\fR (the CP/M-style shell; \fBcpm\fR(1)),
+\fBDOS\fR (the DOS-style shell; \fBdos\fR(1)),
+all next to MSHELL.PRG,
+or \fBOwn\fR: the program in the \fBOwn shell\fR field.
+ASH tabs start in the MeagRE colours, VSH tabs in green on black, CPM
+tabs in amber on black and DOS tabs in light grey on black
+(with 4 colours or more); \fBView > Shell colours\fR switches a tab's
+colours on and off.
+\fBFont\fR picks the built-in font (System, 8x8 or 6x8) to start with.
+\fBUnix commands in ASH, VSH, CP/M, DOS\fR keeps the Unix commands (ls, grep,
+top ...) on ASH's, CPM's and DOS's path and on VSH's \fBDCL$PATH\fR; it is off by
+default, and ASH and VSH then run them only as \fBUNIX:ls\fR and so on
+(\fBASHUNIX=\fR in MSTERM.INF).
 \fBOK\fR uses the settings, \fBSave\fR also writes them to
-\fBMSTERM.INF\fR.  New shells get the new settings; MSTerm offers to
-restart the shell in the current tab.
+\fBMSTERM.INF\fR.  New shells get the new settings.  When the
+environment of the shell in the current tab changed, that shell is
+restarted at once with it; a new font takes effect at once without one.
 .TP
 .B File > Restart shell  Alt-R
 end the tab's shell and start a new one; the window is cleared (the old
@@ -126,35 +187,40 @@ this).  The font is not supplied - copy it from your MeagRE.  With the
 ASH shell chosen, MSTerm starts in this font.
 .TP
 .B View > Inverse colours  Alt-I
-white text on black
+white text on black, for the tab in front only (new tabs start as their
+shell's settings say; a saved session keeps it)
 .TP
-.B View > MeagRE colours  Alt-P
-switch the top tab to the MeagREShell look (each tab has its own setting;
-a tab running ASH starts with it, one running MSH without): by default the Workbench
-1.3 colours, white text on blue with an orange cursor ($05A blue, $FFF
-white, $F80 orange; an ST shows them as closely as its palette allows).
-Each window has its own setting; new windows get the last one chosen.
-The screen has one palette, so MSTerm puts the MeagRE colours into it
+.B View > Shell colours  Alt-P
+switch the top tab to its shell's colours (or the ones chosen for it in
+\fBView > Custom colours...\fR), or back to the desktop's.  This, like
+\fBCustom colours\fR, is the tab's own setting: new tabs, and a tab
+whose shell is changed in the Environment dialog, start in their shell's
+standard look unless their colours were chosen for them: ASH starts with the Workbench 1.3 look, white text on blue
+with an orange cursor, VSH with green on black, CPM with amber on black, DOS
+with light grey on black, MSH without them.  Each tab has its own copy of
+the colours, taken from its shell's when it opens, so two tabs of one shell
+can have different ones.
+The screen has one palette, so MSTerm puts a shell's colours into it
 only while a window using them is the active (topped) one, and draws
 only that window with them; other windows and programs keep their
 colours.  With 16 or more colours, pens 12 to 15 are used; on a
 4-colour screen (ST medium resolution) the whole palette changes while
 such a window is on top.  On a high or true colour screen, where pens
-don't recolour what is already drawn, every MeagRE window keeps its
+don't recolour what is already drawn, every such window keeps its
 colours whether it is on top or not.  Not available in monochrome.
 .TP
-.B View > MeagRE colour settings...
-the three colours as MeagRE $RGB values (0-F per gun), with presets for
-Workbench 1.3 (white on blue) and Workbench 2.0 (black on grey).
-Saved, with the default for new windows, by the Environment dialog's Save
-.TP
-.B View > Colour theme...  Alt-H
-colours for the MSH (non-MeagRE) windows, on screens with 256 colours or
-more: System (the desktop's own black on white), Paper, Solarized,
-Midnight, Amber, Phosphor, Ocean, or Custom with your own background,
-text and cursor colours as RRGGBB hex values.  The dialog stays open in
-its own window with a preview; \fBApply\fR uses the theme, \fBSave\fR also
-writes it to MSTERM.INF (THEME=, THEMECOLOURS=).
+.B View > Custom colours...
+the top tab's own background, text and cursor colours, each
+with red, green and blue sliders from 0 to 15 (drag the knob, or click
+beside it for a step).  On screens with a palette the window shows the
+colours as they change.  Ready-made sets: Standard (the shell's own),
+WB 1.3 (white on blue), WB 2.0 (black on grey), VMS (green on black),
+Amber, Paper, Solarized, Midnight, Phosphor and Ocean.  OK gives
+the tab in front these colours and turns them on; the shell's other tabs
+keep their own, and new tabs start in the shell's standard colours.  A
+saved session (File > Save session) keeps every tab's colours.  The \fBinverse\fR command (and
+VSH's \fBSET TERMINAL/INVERSE\fR) swaps its own tab's colours from the
+command line.
 .SH OPTIONS
 .TP
 .B \-f s\fR|\fB8\fR|\fB6
@@ -170,23 +236,32 @@ plain pipes instead of pseudo-terminals (see SAFE MODE)
 run \fIprogram\fR instead of the shell
 .SH LANGUAGES
 The menus, dialogs and messages come from a resource file next to
-\fBMSTERM.PRG\fR: \fBMSTERM.RSC\fR (English) or \fBMSTERMDE.RSC\fR,
+\fBMSHELL.PRG\fR: \fBMSTERM.RSC\fR (English) or \fBMSTERMDE.RSC\fR,
 \fBMSTERMFR.RSC\fR, \fBMSTERMIT.RSC\fR or \fBMSTERMES.RSC\fR.  MSTerm
 picks the one for the language in the \fB_AKP\fR cookie, or the one
 named by \fBLANG=de\fR (\fBfr\fR, \fBit\fR, \fBes\fR, \fBen\fR) in
 \fBMSTERM.INF\fR, and falls back to English.  On TOS 4 and MagiC the
 dialogs have the 3D look.  MSTerm needs a screen at least 640 pixels
 wide (ST medium or better).
+.SH STREX
+While STREX's \fBREXXD\fR runs, MSTerm has an ARexx-style port,
+\fBMSHELL.1\fR: scripts can open windows and tabs with any shell in any
+folder (\fBNEWWINDOW\fR, \fBNEWTAB\fR), type into them (\fBSEND\fR,
+\fBSENDKEY\fR), run a command and wait for its exit status (\fBRUN\fR),
+wait for text (\fBWAITFOR\fR), read the screen (\fBGETTEXT\fR) and open
+or save sessions.  Every shell runs scripts with \fBRX\fR.  DOC\eSTREX.TXT
+lists the commands; REXX\eWORKSPC.REX and REXX\eRUNTEST.REX are examples.
+\fBSTREX=OFF\fR in the environment turns the port off.
 .SH FILES
 .TP
 .B MSTERM.INF
-settings, kept next to \fBMSTERM.PRG\fR: PATH, HOME, MANPATH, PAGER,
+settings, kept next to \fBMSHELL.PRG\fR: PATH, HOME, MANPATH, PAGER,
 SHELLPRG, STARTDIR, EXTRA, FONT, GDOSFONT, GDOSPT, SCROLLBACK, INVERSE
 and PTY, one
 \fIKEY\fB=\fIvalue\fR per line.  Saved from the Environment dialog.
 .TP
 .B MSH.TTP
-the shell, looked for next to \fBMSTERM.PRG\fR unless \fBShell\fR is
+the shell, looked for next to \fBMSHELL.PRG\fR unless \fBShell\fR is
 set in the Environment dialog or \fB$MSHELL\fR names another.
 .SH DEFAULT SETTINGS
 Without an \fBMSTERM.INF\fR, MSTerm assumes the installation in
@@ -197,12 +272,17 @@ passed on.  The supplied \fBMSTERM.INF\fR says the same.  Change them in
 .SH ENVIRONMENT
 MSTerm sets \fBTERM=vt52\fR, \fBCOLUMNS\fR, \fBLINES\fR, \fBMSTERM\fR,
 \fBMSTERM_ID\fR (the session number, shown as the CLI number by the
-MeagREDOS shell) and \fBMSH_PERSONALITY\fR (\fBmint\fR or
-\fBmeagre\fR, which shell was chosen) for each shell (and \fBMSTERM_PIPE\fR in safe mode), and starts it with
+MeagREDOS shell) \fBMSH_PERSONALITY\fR (\fBmint\fR,
+\fBmeagre\fR or \fBvms\fR, which shell was chosen) and, when Unix commands in ASH is
+on, \fBASH_UNIX=1\fR for each shell (and \fBMSTERM_PIPE\fR in safe mode), and starts it with
 the \fBARGV=\fR argument scheme, so that MiNTLib programs keep their error
 output in the window.
 .SH SEE ALSO
 .BR msh (1),
 .BR ash (1),
+.BR vsh (1),
+.BR cpm (1),
+.BR dos (1),
+.BR inverse (1),
 .BR less (1),
 .BR man (1)

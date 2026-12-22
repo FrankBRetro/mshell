@@ -254,6 +254,39 @@ static const char *a_tmpdir(void)
 	return t;
 }
 
+/* RAM:'s folder: MSHELL's RAM disk (RAMFS) when there is one - U:\RAM,
+ * or the drive it took when MiNT loaded it at boot, whose label is RAM -
+ * else the temporary folder.  Worked out once. */
+static int a_drive_label(int letter, char *out, int max);
+static char a_ram[300];
+static int a_ram_disk;                   /* RAM: is a RAM disk (not the temporary folder) */
+
+static const char *a_ramdir(void)
+{
+	if (a_ram[0]) return a_ram;
+	a_ram_disk = 0;
+#ifdef __MINT__
+	if (!is_magic()) {
+		if (a_is_dir("u:/ram")) strcpy(a_ram, "u:/ram");
+		else {
+			long map = Drvmap();
+			int d;
+			for (d = 'R' - 'A'; d >= 'D' - 'A' && !a_ram[0]; d--) {
+				char lab[16];
+				if (!(map & (1L << d))) continue;
+				/* (MiNT 1.08 has no Dreadlabel: a_drive_label falls back
+				 * to Fsfirst for the label, as TOS does) */
+				if (a_drive_label('A' + d, lab, sizeof lab) && !strcasecmp(lab, "RAM"))
+					sprintf(a_ram, "%c:", 'a' + d);
+			}
+		}
+	}
+#endif
+	if (a_ram[0]) a_ram_disk = 1;
+	else snprintf(a_ram, sizeof a_ram, "%s", a_tmpdir());
+	return a_ram;
+}
+
 /* host directory for a built-in device name, or 0 */
 static char *a_builtin_device(const char *name, int len, char *buf, int max)
 {
@@ -263,7 +296,8 @@ static char *a_builtin_device(const char *name, int len, char *buf, int max)
 	n[len] = 0;
 	if (a_eq(n, "SYS")) { snprintf(buf, max, "%s", a_base); return buf; }
 	if (a_eq(n, "ENV") || a_eq(n, "ENVARC")) { snprintf(buf, max, "%sENV/", a_base); return buf; }
-	if (a_eq(n, "RAM")) { snprintf(buf, max, "%s/", a_tmpdir()); return buf; }
+	if (a_eq(n, "UNIX")) { snprintf(buf, max, "%sBIN/", a_base); return buf; }   /* the Unix commands */
+	if (a_eq(n, "RAM")) { snprintf(buf, max, "%s/", a_ramdir()); return buf; }
 	/* DF0: DF1: are the floppies, DH0: DH1: ... the hard disk partitions */
 	if (len == 3 && (!strncasecmp(n, "DF", 2) || !strncasecmp(n, "DH", 2)) && isdigit((unsigned char)n[2])) {
 		int letter = (toupper((unsigned char)n[1]) == 'F' ? 'A' : 'C') + (n[2] - '0');

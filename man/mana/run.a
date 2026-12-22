@@ -1,4 +1,4 @@
-.TH RUN A "November 2026" "ash 1.2" "MeagREDOS commands"
+.TH RUN A "December 2026" "ash 2.0" "MeagREDOS commands"
 .SH NAME
 Run \- run a command in the background
 .SH TEMPLATE

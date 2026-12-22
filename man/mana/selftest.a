@@ -1,0 +1,20 @@
+.TH SELFTEST A "December 2026" "ash 2.0" "MeagREDOS commands"
+.SH NAME
+SelfTest \- check that ASH works (UNIX:selftest)
+.SH TEMPLATE
+.B SelfTest
+ALL/S,PERF/S
+.SH DESCRIPTION
+Checks that ASH works: runs MSHELL's selftest with ASH's own tests, in a scratch folder of its own, and shows ok or FAIL for each; the results also go to SELFTEST.LOG in the current directory. ALL runs the tests of every shell and command, PERF times how fast things start instead.
+.PP
+SelfTest is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBSelfTest ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+Runs UNIX:selftest; VSH, CPM and DOS have a SELFTEST command too.
+.SH EXAMPLE
+.nf
+SelfTest
+SelfTest ALL
+SelfTest PERF
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

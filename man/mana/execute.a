@@ -1,4 +1,4 @@
-.TH EXECUTE A "November 2026" "ash 1.2" "MeagREDOS commands"
+.TH EXECUTE A "December 2026" "ash 2.0" "MeagREDOS commands"
 .SH NAME
 Execute \- run a script
 .SH TEMPLATE
@@ -12,7 +12,7 @@ Execute is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1
 .nf
 Execute S:backup WORK:
 ; the script S:backup (SYS:S/backup):
-.KEY dir/A,quiet/S
+\&.KEY dir/A,quiet/S
 Copy <dir> TO A:backup ALL <quiet>
 .fi
 .SH SEE ALSO

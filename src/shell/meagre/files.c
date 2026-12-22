@@ -36,17 +36,29 @@ static const char *a_wday[] = { "Sunday", "Monday", "Tuesday", "Wednesday", "Thu
 static const char *a_mon[] = { "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec" };
 
 /* MeagREDOS date: "Today", "Yesterday", "Monday" (within a week) or "30-Oct-26" */
+/* day number of a calendar date (days since 1-Mar-0000); cheap, no mktime */
+static long a_daynum(const struct tm *tm)
+{
+	long y = tm->tm_year + 1900, m = tm->tm_mon + 1;
+	if (m <= 2) { y--; m += 12; }
+	return 365L * y + y / 4 - y / 100 + y / 400 + (153 * (m - 3) + 2) / 5 + tm->tm_mday;
+}
+
+/* today's day number, worked out once per second at most: mktime and
+   localtime are slow on a 68000 and List calls this for every entry */
+static long a_today(void)
+{
+	static time_t when = -1;
+	static long day;
+	time_t n = time(0);
+	if (n != when) { when = n; day = a_daynum(localtime(&n)); }
+	return day;
+}
+
 static void a_datestr(time_t t, char *date, char *tim, int relative)
 {
-	struct tm tm = *localtime(&t), now;
-	time_t n = time(0);
-	long days;
-	now = *localtime(&n);
-	{
-		struct tm a = tm, b = now;
-		a.tm_hour = b.tm_hour = 12; a.tm_min = b.tm_min = a.tm_sec = b.tm_sec = 0;
-		days = (long)((mktime(&b) - mktime(&a)) / 86400);
-	}
+	struct tm tm = *localtime(&t);
+	long days = relative ? a_today() - a_daynum(&tm) : 0;
 	if (relative && days == 0) strcpy(date, "Today");
 	else if (relative && days == 1) strcpy(date, "Yesterday");
 	else if (relative && days == -1) strcpy(date, "Tomorrow");
@@ -150,6 +162,32 @@ static int a_get_note(const char *host, char *out, int max)
 	return 0;
 }
 
+/* all the notes of one directory, read once ("name\tcomment" lines) */
+static void a_load_notes(const char *dirhost, strlist *out)
+{
+	char *np = a_join(dirhost, NOTE_FILE), line[400];
+	FILE *f = fopen(np, "r");
+	free(np);
+	linit(out);
+	if (!f) return;
+	while (fgets(line, sizeof line, f)) {
+		char *e = line + strlen(line);
+		while (e > line && (e[-1] == '\n' || e[-1] == '\r')) *--e = 0;
+		if (strchr(line, '\t')) ladd(out, xstrdup(line));
+	}
+	fclose(f);
+}
+
+static void a_find_note(const strlist *notes, const char *name, char *out, int max)
+{
+	int i, len = (int)strlen(name);
+	out[0] = 0;
+	for (i = 0; i < notes->n; i++) {
+		const char *l = notes->v[i], *tab = strchr(l, '\t');
+		if ((int)(tab - l) == len && !strncasecmp(l, name, len)) { snprintf(out, max, "%s", tab + 1); return; }
+	}
+}
+
 static int a_set_note(const char *host, const char *comment)
 {
 	char *np = a_note_path(host), line[400];
@@ -208,6 +246,7 @@ typedef struct {
 	time_t since, upto;
 	long nfiles, ndirs, blocks;
 	FILE *out;
+	strlist *notes;                       /* notes of the directory being listed */
 } a_listopt;
 
 static void a_list_entry(a_listopt *o, const char *dirhost, const char *dirdisp, const char *name)
@@ -236,7 +275,8 @@ static void a_list_entry(a_listopt *o, const char *dirhost, const char *dirdisp,
 	o->blocks += blocks;
 	a_datestr(st.st_mtime, date, tim, !o->dates);
 	a_protstr(full, &st, prot);
-	a_get_note(full, note, sizeof note);
+	if (o->notes) a_find_note(o->notes, name, note, sizeof note);
+	else a_get_note(full, note, sizeof note);
 	if (o->lformat) {
 		const char *p;
 		for (p = o->lformat; *p; p++) {
@@ -294,9 +334,16 @@ static int a_list_dir(a_listopt *o, const char *host, const char *disp)
 		a_datestr(n, date, 0, 0);
 		fprintf(o->out, "Directory \"%s\" on %s %s\n", disp, a_wday[localtime(&n)->tm_wday], date);
 	}
-	for (i = 0; i < names.n; i++) {
-		if (a_break()) { lfree(&names); return A_WARN; }
-		a_list_entry(o, host, disp, names.v[i]);
+	{
+		strlist notes;
+		a_load_notes(host, &notes);
+		o->notes = &notes;
+		for (i = 0; i < names.n; i++) {
+			if (a_break()) { o->notes = 0; lfree(&notes); lfree(&names); return A_WARN; }
+			a_list_entry(o, host, disp, names.v[i]);
+		}
+		o->notes = 0;
+		lfree(&notes);
 	}
 	if (o->all) {
 		for (i = 0; i < names.n; i++) {
@@ -1663,6 +1710,8 @@ static int c_date(rargs *r, const char *al)
 	return 0;
 }
 
+static char *a_unix_prog(const char *name);
+
 static int c_ed(rargs *r, const char *al)
 {
 	const char *ed = getenv("EDITOR");
@@ -1671,8 +1720,8 @@ static int c_ed(rargs *r, const char *al)
 	int rc;
 	(void)al;
 	if (!h) return A_ERROR;
-	prog = find_program(ed && *ed ? ed : "vi");
-	if (!prog) { fprintf(stderr, "ED: no editor found (set EDITOR, or put vi on the PATH)\n"); free(h); return A_ERROR; }
+	prog = ed && *ed ? find_program(ed) : a_unix_prog("vi");
+	if (!prog) { fprintf(stderr, "ED: no editor found (set EDITOR, or put vi in UNIX:)\n"); free(h); return A_ERROR; }
 	sinit(&o);
 	a_shq(&o, prog);
 	sadd(&o, ' ');

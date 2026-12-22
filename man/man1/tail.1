@@ -1,0 +1,48 @@
+.TH TAIL 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+tail \- show the last part of files
+.SH SYNOPSIS
+.B tail
+[\fB\-n\fR \fIN\fR | \fB\-\fR\fIN\fR | \fB+\fR\fIN\fR] [\fB\-c\fR \fIN\fR] [\fB\-f\fR] [\fB\-q\fR | \fB\-v\fR] [\fIfile\fR...]
+.SH DESCRIPTION
+.B tail
+prints the last 10 lines of each file, or of the standard input when no
+file is given.  With more than one file, each is headed by
+\fB==> \fIname\fB <==\fR.
+.PP
+For a file on disk the lines are counted back from the end, so a long
+file is not read through.
+.SH OPTIONS
+.TP
+.BI \-n " N\fR, \fB\-" N
+the last \fIN\fR lines.
+.TP
+.BI \-n " +N\fR, \fB+" N
+everything from line \fIN\fR on (\fB+1\fR is the whole file).
+.TP
+.BI \-c " N"
+the last \fIN\fR bytes (\fB\-c +\fIN\fR: from byte \fIN\fR on).
+.TP
+.B \-f
+follow: after the end, wait and print whatever is added to the file,
+until \fB^C\fR.  Useful for log files.  Only with one file.
+.TP
+.B \-q
+never print the file name headers.
+.TP
+.B \-v
+always print them.
+.SH EXAMPLES
+.TP
+.B tail \-n 20 MSTERM.LOG
+the last 20 lines of a log
+.TP
+.B tail \-f SELFTEST.LOG
+watch the self-test log grow
+.TP
+.B ls \-l | tail +2
+everything but the first line
+.SH SEE ALSO
+.BR less (1),
+.BR cat (1),
+.BR grep (1)

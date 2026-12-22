@@ -105,7 +105,8 @@ static void a_assign_list(int vols, int dirs, int devs)
 		printf("%-14s %s\n", "SYS", a_base);
 		printf("%-14s %sENV/\n", "ENV", a_base);
 		printf("%-14s %sENV/\n", "ENVARC", a_base);
-		printf("%-14s %s\n", "RAM", a_tmpdir());
+		printf("%-14s %sBIN/\n", "UNIX", a_base);
+		printf("%-14s %s\n", "RAM", a_ramdir());
 		if (!(map & (1L << ('S' - 'A')))) printf("%-14s %sS/\n", "S", a_base);
 		if (!(map & (1L << ('L' - 'A')))) printf("%-14s %sL/\n", "L", a_base);
 		if (!(map & (1L << ('T' - 'A')))) printf("%-14s %s\n", "T", a_tmpdir());
@@ -435,6 +436,64 @@ static int a_find_ver(const char *host, char *out, int max)
 	}
 	close(fd);
 	return -1;
+}
+
+/* Tutorial: the safe guided tour (UNIX:tutorial, in a practice folder) */
+static int c_tutorial(rargs *r, const char *al)
+{
+	char *prog = a_unix_prog("tutorial"), n[24];
+	long step = ra_num(r, "STEP", 0);
+	str o;
+	int rc;
+	(void)al;
+	if (!prog) { fprintf(stderr, "Tutorial: UNIX:tutorial is missing\n"); return A_ERROR; }
+	sinit(&o);
+	a_shq(&o, prog);
+	sadds(&o, " ash");
+	if (step > 0) { sprintf(n, " %ld", step); sadds(&o, n); }
+	rc = run_line(o.s);
+	free(o.s);
+	free(prog);
+	return rc ? A_WARN : 0;
+}
+
+/* RX: a STREX script (ARexx's RX: RX on the PATH, or in the folder STREX names) */
+static int c_rx(rargs *r, const char *al)
+{
+	const char *name = ra_str(r, "NAME"), *args = ra_str(r, "ARGS");
+	char *prog = find_rx();
+	str o;
+	int rc;
+	(void)al;
+	if (!prog) { fprintf(stderr, "RX: STREX's RX isn't on the path\n"); return A_ERROR; }
+	sinit(&o);
+	a_shq(&o, prog);
+	sadd(&o, ' ');
+	a_shq(&o, name);
+	if (args && *args) { sadd(&o, ' '); sadds(&o, args); }
+	rc = run_line(o.s);
+	free(o.s);
+	free(prog);
+	return rc;
+}
+
+/* SelfTest: MSHELL's selftest with ASH's own tests (ALL: everything,
+ * PERF: the speed checks) */
+static int c_selftest(rargs *r, const char *al)
+{
+	char *prog = a_unix_prog("selftest");
+	str o;
+	int rc;
+	(void)al;
+	if (!prog) { fprintf(stderr, "SelfTest: UNIX:selftest is missing\n"); return A_ERROR; }
+	sinit(&o);
+	a_shq(&o, prog);
+	if (ra_sw(r, "PERF")) sadds(&o, " -p");
+	else if (!ra_sw(r, "ALL")) sadds(&o, " ash");
+	rc = run_line(o.s);
+	free(o.s);
+	free(prog);
+	return rc ? A_WARN : 0;
 }
 
 static int c_version(rargs *r, const char *al)
@@ -1095,6 +1154,8 @@ static const acmd a_cmds[] = {
 	{ "Format",       "DRIVE=DEVICE/K/A,NAME/K/A,OFS/S,FFS/S,INTL=INTERNATIONAL/S,NOICONS/S,QUICK/S,HD/S", c_format, 0, "format a floppy disk" },
 	{ "Get",          "NAME/A", c_get, 1, "show a local variable" },
 	{ "GetEnv",       "NAME/A", c_getenv, 1, "show a global variable" },
+	{ "GUnZip",       "FILES/M/A,TO/K,KEEP/S,FORCE/S,TEST/S,LIST/S,QUIET/S,VERBOSE/S", c_gunzip, 0, "unpack .gz files (UNIX:gzip)" },
+	{ "GZip",         "FILES/M/A,TO/K,DECOMPRESS=D/S,KEEP/S,FORCE/S,TEST/S,LIST/S,QUIET/S,VERBOSE/S,BEST/S,FAST/S,LEVEL/K/N", c_gzip, 0, "pack files as .gz (UNIX:gzip)" },
 	{ "Help",         "", c_help, 1, "list the commands" },
 	{ "History",      "NUM/N,CLEAR/S", c_history, 1, "show the command history" },
 	{ "IconX",        "FILE/A", c_iconx, 0, "run a script" },
@@ -1131,6 +1192,8 @@ static const acmd a_cmds[] = {
 	{ "Resident",     "NAME,FILE,REMOVE/S,ADD/S,REPLACE/S,PURE=FORCE/S,SYSTEM/S", c_resident, 1, "list or add resident commands" },
 	{ "Run",          "COMMAND/F", c_run, 1, "run a command in the background" },
 	{ "Search",       "FROM/M,SEARCH/A,ALL/S,NONUM/S,QUIET/S,QUICK/S,FILE/S,PATTERN/S", c_search, 0, "search files for text" },
+	{ "RX",           "NAME/A,ARGS/F", c_rx, 0, "run a STREX (ARexx) script" },
+	{ "SelfTest",     "ALL/S,PERF/S", c_selftest, 0, "check that ASH works (UNIX:selftest)" },
 	{ "Set",          "NAME,STRING/F", c_set, 1, "set or list local variables" },
 	{ "SetClock",     "LOAD/S,SAVE/S,RESET/S", c_setclock, 0, "hardware clock" },
 	{ "SetDate",      "FILE/A,DATE,TIME,ALL/S", c_setdate, 0, "set a file's date" },
@@ -1143,17 +1206,21 @@ static const acmd a_cmds[] = {
 	{ "Stack",        "SIZE/N", c_stack, 1, "show or set the stack size" },
 	{ "Status",       "PROCESS/N,FULL/S,TCB/S,CLI=ALL/S,COM=COMMAND/K", c_status, 0, "list processes" },
 	{ "SwapCD",       "", c_swapcd, 1, "swap with the PUSHCD directory" },
+	{ "Tar",          "ARCHIVE/A,FILES/M,CREATE/S,LIST/S,EXTRACT/S,TO/K,GZIP=Z/S,VERBOSE/S,QUIET/S,KEEP/S,EXCLUDE/K", c_tar, 0, "tar archives (UNIX:tar)" },
 	{ "Tee",          "FILE/M,APPEND/S", c_tee, 0, "copy input to output and files" },
+	{ "Tutorial",     "STEP/N", c_tutorial, 0, "a step-by-step tour of ASH, safe to try" },
 	{ "Type",         "FROM/A/M,TO/K,OPT/K,HEX/S,NUMBER/S", c_type, 0, "show the contents of files" },
 	{ "UnAlias",      "NAME", c_unalias, 1, "remove an alias" },
 	{ "UnSet",        "NAME", c_unset, 1, "remove a local variable" },
 	{ "UnSetEnv",     "NAME,SAVE/S", c_unsetenv, 1, "remove a global variable" },
+	{ "UnZip",        "ARCHIVE/A,FILES/M,TO/K,LIST/S,VERBOSE/S,TEST/S,PRINT/S,OVERWRITE/S,NEVER/S,NOPATHS/S,QUIET/S,EXCLUDE/K", c_unzip, 0, "list, test or unpack a zip archive (UNIX:unzip)" },
 	{ "Uptime",       "", c_uptime, 0, "time since the system started" },
 	{ "Version",      "NAME,VERSION/N,REVISION/N,FILE/S,INTERNAL/S,RES/S,FULL/S,UNIT/N", c_version, 0, "version information" },
 	{ "Wait",         "TIME/N,SEC=SECS/S,MIN=MINS/S,UNTIL/K", c_wait, 0, "wait some seconds or until a time" },
 	{ "WBRun",        "PROG/A,ARGS/M", c_wbrun, 0, "start a program through the AES" },
 	{ "Which",        "FILE/A,NORES/S,RES/S,ALL/S", c_which, 1, "where a command comes from" },
 	{ "Why",          "", c_why, 1, "why the last command failed" },
+	{ "Zip",          "ARCHIVE/A,FILES/M/A,ALL/S,QUIET/S,DELETE/S,NOPATHS/S,LEVEL/K/N,EXCLUDE/K", c_zip, 0, "add files to a zip archive (UNIX:zip)" },
 	{ 0, 0, 0, 0, 0 }
 };
 

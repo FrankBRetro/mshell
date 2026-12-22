@@ -1,4 +1,4 @@
-.TH NEWCLI A "November 2026" "ash 1.2" "MeagREDOS commands"
+.TH NEWCLI A "December 2026" "ash 2.0" "MeagREDOS commands"
 .SH NAME
 NewCLI \- open a new shell (MSTerm tab)
 .SH TEMPLATE

@@ -52,8 +52,10 @@
 #include <support.h>              /* _unx2dos */
 #include <gem.h>
 #endif
+#include "../cmds/faststat.h"     /* stat() without MiNTLib's slow fallback */
 
-#define VERSION   "1.2"
+#include "../version.h"
+#define VERSION   MSHELL_VERSION
 #define LINEMAX   1024
 #define MAXARGS   256
 #define MAXCMDS   16
@@ -185,6 +187,9 @@ static void lfree(strlist *l)
  * This file builds two programs:
  *   MSH.TTP  the bash-like MiNT shell
  *   ASH.TTP  the MeagREDOS shell, with -DWITH_MEAGRE (the files in meagre/);
+ *   VSH.TTP  the DCL (VMS) shell, with -DWITH_VMS (the files in vms/);
+ *   CPM.TTP  the CP/M-style shell, with -DWITH_CPM (the files in cpm/);
+ *   DOS.TTP  the DOS-style shell, with -DWITH_DOS (the files in dos/);
  *            it uses the same line editor, job control and program
  *            launching, with MeagREDOS commands, paths and scripts on top
  */
@@ -194,12 +199,38 @@ static const int meagre_mode = 1;
 static const char *meagre_prompt(void);
 static void meagre_title(void);
 static void meagre_complete_cmds(const char *base, strlist *out);
+static int meagre_complete_dir(const char *dir, char *host, int max, char *sep);
+#elif defined(WITH_VMS)
+/* VSH.TTP, the DCL (VMS) shell: the files in vms/ */
+#define SHELL_NAME "vsh"
+static const int meagre_mode = 1;      /* its own prompt, title, completion; no ! history */
+static const char *meagre_prompt(void);
+static void meagre_title(void);
+static void meagre_complete_cmds(const char *base, strlist *out);
+static int meagre_complete_dir(const char *dir, char *host, int max, char *sep);
+#elif defined(WITH_CPM)
+/* CPM.TTP, the CP/M-style shell: the files in cpm/ */
+#define SHELL_NAME "cpm"
+static const int meagre_mode = 1;      /* its own prompt, title, completion; no ! history */
+static const char *meagre_prompt(void);
+static void meagre_title(void);
+static void meagre_complete_cmds(const char *base, strlist *out);
+static int meagre_complete_dir(const char *dir, char *host, int max, char *sep);
+#elif defined(WITH_DOS)
+/* DOS.TTP, the DOS-style shell: the files in dos/ */
+#define SHELL_NAME "dos"
+static const int meagre_mode = 1;      /* its own prompt, title, completion; no ! history */
+static const char *meagre_prompt(void);
+static void meagre_title(void);
+static void meagre_complete_cmds(const char *base, strlist *out);
+static int meagre_complete_dir(const char *dir, char *host, int max, char *sep);
 #else
 #define SHELL_NAME "msh"
 static const int meagre_mode = 0;
 static const char *meagre_prompt(void) { return ""; }
 static void meagre_title(void) { }
 static void meagre_complete_cmds(const char *base, strlist *out) { (void)base; (void)out; }
+static int meagre_complete_dir(const char *dir, char *host, int max, char *sep) { (void)dir; (void)host; (void)max; (void)sep; return 0; }
 #endif
 
 static int lcmp(const void *a, const void *b)
@@ -249,6 +280,11 @@ static int has_dir(const char *s)
 }
 
 /* find a program; returns malloc'ed path or NULL */
+static int shell_status(void);
+#if defined(WITH_MEAGRE) || defined(WITH_VMS) || defined(WITH_CPM) || defined(WITH_DOS)
+static char *find_rx(void);
+#endif
+
 static char *find_program(const char *name)
 {
 	char dir[256], cand[512];
@@ -1005,7 +1041,13 @@ static void print_job(job *j, const char *state)
 {
 	char mark = j->id == cur_job ? '+' : j->id == prev_job ? '-' : ' ';
 	if (meagre_mode) {                /* RUN jobs are known by their process number */
+#ifdef WITH_VMS
+		fprintf(stderr, "%%DCL-I-SUBPROC, process %08X %s\r\n", j->npids ? (unsigned)j->pids[j->npids - 1] : 0, state);
+#elif defined(WITH_CPM) || defined(WITH_DOS)
+		fprintf(stderr, "\r\nProgram %s\r\n", state);
+#else
 		fprintf(stderr, "[CLI %d] %s\r\n", j->npids ? (int)j->pids[j->npids - 1] : 0, state);
+#endif
 		return;
 	}
 	fprintf(stderr, "[%d]%c  %-10s %s\r\n", j->id, mark, state, j->cmd);
@@ -1526,10 +1568,11 @@ static int b_open(int argc, char **argv)
 	return 0;
 }
 
+/* clear [-x]: the screen, and (in MSTerm, without -x) the scroll-back too */
 static int b_clear(int argc, char **argv)
 {
-	(void)argc; (void)argv;
 	put("\033E");
+	if (getenv("MSTERM") && !(argc > 1 && !strcmp(argv[1], "-x"))) put("\033]777;clearsb\007");
 	return 0;
 }
 
@@ -1558,7 +1601,7 @@ static const struct { const char *name; bfunc f; const char *help; } builtins[] 
 	{ "bg",      b_bg,      "bg [%n]             continue a stopped job in the background" },
 	{ "kill",    b_kill,    "kill [-sig] pid|%n  send a signal (kill -l lists them)" },
 	{ "wait",    b_wait,    "wait [%n|pid]       wait for background jobs" },
-	{ "clear",   b_clear,   "clear               clear the screen" },
+	{ "clear",   b_clear,   "clear [-x]          clear the screen and scroll-back (-x: keep it)" },
 	{ "open",    b_open,    "open prog [args]    let the AES start a program on its own" },
 	{ "help",    b_help,    "help                this list" },
 	{ "true",    b_true,    "true                return success" },
@@ -1900,7 +1943,13 @@ static int run_pipeline(pipeline *pl, const char *text, int bg)
 		j->background = 1;
 		job_current(j);
 		if (interactive) {
+#ifdef WITH_VMS
+			if (meagre_mode) fprintf(stderr, "%%DCL-S-SPAWNED, process %08X spawned\n", (unsigned)j->pids[j->npids - 1]);
+#elif defined(WITH_CPM) || defined(WITH_DOS)
+			if (meagre_mode) fprintf(stderr, "Program %d started\n", (int)j->pids[j->npids - 1]);
+#else
 			if (meagre_mode) fprintf(stderr, "[CLI %d]\n", (int)j->pids[j->npids - 1]);
+#endif
 			else fprintf(stderr, "[%d] %d\n", j->id, (int)j->pids[j->npids - 1]);
 		}
 		return 0;
@@ -2096,6 +2145,13 @@ static const char *last_line_of(const char *s)
 	return p ? p + 1 : s;
 }
 
+/* What the terminal shows of the line being edited, so that a key
+ * sends only what changed: on a 68000 every character MSTerm draws
+ * costs, and redrawing the prompt and the whole line on every key made
+ * typing slow. */
+static char shown[LINEMAX];
+static int shown_len, shown_pos;
+
 static void redraw_line(const char *prompt, const char *buf, int len, int pos)
 {
 	str o;
@@ -2108,6 +2164,32 @@ static void redraw_line(const char *prompt, const char *buf, int len, int pos)
 	for (i = len; i > pos; i--) sadd(&o, '\b');
 	write(1, o.s, o.len);
 	free(o.s);
+	memcpy(shown, buf, len);
+	shown_len = len;
+	shown_pos = pos;
+}
+
+/* the line on the screen becomes buf: only the part from the first
+ * change is written, then the cursor is put at pos */
+static void update_line(const char *buf, int len, int pos)
+{
+	static char o[LINEMAX * 2 + 8];
+	int n = 0, d = 0, cur = shown_pos, i;
+	while (d < len && d < shown_len && buf[d] == shown[d]) d++;
+	if (d < len || d < shown_len) {
+		/* to the first change: back over, or along, the line */
+		if (d < cur) for (i = cur; i > d; i--) o[n++] = '\b';
+		else for (i = cur; i < d; i++) o[n++] = buf[i];
+		for (i = d; i < len; i++) o[n++] = buf[i];
+		if (len < shown_len) { o[n++] = 27; o[n++] = 'K'; }
+		cur = len;
+	}
+	if (pos < cur) for (i = cur; i > pos; i--) o[n++] = '\b';
+	else for (i = cur; i < pos; i++) o[n++] = buf[i];
+	if (n) write(1, o, n);
+	memcpy(shown, buf, len);
+	shown_len = len;
+	shown_pos = pos;
 }
 
 static int add_history_mem(const char *line)
@@ -2231,8 +2313,13 @@ static void completions(const char *word, int mode, strlist *out)
 	struct dirent *e;
 	int i, first = mode == C_COMMANDS;
 	char dsep = strchr(word, '\\') ? '\\' : '/';
+	char hostdir[512];
+	const char *odir;
 
-	for (p = word; *p; p++) if (*p == '/' || *p == '\\') slash = p;
+	/* in ASH, VSH and CPM a device or drive ("RAM:", "SYS$LOGIN:", "[.SUB]",
+	 * "B:") ends the folder part too */
+	for (p = word; *p; p++)
+		if (*p == '/' || *p == '\\' || (meagre_mode && (*p == ':' || *p == ']'))) slash = p;
 	if (slash) {
 		int n = slash - word + 1;
 		memcpy(dir, word, n);
@@ -2298,16 +2385,22 @@ static void completions(const char *word, int mode, strlist *out)
 		}
 	} else {
 		int blind;
-		d = opendir(dir);
+		/* the personality's own path (RAM:, [.SUB], B:) as a host folder */
+		odir = dir;
+		if (meagre_mode && slash && meagre_complete_dir(dir, hostdir, sizeof hostdir, &dsep)) odir = hostdir;
+		d = opendir(odir);
 		if (!d) return;
-		blind = case_blind(dir);
+		blind = case_blind(odir);
 		while ((e = readdir(d)) != 0) {
 			char full[600], *r;
 			struct stat st;
 			if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
 			if (e->d_name[0] == '.' && base[0] != '.') continue;
 			if (FNCMP(e->d_name, base, strlen(base))) continue;
-			snprintf(full, sizeof full, "%s%s", slash ? dir : "", e->d_name);
+			if (odir == hostdir) {
+				size_t hl = strlen(hostdir);
+				snprintf(full, sizeof full, "%s%s%s", hostdir, hl && hostdir[hl - 1] != '/' && hostdir[hl - 1] != '\\' ? "/" : "", e->d_name);
+			} else snprintf(full, sizeof full, "%s%s", slash ? dir : "", e->d_name);
 			{
 				int isdir = stat(full, &st) == 0 && S_ISDIR(st.st_mode);
 				char *n;
@@ -2316,7 +2409,7 @@ static void completions(const char *word, int mode, strlist *out)
 				r = xmalloc(strlen(n) + 2);
 				strcpy(r, n);
 				free(n);
-				if (isdir) { size_t l = strlen(r); r[l] = dsep; r[l + 1] = 0; }
+				if (isdir && dsep) { size_t l = strlen(r); r[l] = dsep; r[l + 1] = 0; }
 			}
 			ladd(out, r);
 		}
@@ -2385,7 +2478,8 @@ static void complete(char *buf, int *len, int *pos, int max, const char *prompt)
 	} else {
 		completions(word, mode, &l);
 		base = word;
-		for (p = word; *p; p++) if (*p == '/' || *p == '\\') base = p + 1;
+		for (p = word; *p; p++)
+			if (*p == '/' || *p == '\\' || (meagre_mode && (*p == ':' || *p == ']'))) base = p + 1;
 	}
 	blen = strlen(base);
 
@@ -2465,11 +2559,23 @@ static int read_line(char *buf, int max)
 			set_title(t);
 		} else set_title(strlen(cwd) > 40 ? cwd + strlen(cwd) - 40 : cwd);
 	}
+	if (title_ok) {
+		/* tell MSTerm our folder, so a saved session reopens here */
+		char cwd[256], osc[300];
+		if (getcwd(cwd, sizeof cwd)) {
+			snprintf(osc, sizeof osc, "\033]777;cwd;%s\007", cwd);
+			put(osc);
+		}
+		/* and the last command's status: at the prompt (STREX's RUN) */
+		snprintf(osc, sizeof osc, "\033]777;status;%d\007", shell_status());
+		put(osc);
+	}
 	put(prompt);
+	shown_len = shown_pos = 0;
 	tty_raw();
 	buf[0] = 0;
 	for (;;) {
-		int r;
+		int r, full = 0;
 		/* while waiting for a key, report background jobs that finish */
 		while (interactive && !key_waiting(500)) {
 			if (reap_jobs(2)) {
@@ -2492,6 +2598,7 @@ static int read_line(char *buf, int max)
 			len = pos = 0;
 			buf[0] = 0;
 			put(prompt);
+			shown_len = shown_pos = 0;
 			continue;
 		} else if (c == 8 || c == 127) {
 			if (pos > 0) { memmove(buf + pos - 1, buf + pos, len - pos + 1); pos--; len--; }
@@ -2512,6 +2619,7 @@ static int read_line(char *buf, int max)
 		} else if (c == 12) {                          /* ^L */
 			put("\033E");
 			put(prompt);
+			full = 1;
 		} else if (c == 18) {                          /* ^R: search history */
 			char q[64];
 			int ql = 0, idx = hist_n, found = -1, run_now = 0;
@@ -2550,6 +2658,7 @@ static int read_line(char *buf, int max)
 			}
 			put("\r");
 			put(last_line_of(prompt));
+			full = 1;
 			if (run_now && found >= 0) {
 				redraw_line(prompt, buf, len, pos);
 				put("\r\n");
@@ -2595,7 +2704,8 @@ static int read_line(char *buf, int max)
 			len++;
 		}
 		buf[len] = 0;
-		redraw_line(prompt, buf, len, pos);
+		if (full) redraw_line(prompt, buf, len, pos);
+		else update_line(buf, len, pos);
 	}
 	tty_restore();
 	buf[len] = 0;
@@ -2647,7 +2757,71 @@ static int hist_expand(const char *in, char *out, int max)
 #include "meagre/core.c"
 #include "meagre/shell.c"
 #include "meagre/files.c"
+#include "meagre/archive.c"
 #include "meagre/system.c"
+#endif
+
+/* ------------------------------------------------------------------ */
+/* the DCL (VMS) personality                                            */
+/* ------------------------------------------------------------------ */
+#ifdef WITH_VMS
+#include <stdarg.h>
+static void save_history_file(void);
+#include "vms/dcl.c"
+#include "vms/expr.c"
+#include "vms/parse.c"
+#include "vms/cmds.c"
+#include "vms/proc.c"
+#endif
+
+/* ------------------------------------------------------------------ */
+/* the CP/M personality                                                 */
+/* ------------------------------------------------------------------ */
+#ifdef WITH_CPM
+static void save_history_file(void);
+#include "cpm/ccp.c"
+#include "cpm/cmds.c"
+#endif
+
+/* ------------------------------------------------------------------ */
+/* the DOS personality                                                  */
+/* ------------------------------------------------------------------ */
+#ifdef WITH_DOS
+static void save_history_file(void);
+#include "dos/core.c"
+#include "dos/cmds.c"
+#endif
+
+/* the last command's status, as the shell sees it (MSTerm's STREX RUN) */
+static int shell_status(void)
+{
+#if defined(WITH_MEAGRE)
+	return a_rc;
+#elif defined(WITH_VMS)
+	/* DCL: odd is success; else warning 5, error 10, severe 20 */
+	return (v_status & 1) ? 0 : (v_status & 7) == 0 ? 5 : (v_status & 7) == 2 ? 10 : 20;
+#elif defined(WITH_CPM)
+	return c_rc;
+#elif defined(WITH_DOS)
+	return d_errorlevel;
+#else
+	return last_status;
+#endif
+}
+
+/* RX: run a STREX script (RX.TTP or RX.PRG on the PATH, or in $STREX) */
+#if defined(WITH_MEAGRE) || defined(WITH_VMS) || defined(WITH_CPM) || defined(WITH_DOS)
+static char *find_rx(void)
+{
+	char *p = find_program("rx");
+	const char *d = getenv("STREX");
+	if (!p && d && *d) {
+		char c[400];
+		snprintf(c, sizeof c, "%s/rx", d);
+		p = find_program(c);
+	}
+	return p;
+}
 #endif
 
 /* ------------------------------------------------------------------ */
@@ -2669,6 +2843,56 @@ static int run_file(const char *path, int quiet)
 	}
 	fclose(f);
 	return status;
+}
+
+/* a folder as "c:/apps/mshell" (lower case, no trailing slash) to compare */
+static void path_norm(const char *in, char *out, int max)
+{
+	int i, n;
+	char t[512];
+	snprintf(t, sizeof t, "%s", in);
+	for (i = 0; t[i]; i++) t[i] = t[i] == '\\' ? '/' : (char)tolower((unsigned char)t[i]);
+	if (!strncmp(t, "/dev/", 5) && isalpha((unsigned char)t[5]) && (t[6] == '/' || !t[6]))
+		snprintf(out, max, "%c:%s", t[5], t + 6);
+	else if (!strncmp(t, "u:/", 3) && isalpha((unsigned char)t[3]) && (t[4] == '/' || !t[4]))
+		snprintf(out, max, "%c:%s", t[3], t + 4);
+	else snprintf(out, max, "%s", t);
+	n = (int)strlen(out);
+	while (n > 3 && out[n - 1] == '/') out[--n] = 0;
+}
+
+/* The shells live in the MSHELL folder, above BIN, which is the folder
+ * on the PATH: put our own folder at the end of the PATH, so that msh,
+ * ash and vsh can start each other ("msh -c ...", "vsh" from MSH). */
+static void path_add_self(void)
+{
+	const char *path = getenv("PATH"), *p, *b;
+	char dir[512], nd[512], d[512], e[512];
+	str o;
+	int semi;
+	if (!self_path) return;
+	for (b = p = self_path; *p; p++) if (*p == '/' || *p == '\\') b = p + 1;
+	if (b == self_path) return;
+	snprintf(dir, sizeof dir, "%.*s", (int)(b - self_path - 1), self_path);
+	if (!dir[0]) return;
+	path_norm(dir, nd, sizeof nd);
+	for (p = path; p && *p && path_next(&p, d, sizeof d); ) {
+		path_norm(d, e, sizeof e);
+		if (!strcmp(e, nd)) return;                  /* there already */
+	}
+	semi = path && (strchr(path, ';') || strchr(path, ','));
+	sinit(&o);
+	if (path && *path) { sadds(&o, path); sadd(&o, semi || !path ? ';' : ':'); }
+	if (!semi && isalpha((unsigned char)dir[0]) && dir[1] == ':') {
+		/* a ':' separated PATH: the folder as /dev/c/... */
+		int i;
+		char u[520];
+		snprintf(u, sizeof u, "/dev/%c%s", tolower((unsigned char)dir[0]), dir + 2);
+		for (i = 0; u[i]; i++) if (u[i] == '\\') u[i] = '/';
+		sadds(&o, u);
+	} else sadds(&o, dir);
+	setenv("PATH", o.s, 1);
+	free(o.s);
 }
 
 static void usage(void)
@@ -2709,6 +2933,7 @@ int main(int argc, char **argv)
 	shell_signals();
 	signal(SIGPIPE, SIG_DFL);
 	if (!getenv("PWD")) set_cwd_vars(0);
+	path_add_self();
 
 #ifdef WITH_MEAGRE
 	{
@@ -2724,6 +2949,21 @@ int main(int argc, char **argv)
 			return a_execute_file(argv[i], a.s);
 		}
 	}
+#elif defined(WITH_VMS)
+	setenv("MSH_PERSONALITY", "vms", 1);
+	vms_init(argv[0] ? argv[0] : SHELL_NAME);
+	if (cmd) return vms_run_args(cmd, 0, 0);
+	if (i < argc) return vms_run_args(0, argc - i, argv + i);
+#elif defined(WITH_CPM)
+	setenv("MSH_PERSONALITY", "cpm", 1);
+	cpm_init(argv[0] ? argv[0] : SHELL_NAME);
+	if (cmd) return cpm_run_args(cmd, 0, 0);
+	if (i < argc) return cpm_run_args(0, argc - i, argv + i);
+#elif defined(WITH_DOS)
+	setenv("MSH_PERSONALITY", "dos", 1);
+	dos_init(argv[0] ? argv[0] : SHELL_NAME);
+	if (cmd) return dos_run_args(cmd, 0, 0);
+	if (i < argc) return dos_run_args(0, argc - i, argv + i);
 #else
 	setenv("MSH_PERSONALITY", "mint", 1);
 #endif
@@ -2788,6 +3028,50 @@ int main(int argc, char **argv)
 			meagre_startup();
 			goto main_loop;
 		}
+#elif defined(WITH_VMS)
+		{
+			/* history: $HOME\VSH.HIS, else in SYS$SYSTEM */
+			if (home && *home) snprintf(hist_file, sizeof hist_file, "%s%sVSH.HIS", home,
+			                            (home[strlen(home) - 1] == '/' || home[strlen(home) - 1] == '\\') ? "" : "/");
+			else snprintf(hist_file, sizeof hist_file, "%sVSH.HIS", v_base);
+			load_history_file();
+			if (!sl) {
+				char t[40];
+				v_timestr(time(0), t, 1);
+				printf("\n  VSH %s - a DCL shell for MiNT and MagiC on node %s\n", VERSION, v_node_name());
+				printf("  Logged in at %s.  Type HELP or TUTORIAL.\n\n", t);
+			}
+			vms_startup();
+			goto main_loop;
+		}
+#elif defined(WITH_CPM)
+		{
+			/* history: $HOME\CPM.HIS, else next to CPM.TTP */
+			if (home && *home) snprintf(hist_file, sizeof hist_file, "%s%sCPM.HIS", home,
+			                            (home[strlen(home) - 1] == '/' || home[strlen(home) - 1] == '\\') ? "" : "/");
+			else snprintf(hist_file, sizeof hist_file, "%sCPM.HIS", c_base);
+			load_history_file();
+			if (!sl) {
+				printf("\n%ldK TPA - CPM %s, a CP/M-style shell for MiNT and MagiC\n", c_tpa_k(), VERSION);
+				printf("Drives A: to P: are folders.  Type HELP or TUTORIAL.\n\n");
+			}
+			cpm_startup();
+			goto main_loop;
+		}
+#elif defined(WITH_DOS)
+		{
+			/* history: $HOME\DOS.HIS, else next to DOS.TTP */
+			if (home && *home) snprintf(hist_file, sizeof hist_file, "%s%sDOS.HIS", home,
+			                            (home[strlen(home) - 1] == '/' || home[strlen(home) - 1] == '\\') ? "" : "/");
+			else snprintf(hist_file, sizeof hist_file, "%sDOS.HIS", d_base);
+			load_history_file();
+			if (!sl) {
+				printf("\nMShell DOS %s - a DOS-style shell for MiNT and MagiC\n", D_VERSION);
+				printf("Type HELP or TUTORIAL.\n\n");
+				dos_startup();
+			}
+			goto main_loop;
+		}
 #endif
 		/* start-up file (8.3 safe): first of $HOME\MSH.RC, $HOME/.mshrc
 		 * (for MiNT file systems with long names), MSH.RC next to MSH.TTP */
@@ -2811,7 +3095,7 @@ int main(int argc, char **argv)
 			}
 			if (found) run_file(rc, 1);
 		}
-		if (!sl) put("msh " VERSION " - type 'help' for builtins, 'man msh' for more.\n");
+		if (!sl) put("msh " VERSION " - 'help' lists builtins, 'tutorial' gives a tour.\n");
 
 		/* history file: $HOME\MSH.HIS, else next to MSH.TTP */
 		if (home && *home) {
@@ -2826,7 +3110,7 @@ int main(int argc, char **argv)
 		load_history_file();
 	}
 
-#ifdef WITH_MEAGRE
+#if defined(WITH_MEAGRE) || defined(WITH_VMS) || defined(WITH_CPM) || defined(WITH_DOS)
 main_loop:
 #endif
 	for (;;) {
@@ -2868,6 +3152,23 @@ main_loop:
 	}
 	if (interactive) printf("Process %d ending\n", a_cli_num);
 	leave(a_rc);
+#elif defined(WITH_VMS)
+		v_main_line(expanded);
+	}
+	v_logout(0);
+#elif defined(WITH_CPM)
+		c_exec_line(expanded);
+		got_int = 0;
+	}
+	if (interactive) save_history_file();
+	leave(c_rc);
+#elif defined(WITH_DOS)
+		d_main_line(expanded);
+		got_int = 0;
+		if (d_quit) break;
+	}
+	if (interactive) save_history_file();
+	leave(d_errorlevel);
 #else
 		run_line(expanded);
 	}

@@ -1366,7 +1366,8 @@ static int c_help(rargs *r, const char *al)
 	printf("MeagREDOS commands (built in).  Type a command followed by ? to see its\n"
 	       "template, e.g. \"List ?\".  MAN ASH explains the shell.\n\n");
 	a_list_cmds();
-	printf("\nOther programs on the PATH (ls, grep, vi ...) run as well.\n");
+	printf("\nOther programs on the PATH run as well.  The Unix commands are in UNIX:\n"
+	       "(UNIX:ls, UNIX:grep, UNIX:top ...); \"Path UNIX: ADD\" puts them on the path.\n");
 	return 0;
 }
 
@@ -1432,7 +1433,19 @@ static void meagre_title(void)
 	set_title(t);
 }
 
+/* Tab completion of "RAM:", "SYS:C/", "work/" ...: the host folder */
+static int meagre_complete_dir(const char *dir, char *host, int max, char *sep)
+{
+	char *h = a_path(dir);
+	if (!h) return 0;
+	snprintf(host, max, "%s", h);
+	free(h);
+	*sep = '/';
+	return 1;
+}
+
 static void meagre_complete_cmds(const char *base, strlist *out);
+static void a_unix_path_init(void);
 
 static void meagre_init(const char *argv0)
 {
@@ -1446,8 +1459,29 @@ static void meagre_init(const char *argv0)
 	for (dir = a_base; *dir; dir++) if (*dir == '\\') *dir = '/';
 	if (getenv("AMSH_SYS")) snprintf(a_base, sizeof a_base, "%s/", getenv("AMSH_SYS"));
 	if (id && atoi(id) > 0) a_cli_num = atoi(id);
+	a_unix_path_init();                  /* the Unix commands only as UNIX:ls ... */
 	a_orig_path = xstrdup(getenv("PATH") ? getenv("PATH") : "");
 	a_load_env();
+#ifdef __MINT__
+	/* RAM: as on the Amiga: MSHELL's RAM disk.  If there isn't one yet,
+	 * RAMFS.PRG (next to ASH) adds it to MiNT as U:\RAM and stays; on a
+	 * kernel that can't do that at run time it ends quietly, and RAMFS.XFS
+	 * in MiNT's boot folder does it instead.  ASH_RAMFS=0: don't. */
+	{
+		const char *rf = getenv("ASH_RAMFS");
+		if (!is_magic() && !(rf && *rf == '0') && (a_ramdir(), !a_ram_disk)) {
+			char prog[500], *av[2];
+			struct stat st;
+			snprintf(prog, sizeof prog, "%sRAMFS.PRG", a_base);
+			if (stat(prog, &st) == 0) {
+				av[0] = prog;
+				av[1] = 0;
+				tp_run_wait(prog, av);
+				a_ram[0] = 0;                /* look again */
+			}
+		}
+	}
+#endif
 }
 
 /* the start-up script SYS:S/Shell-Startup (8.3: SHELL-ST) */

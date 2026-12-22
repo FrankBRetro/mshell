@@ -1,4 +1,4 @@
-.TH ENDIF A "November 2026" "ash 1.2" "MeagREDOS commands"
+.TH ENDIF A "December 2026" "ash 2.0" "MeagREDOS commands"
 .SH NAME
 EndIf \- end an IF block
 .SH TEMPLATE

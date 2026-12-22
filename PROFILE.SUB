@@ -1,0 +1,11 @@
+; PROFILE.SUB - run by CPM.TTP when it starts, from A: user 0 (as CP/M 3 does)
+; Lines starting ; are comments.  Any CPM command works here, for example:
+;
+; give drive C: an Atari folder of its own
+;MOUNT C: C:\WORK
+;
+; look for programs on the current drive, then on A:
+;SETDEF *,A:
+;
+; stop TYPE after each screen
+;SETDEF [PAGE]

@@ -1,4 +1,4 @@
-.TH PUSHCD A "November 2026" "ash 1.2" "MeagREDOS commands"
+.TH PUSHCD A "December 2026" "ash 2.0" "MeagREDOS commands"
 .SH NAME
 PushCD \- save the directory and change to DIR
 .SH TEMPLATE

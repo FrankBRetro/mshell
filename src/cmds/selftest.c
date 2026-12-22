@@ -19,6 +19,7 @@
  * its last "RUN" line names the command that did it.
  *
  *   -d  only log how this program sees its standard handles (diagnosis)
+ *   -p  only time the library calls the commands rely on (profile)
  *   -k  keep the scratch folder
  *   -v  show the output of every test, not only of failures
  *   -l  log to this file instead ("-l -" for no log)
@@ -59,6 +60,10 @@ static const test tests[] = {
 	{ "sort -r fruit.txt",               0,          0,   "cherry\nbanana", 0,          0,      0 },
 	{ "uniq sorted.txt",                 0,          0,   "apple\nbanana\n", 0,         0,      0 },
 	{ "uniq -c sorted.txt",              0,          0,   "2 apple",      0,            0,      0 },
+	{ "tail -n 2 fruit.txt",             0,          0,   "cherry\napple\n", 0,         0,      0 },
+	{ "tail -c 6 fruit.txt",             0,          0,   "pple",        0,            0,      0 },
+	{ "inverse toggle",                  0,          ANY, 0,              0,            0,      0 },
+	{ "tail +3 fruit.txt",               0,          0,   "cherry\napple\n", 0,         0,      0 },
 	{ "cut -d , -f 2 nums.csv",          0,          0,   "one\ntwo",     0,            0,      0 },
 	{ "mkdir newdir",                    0,          0,   0,              "newdir",     0,      0 },
 	{ "cp fruit.txt copy.txt",           0,          0,   0,              "copy.txt",   0,      0 },
@@ -96,10 +101,113 @@ static const test tests[] = {
 	{ "ash -c \"Echo three\"",           0,          0,   "three",        0,            0,      0 },
 	{ "ash -c \"List d\"",               0,          0,   "x.txt",        0,            0,      0 },
 	{ "ash -c \"Version\"",              0,          ANY, 0,              0,            0,      0 },
+	{ "ash -c \"UNIX:echo unixecho\"",   0,          0,   "unixecho",     0,            0,      0 },
+	/* ASH: the Unix commands only through UNIX:, and the archive commands */
+	{ "ash -c \"ls\"",                    0,          ANY, "Unknown command", 0,        0,      0 },
+	{ "ash -c \"Assign DIRS\"",           0,          0,   "UNIX",         0,            0,      0 },
+	{ "ash -c \"Zip z2.zip fruit.txt QUIET\"", 0,      0,   0,              "z2.zip",     0,      0 },
+	{ "ash -c \"UnZip z2.zip LIST\"",     0,          0,   "fruit.txt",    0,            0,      0 },
+	{ "ash -c \"UnZip z2.zip TEST\"",     0,          0,   "OK",           0,            0,      0 },
+	{ "ash -c \"GZip fruit.txt TO af.gz KEEP\"", 0,    0,   0,              "af.gz",      0,      0 },
+	{ "ash -c \"GUnZip af.gz TO af.txt\"", 0,         0,   0,              "af.txt",     0,      0 },
+	{ "ash -c \"Type af.txt\"",           0,          0,   "cherry",       0,            0,      0 },
+	{ "ash -c \"Tar t2.tar fruit.txt CREATE QUIET\"", 0, 0, 0,              "t2.tar",     0,      0 },
+	{ "ash -c \"Tar t2.tar LIST\"",       0,          0,   "fruit.txt",    0,            0,      0 },
+	{ "ash -c \"Tar t2.tar EXTRACT TO d QUIET\"", 0,   0,   0,              "d/fruit.txt", 0,     0 },
+	{ "ash -c \"Help\"",                  0,          0,   "UNIX:",        0,            0,      0 },
+	/* VSH, the DCL shell */
+	{ "vsh -c \"SHOW DEFAULT\"",          0,          0,   "STEST",        0,            0,      0 },
+	{ "vsh -c \"SHOW TIME\"",             0,          0,   "-",            0,            0,      0 },
+	{ "vsh -c \"DIRECTORY\"",             0,          0,   "Total of",     0,            0,      0 },
+	{ "vsh -c \"DIR/SIZE/DATE FRUIT.TXT\"", 0,        0,   "Total of 1 file, 1 block", 0, 0,    0 },
+	{ "vsh -c \"DIRECTORY [.D]\"",        0,          0,   "X.TXT;1",      0,            0,      0 },
+	{ "vsh -c \"DIRECTORY/FULL FRUIT.TXT\"", 0,       0,   "File protection", 0,         0,      0 },
+	{ "vsh -c \"DIRECTORY NOSUCH.TXT\"",  0,          ANY, "NOFILES",      0,            0,      0 },
+	{ "vsh -c \"TYPE FRUIT.TXT\"",        0,          0,   "banana",       0,            0,      0 },
+	{ "vsh -c \"TYPE NOSUCH.TXT\"",       0,          ANY, "-RMS-E-FNF",   0,            0,      0 },
+	{ "vsh -c \"FOO\"",                   0,          ANY, "IVVERB",       0,            0,      0 },
+	{ "vsh -c \"DIR/NOSUCHQUAL\"",        0,          ANY, "IVQUAL",       0,            0,      0 },
+	{ "vsh -c \"WRITE SYS$OUTPUT 6*7\"",  0,          0,   "42",           0,            0,      0 },
+	{ "vsh -c \"WRITE SYS$OUTPUT F$LENGTH(F$TIME())\"", 0, 0, "23",         0,            0,      0 },
+	{ "vsh -c \"COPY FRUIT.TXT VCOPY.TXT\"", 0,       0,   0,              "VCOPY.TXT",  0,      0 },
+	{ "vsh -c \"COPY FRUIT.TXT,SORTED.TXT VJOIN.TXT\"", 0, 0, 0,            "VJOIN.TXT",  0,      0 },
+	{ "vsh -c \"SEARCH VJOIN.TXT CHERRY\"", 0,        0,   "cherry",       0,            0,      0 },
+	{ "vsh -c \"SEARCH FRUIT.TXT KIWI\"", 0,          ANY, "NOMATCHES",    0,            0,      0 },
+	{ "vsh -c \"DIFFERENCES FRUIT.TXT SORTED.TXT\"", 0, ANY, "difference sections", 0,   0,      0 },
+	{ "vsh -c \"DIFFERENCES FRUIT.TXT VCOPY.TXT\"", 0, 0,  "NODIFF",       0,            0,      0 },
+	{ "vsh -c \"RENAME VCOPY.TXT VREN.TXT\"", 0,      0,   0,              "VREN.TXT",   "VCOPY.TXT", 0 },
+	{ "vsh -c \"DELETE VREN.TXT\"",       0,          ANY, "DELVER",       "VREN.TXT",   0,      0 },
+	{ "vsh -c \"DELETE/LOG VREN.TXT;*\"", 0,          0,   "FILDELETED",   0,            "VREN.TXT", 0 },
+	{ "vsh -c \"CREATE/DIRECTORY [.VDIR]\"", 0,       0,   0,              "VDIR",       0,      0 },
+	{ "vsh -c \"SET DEFAULT [.VDIR]\"",   0,          0,   0,              0,            0,      0 },
+	{ "vsh -c \"DELETE VDIR.DIR;1\"",     0,          0,   0,              0,            "VDIR", 0 },
+	{ "vsh -c \"SHOW LOGICAL UNIX\"",     0,          0,   "LNM$SYSTEM_TABLE", 0,        0,      0 },
+	{ "vsh -c \"SHOW SYMBOL $STATUS\"",   0,          0,   "%X",           0,            0,      0 },
+	{ "vsh -c \"SHOW SYSTEM\"",           0,          0,   "Pid",          0,            0,      0 },
+	{ "vsh -c \"SHOW MEMORY\"",           0,          0,   "Physical Memory", 0,         0,      0 },
+	{ "vsh -c \"SHOW DEVICES\"",          0,          0,   "Device",       0,            0,      0 },
+	{ "vsh -c \"HELP COPY\"",             0,          0,   "Format",       0,            0,      0 },
+	{ "vsh -c \"MCR ECHO MCROK\"",        0,          0,   "MCROK",        0,            0,      0 },
+	{ "vsh -c \"PIPE TYPE FRUIT.TXT | SEARCH SYS$INPUT CHERRY\"", 0, 0, "cherry", 0,      0,      0 },
+	{ "vsh -c \"DIRECTORY/OUTPUT=VDIR.LIS\"", 0,      0,   0,              "VDIR.LIS",   0,      0 },
+	{ "vsh -c \"ZIP VZ.ZIP FRUIT.TXT\"",  0,          0,   0,              "VZ.ZIP",     0,      0 },
+	{ "vsh -c \"UNZIP/LIST VZ.ZIP\"",     0,          0,   "1 file",       0,            0,      0 },
+	{ "vsh -c \"GZIP FRUIT.TXT/OUTPUT=VF.GZ\"", 0,    0,   0,              "VF.GZ",      0,      0 },
+	{ "vsh -c \"GUNZIP VF.GZ/OUTPUT=VF.TXT\"", 0,     0,   0,              "VF.TXT",     0,      0 },
+	{ "vsh -c \"TAR/CREATE/QUIET VT.TAR FRUIT.TXT\"", 0, 0, 0,              "VT.TAR",     0,      0 },
+	{ "vsh -c \"TAR VT.TAR\"",            0,          0,   "fruit",        0,            0,      0 },
+	{ "vsh VTEST.COM YES",                  0,          0,   "LOOP 3\nBLOCK YES\nGOSUB OK\nREAD first data line\nLEX 3B\nCONT JOINED", 0, 0, 0 },
+	{ "vsh -c \"@VTEST\"",                0,          0,   "BLOCK NO",     0,            0,      0 },
+	{ "vsh VERR.COM",                       0,          ANY, "CAUGHT",       0,            0,      0 },
+
+	/* CPM, the CP/M shell: A: is the scratch folder, B: its folder d */
+	{ "cpm -c \"DIR\"",                   0,          0,   "FRUIT    TXT", 0,            0,      0 },
+	{ "cpm -c \"DIR [FULL]\"",            0,          0,   "Files Found",  0,            0,      0 },
+	{ "cpm -c \"DIR B:\"",                0,          0,   "X        TXT", 0,            0,      0 },
+	{ "cpm -c \"TYPE FRUIT.TXT\"",        0,          0,   "banana",       0,            0,      0 },
+	{ "cpm -c \"TYPE NOSUCH.TXT\"",       0,          ANY, "No File",      0,            0,      0 },
+	{ "cpm -c \"PIP CPIP.TXT=FRUIT.TXT[V]\"", 0,      0,   0,              "CPIP.TXT",   0,      0 },
+	{ "cpm -c \"PIP CJOIN.TXT=FRUIT.TXT,B:X.TXT\"", 0, 0,  0,              "CJOIN.TXT",  0,      0 },
+	{ "cpm -c \"TYPE CJOIN.TXT\"",        0,          0,   "apple\nin d", 0,            0,      0 },
+	{ "cpm -c \"REN CREN.TXT=CPIP.TXT\"", 0,          0,   0,              "CREN.TXT",   "CPIP.TXT", 0 },
+	{ "cpm -c \"STAT CREN.TXT\"",         0,          0,   "Recs",         0,            0,      0 },
+	{ "cpm -c \"ERA CREN.TXT\"",          0,          0,   0,              0,            "CREN.TXT", 0 },
+	{ "cpm -c \"STAT\"",                  0,          0,   "Space:",       0,            0,      0 },
+	{ "cpm -c \"USER 3!DIR\"",            0,          0,   "No File",      0,            0,      0 },
+	{ "cpm -c \"DUMP SORTED.TXT\"",       0,          0,   "0000: 61 70",  0,            0,      0 },
+	{ "cpm -c \"FOO\"",                   0,          ANY, "FOO?",         0,            0,      0 },
+	{ "cpm -c \"SUBMIT CTEST FRUIT\"",    0,          0,   "banana",       0,            0,      0 },
+	{ "cpm -c \"CTEST SORTED\"",          0,          0,   "A>TYPE SORTED.TXT", 0,       0,      0 },
+	{ "cpm -c \"HELP PIP\"",              0,          0,   "Copies",       0,            0,      0 },
+
+	/* DOS, the DOS shell */
+	{ "dos -c \"DIR\"",                   0,          0,   "file(s)",      0,            0,      0 },
+	{ "dos -c \"DIR /W /S\"",             0,          0,   "Total files",  0,            0,      0 },
+	{ "dos -c \"TYPE FRUIT.TXT\"",        0,          0,   "banana",       0,            0,      0 },
+	{ "dos -c \"TYPE NOSUCH.TXT\"",       0,          ANY, "File not found", 0,          0,      0 },
+	{ "dos -c \"COPY FRUIT.TXT DCOPY.TXT\"", 0,       0,   "1 file(s) copied", "DCOPY.TXT", 0,   0 },
+	{ "dos -c \"REN DCOPY.TXT DREN.TXT\"", 0,         0,   0,              "DREN.TXT",   "DCOPY.TXT", 0 },
+	{ "dos -c \"DEL DREN.TXT\"",          0,          0,   0,              0,            "DREN.TXT", 0 },
+	{ "dos -c \"FIND /C apple FRUIT.TXT\"", 0,      0,   "FRUIT.TXT: ",  0,            0,      0 },
+	{ "dos -c \"TYPE FRUIT.TXT | SORT\"", 0,          0,   "apple",        0,            0,      0 },
+	{ "dos -c \"ECHO redirected > DECHO.TXT\"", 0,    0,   0,              "DECHO.TXT",  0,      0 },
+	{ "dos -c \"TYPE DECHO.TXT\"",        0,          0,   "redirected",   0,            0,      0 },
+	{ "dos -c \"FOO\"",                   0,          ANY, "Bad command",  0,            0,      0 },
+	{ "dos -c \"DTEST yes\"",             0,          0,   "item two",     0,            0,      0 },
+	{ "dos -c \"DTEST no\"",              0,          0,   "said no",      0,            0,      0 },
+	{ "dos -c \"TREE\"",                  0,          0,   "Directory PATH", 0,          0,      0 },
+	{ "dos -c \"HELP COPY\"",             0,          0,   "Copies",       0,            0,      0 },
+
+	/* the tutorials: every step's command, in their own practice folder */
+	{ "tutorial -t msh",                 0,          0,   "all",          0,            0,      0 },
+	{ "tutorial -t ash",                 0,          0,   "all",          0,            0,      0 },
+	{ "tutorial -t vsh",                 0,          0,   "all",          0,            0,      0 },
+	{ "tutorial -t cpm",                 0,          0,   "all",          0,            0,      0 },
+	{ "tutorial -t dos",                 0,          0,   "all",          0,            0,      0 },
 };
 #define NTESTS ((int)(sizeof tests / sizeof tests[0]))
 
-static int f_keep, f_verbose, f_nolog, f_diag;
+static int f_keep, f_verbose, f_nolog, f_diag, f_prof;
 static char logpath[512], self_dir[512], prog_buf[600];
 
 /* one line in the log, closed again at once so it survives a crash */
@@ -243,7 +351,11 @@ static int wanted(const test *t, int argc, char **argv, int first)
 	if (first >= argc) return 1;
 	for (l = 0; t->cmd[l] && t->cmd[l] != ' ' && l < 31; l++) w[l] = t->cmd[l];
 	w[l] = 0;
-	for (i = first; i < argc; i++) if (!strcasecmp(argv[i], w)) return 1;
+	for (i = first; i < argc; i++) {
+		if (!strcasecmp(argv[i], "all") || !strcasecmp(argv[i], w)) return 1;
+		/* a shell's name picks its tutorial check too ("tutorial -t dos") */
+		if (!strncmp(t->cmd, "tutorial -t ", 12) && !strcasecmp(argv[i], t->cmd + 12)) return 1;
+	}
 	return 0;
 }
 
@@ -365,9 +477,184 @@ static void diag(void)
 	logf_("diag: done\n%s%s", 0, 0);
 }
 
+/* -p: how long the library calls take that every command relies on */
+#include <time.h>
+#include <dirent.h>
+#include <pwd.h>
+#include <grp.h>
+static long prof_ticks(void)                     /* 200 Hz */
+{
+	return (long)clock() * 200 / CLOCKS_PER_SEC;
+}
+
+#define PROF(label, n, expr) do { \
+	long t0 = prof_ticks(), k_; \
+	for (k_ = 0; k_ < (n); k_++) { expr; } \
+	t0 = prof_ticks() - t0; \
+	printf("%-28s %4ld calls %7ld ms  %6ld ms each\n", label, (long)(n), t0 * 5, t0 * 5 / (n)); \
+	fflush(stdout); \
+} while (0)
+
+/* wall-clock milliseconds (the 200 Hz system timer on the Atari) */
+#ifdef __MINT__
+static long hz200_super(void) { return *(volatile long *)0x4ba; }
+static long wall_ms(void) { return Supexec(hz200_super) * 5; }
+#else
+#include <sys/time.h>
+static long wall_ms(void)
+{
+	struct timeval tv;
+	gettimeofday(&tv, 0);
+	return tv.tv_sec * 1000L + tv.tv_usec / 1000;
+}
+#endif
+
+/* how long a program takes to start, run and end: n times, output thrown away */
+static void time_launch(const char *label, const char *name, char *a1, char *a2, int n)
+{
+	const char *p = locate(name);
+	char prog[600], *av[4];
+	long t0, best = -1, total = 0;
+	int k, saved, saved2, nul;
+	if (!p) { printf("%-28s (not found)\n", label); return; }
+	snprintf(prog, sizeof prog, "%s", p);
+	av[0] = prog; av[1] = a1; av[2] = a1 ? a2 : 0; av[3] = 0;
+	fflush(stdout);
+#ifdef __MINT__
+	nul = open("u:/dev/null", O_WRONLY);
+#else
+	nul = open("/dev/null", O_WRONLY);
+#endif
+	saved = dup(1);
+	saved2 = dup(2);
+	for (k = 0; k < n; k++) {
+		long t;
+		if (nul >= 0) { dup2(nul, 1); dup2(nul, 2); }
+		t0 = wall_ms();
+		tp_run_wait(prog, av);
+		t = wall_ms() - t0;
+		dup2(saved, 1);
+		dup2(saved2, 2);
+		total += t;
+		if (best < 0 || t < best) best = t;
+	}
+	close(saved);
+	close(saved2);
+	if (nul >= 0) close(nul);
+	printf("%-28s %4d runs  %6ld ms each, best %ld ms\n", label, n, total / n, best);
+	fflush(stdout);
+}
+
+static void profile(void)
+{
+	struct stat st;
+	struct tm tm, *tp;
+	time_t t = 0;
+	volatile long v = 0;
+	DIR *d;
+	struct dirent *e;
+	int n = 0;
+
+	printf("selftest -p: %s\n", is_magic() ? "MagiC" : "MiNT");
+#ifdef __MINT__
+	printf("Sversion %lx\n", (long)Sversion());
+	{
+		long r = Fstat64(0, ".", &st);
+		printf("Fstat64(\".\") = %ld  (ENOSYS is %d, EINVAL %d)\n", r, -ENOSYS, -EINVAL);
+	}
+	{
+		fs_xattr x;
+		long r = Fxattr(0, ".", &x);
+		printf("Fxattr(\".\") = %ld, mode %o, date %04x time %04x\n", r, x.mode, x.mdate, x.mtime);
+	}
+	printf("Tgetdate %04lx Tgettime %04lx\n", (long)(unsigned short)Tgetdate(), (long)(unsigned short)Tgettime());
+#endif
+	t = time(0);
+	printf("time() = %ld: %s", (long)t, ctime(&t));
+	printf("TZ=%s\n", getenv("TZ") ? getenv("TZ") : "(not set)");
+	fflush(stdout);
+
+	PROF("time()", 20, v += time(0));
+	PROF("localtime()", 20, tp = localtime(&t); v += tp->tm_mday);
+	PROF("mktime()", 5, tm = *localtime(&t); v += mktime(&tm));
+#ifdef __MINT__
+	{ fs_xattr x; PROF("Fxattr (kernel)", 20, v += Fxattr(0, ".", &x)); }
+	PROF("Fstat64 (kernel)", 20, v += Fstat64(0, ".", &st));
+	PROF("fs_stat (ours)", 20, v += fs_stat(".", &st, 0));
+#endif
+	PROF("fstat(1) (ours)", 20, v += fstat(1, &st));
+#ifdef __MINT__
+	{
+		extern int __do_fstat(int, struct stat *, int);
+		PROF("fstat(1) (MiNTLib)", 3, v += __do_fstat(1, &st, 1));
+	}
+#endif
+	PROF("stat (MiNTLib)", 5, v += (stat)(".", &st));
+	PROF("lstat (MiNTLib)", 5, v += (lstat)(".", &st));
+	PROF("getpwuid(0)", 5, v += getpwuid(0) != 0);
+	PROF("getgrgid(0)", 5, v += getgrgid(0) != 0);
+	{
+		char tb[40];
+		struct tm *lt = localtime(&t);
+		PROF("strftime(\"%b %e %H:%M\")", 20, v += strftime(tb, sizeof tb, "%b %e %H:%M", lt));
+	}
+	{
+		/* formatted output, the way ls prints each name */
+#ifdef __MINT__
+		FILE *nf = fopen("u:/dev/null", "w");
+#else
+		FILE *nf = fopen("/dev/null", "w");
+#endif
+		if (nf) {
+			PROF("fprintf(\"%s\\n\") to null", 20, v += fprintf(nf, "%s\n", "somefile.txt"));
+			PROF("fputs+putc to null", 20, v += fputs("somefile.txt", nf) + putc('\n', nf));
+			PROF("fflush to null", 20, v += fflush(nf));
+			fclose(nf);
+		}
+	}
+	PROF("stat missing (ours)", 20, v += stat("NOSUCH.XYZ", &st));
+	PROF("stat missing (MiNTLib)", 5, v += (stat)("NOSUCH.XYZ", &st));
+#ifdef __MINT__
+	PROF("Fattrib", 20, v += Fattrib(".", 0, 0));
+#endif
+	{
+		long t0 = prof_ticks();
+		d = opendir(".");
+		while (d && (e = readdir(d)) != 0) n++;
+		if (d) closedir(d);
+		printf("%-28s %4d names %6ld ms\n", "opendir/readdir \".\"", n, (prof_ticks() - t0) * 5);
+	}
+	(void)v;
+
+	/* starting programs: the time from asking to having it back */
+	printf("\nprogram start-up (wall clock):\n");
+	time_launch("echo x", "echo", "x", 0, 5);
+	time_launch("mkdir -p .", "mkdir", "-p", ".", 3);
+	time_launch("ls -d . (no listing)", "ls", "-d", ".", 3);
+	time_launch("ls -U (no sorting)", "ls", "-U", 0, 3);
+	time_launch("ls (this folder)", "ls", 0, 0, 3);
+	time_launch("ls -l (this folder)", "ls", "-l", 0, 3);
+	{
+		/* 64K of output: the cost of writing itself */
+		FILE *f = fopen("PERF64K.TMP", "w");
+		int k;
+		if (f) {
+			for (k = 0; k < 1024; k++) fputs("0123456789012345678901234567890123456789012345678901234567890123\n" + 1, f);
+			fclose(f);
+			time_launch("cat 64K file", "cat", "PERF64K.TMP", 0, 2);
+			unlink("PERF64K.TMP");
+		}
+	}
+	time_launch("msh -c cd", "msh", "-c", "cd", 3);
+	time_launch("ash -c Version", "ash", "-c", "Version", 3);
+	time_launch("vsh -c SHOW TIME", "vsh", "-c", "SHOW TIME", 3);
+	time_launch("cpm -c DATE", "cpm", "-c", "DATE", 3);
+	time_launch("dos -c VER", "dos", "-c", "VER", 3);
+}
+
 static void usage(void)
 {
-	fprintf(stderr, "usage: selftest [-dkv] [-l logfile] [command...]\n");
+	fprintf(stderr, "usage: selftest [-dkpv] [-l logfile] [command|shell...]\n");
 	exit(2);
 }
 
@@ -384,6 +671,7 @@ int main(int argc, char **argv)
 		for (; *o; o++) {
 			if (*o == 'k') f_keep = 1;
 			else if (*o == 'd') f_diag = 1;
+			else if (*o == 'p') f_prof = 1;
 			else if (*o == 'v') f_verbose = 1;
 			else if (*o == 'l') {
 				if (o[1] || first + 1 >= argc) usage();
@@ -414,6 +702,7 @@ int main(int argc, char **argv)
 		*(char *)base_name(self_dir) = 0;
 		if ((i = strlen(self_dir)) > 1) self_dir[i - 1] = 0;
 	}
+	if (f_prof) { profile(); return 0; }
 
 	/* scratch folder with a few files */
 	d = getenv("TMPDIR");
@@ -440,7 +729,55 @@ int main(int argc, char **argv)
 	write_file("empty", "");
 	mkdir("d", 0777);
 	write_file("d/x.txt", "in d\n");
+	/* command procedures for vsh */
+	write_file("VTEST.COM",
+	           "$! selftest: a DCL command procedure\n"
+	           "$ N = 0\n"
+	           "$ LOOP:\n"
+	           "$ N = N + 1\n"
+	           "$ IF N .LT. 3 THEN GOTO LOOP\n"
+	           "$ WRITE SYS$OUTPUT \"LOOP \", N\n"
+	           "$ IF P1 .EQS. \"YES\"\n"
+	           "$ THEN\n"
+	           "$   WRITE SYS$OUTPUT \"BLOCK YES\"\n"
+	           "$ ELSE\n"
+	           "$   WRITE SYS$OUTPUT \"BLOCK NO\"\n"
+	           "$ ENDIF\n"
+	           "$ GOSUB SUB\n"
+	           "$ CREATE VDATA.TXT\n"
+	           "first data line\n"
+	           "$ OPEN/READ IN VDATA.TXT\n"
+	           "$ READ IN L\n"
+	           "$ CLOSE IN\n"
+	           "$ WRITE SYS$OUTPUT \"READ \", L\n"
+	           "$ S := abc\n"
+	           "$ WRITE SYS$OUTPUT \"LEX \", F$LENGTH(S), F$EXTRACT(1,1,S)\n"
+	           "$ WRITE SYS$OUTPUT \"CONT \" + -\n"
+	           "  \"JOINED\"\n"
+	           "$ EXIT\n"
+	           "$ SUB:\n"
+	           "$ WRITE SYS$OUTPUT \"GOSUB OK\"\n"
+	           "$ RETURN\n");
+	write_file("VERR.COM",
+	           "$ ON ERROR THEN GOTO CAUGHT\n"
+	           "$ OPEN/READ X NOSUCH.TXT\n"
+	           "$ WRITE SYS$OUTPUT \"NOT REACHED\"\n"
+	           "$ EXIT\n"
+	           "$ CAUGHT:\n"
+	           "$ WRITE SYS$OUTPUT \"CAUGHT\"\n");
+	/* a batch file for dos: IF, GOTO, FOR */
+	write_file("DTEST.BAT", "@ECHO OFF\r\nIF \"%1\"==\"yes\" GOTO YES\r\nECHO said no\r\nGOTO :EOF\r\n"
+	           ":YES\r\nFOR %%F IN (one two) DO ECHO item %%F\r\n");
+	/* a SUBMIT file for cpm, whose drives are A: here and B: d */
+	write_file("CTEST.SUB", "; selftest\nTYPE $1.TXT\n");
+	setenv("CPM_A", work, 1);
+	{
+		char bd[600];
+		path_join(bd, sizeof bd, work, "d");
+		setenv("CPM_B", bd, 1);
+	}
 	setenv("PAGER", "", 1);           /* man: no pager */
+	unsetenv("ASH_UNIX");             /* ASH and VSH as installed: Unix commands only as UNIX:ls */
 	if (!getenv("MANPATH") && self_dir[0]) {
 		/* not started from MSTerm: the MAN folder next to BIN */
 		char m[600], *b2;
@@ -525,6 +862,12 @@ int main(int argc, char **argv)
 		if (rm) tp_run_wait(rm, rav);
 	}
 
+	if (!nrun) {
+		printf("\nselftest: no tests for");
+		for (i = first; i < argc; i++) printf(" %s", argv[i]);
+		printf(" (a command, a shell - msh ash vsh cpm dos - or all)\n");
+		return 2;
+	}
 	printf("\n%d tests: %d passed, %d failed", nrun, npass, nfail);
 	if (nmiss) printf(" (%d commands missing)", nmiss);
 	printf("\n");

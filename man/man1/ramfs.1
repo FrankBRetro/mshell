@@ -1,0 +1,62 @@
+.TH RAMFS 1 "December 2026" "MSHELL 2.0" "MSHELL"
+.SH NAME
+ramfs \- a RAM disk for MiNT that grows and shrinks, for ASH's RAM:
+.SH SYNOPSIS
+.B RAMFS.PRG
+[\fB\-v\fR]
+.br
+.B RAMFS.XFS
+(in MiNT's boot folder)
+.SH DESCRIPTION
+.B ramfs
+is a RAM disk like the Amiga's RAM:: it starts empty and takes memory
+only for what is put in it, giving it back as files are deleted.  It
+holds files and folders, with names of up to 31 characters (upper and
+lower case kept, but not significant), dates, read-only and hidden
+attributes and permissions.  Everything in it is lost when the machine
+is reset.
+.PP
+It is one program that can start in two ways:
+.TP
+.B RAMFS.PRG
+run at any time: it adds itself to the running MiNT kernel as
+\fBU:\\RAM\fR (\fB/dev/ram\fR, \fBu:/ram\fR) and stays in memory.
+\fBash\fR(1) runs it, silently, when it starts and finds no RAM disk,
+so RAM: is simply there.  \fB\-v\fR says what happened.  It needs a
+kernel that can add a file system while running (MiNT 1.08 and later
+have the calls for it); on one that can't, it ends and leaves nothing
+behind.
+.TP
+.B RAMFS.XFS
+copied into MiNT's boot folder (\fB\\MULTITOS\fR on MultiTOS, the folder
+holding MINT.CNF; else \fB\\MINT\fR or the root of the boot drive) and the
+machine reset: MiNT loads it at boot, saying "RAMFS: RAM disk on R:", and it
+becomes drive \fBR:\fR, or the next free letter below R, also seen as
+\fBU:\\R\fR.  Its volume label is \fBRAM\fR, which is how ASH finds it.
+Use this on a kernel where RAMFS.PRG can't install itself, or to have
+the RAM disk from the start.
+.PP
+ASH's RAM: is U:\\RAM if it is there, else a drive labelled RAM, else
+the temporary folder (as before).  Every MiNT program can use the RAM
+disk by its path.  Under MagiC RAM: stays the temporary folder.
+.PP
+\fBDfree\fR (and \fBdf\fR) report the free memory as the disk's free
+space.
+.SH ENVIRONMENT
+.TP
+.B ASH_RAMFS=0
+ASH does not start RAMFS.PRG.
+.SH NOTES
+A file is kept in one block of memory, grown as it is written, so
+writing a very large file needs some free memory beyond its size while
+it grows; the spare part is given back when the file is closed.
+.PP
+There is no way to remove the RAM disk short of a reset (MiNT has no
+call for that).
+.PP
+On a machine with memory protection (a TT or Falcon running MiNT with
+it on), prefer RAMFS.XFS: RAMFS.PRG's code stays in its own process's
+memory.
+.SH SEE ALSO
+.BR ash (1),
+.BR msterm (1)

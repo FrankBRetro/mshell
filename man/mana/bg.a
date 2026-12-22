@@ -1,4 +1,4 @@
-.TH BG A "November 2026" "ash 1.2" "MeagREDOS commands"
+.TH BG A "December 2026" "ash 2.0" "MeagREDOS commands"
 .SH NAME
 BG \- continue a stopped job in the background
 .SH TEMPLATE

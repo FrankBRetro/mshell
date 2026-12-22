@@ -1,4 +1,4 @@
-.TH DISKCHANGE A "November 2026" "ash 1.2" "MeagREDOS commands"
+.TH DISKCHANGE A "December 2026" "ash 2.0" "MeagREDOS commands"
 .SH NAME
 DiskChange \- tell the system a disk was changed
 .SH TEMPLATE

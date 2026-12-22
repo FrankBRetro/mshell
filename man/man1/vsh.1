@@ -1,0 +1,98 @@
+.TH VSH 1 "December 2026" "vsh 2.0" "MSHELL"
+.SH NAME
+vsh \- the DCL shell, in the style of VMS
+.SH SYNOPSIS
+.B vsh
+[\fB-i\fR] [\fB-c\fR \fIcommand\fR | \fIprocedure\fR [\fIp1\fR ... \fIp8\fR]]
+.SH DESCRIPTION
+\fBVSH.TTP\fR is a DCL command language shell for MiNT, MultiTOS and
+MagiC, after the one of VMS: DCL verbs and qualifiers, VMS file
+specifications, logical names, symbols, lexical functions and command
+procedures.  It is a program of its own next to MSH.TTP and ASH.TTP and
+shares their line editor (arrows, history, Tab), job control and program
+launching.  Choose it in MSTerm's \fBFile > Environment...\fR dialog
+(Shell: VSH), or set \fBPERSONALITY=vms\fR in MSTERM.INF; its tabs are
+green on black.
+.PP
+\fBTUTORIAL\fR is a safe step-by-step tour (\fBtutorial\fR(1)), and
+\fBSELFTEST\fR[\fB/ALL\fR][\fB/PERFORMANCE\fR] checks that VSH works
+(\fBselftest\fR(1) with VSH's tests).
+\fBHELP\fR lists the commands and \fBHELP\fR \fIcommand\fR describes one,
+with its qualifiers.  \fBHELP LEXICALS\fR, \fBSYMBOLS\fR, \fBLOGICALS\fR,
+\fBSPECIFY\fR and \fBFOREIGN\fR explain the rest.
+.SH COMMANDS
+.TP
+.B Files
+\fBDIRECTORY\fR (/SIZE /DATE /FULL /COLUMNS= /SINCE= /BEFORE= /OUTPUT=),
+\fBTYPE\fR (/PAGE), \fBCOPY\fR, \fBAPPEND\fR, \fBRENAME\fR, \fBDELETE\fR
+(a version is required: \fBDELETE X.TXT;*\fR), \fBPURGE\fR, \fBCREATE\fR,
+\fBCREATE/DIRECTORY\fR, \fBSEARCH\fR, \fBDIFFERENCES\fR, \fBEDIT\fR.
+.TP
+.B Settings and information
+\fBSET DEFAULT\fR, \fBSET PROMPT\fR, \fBSET [NO]VERIFY\fR, \fBSET [NO]ON\fR, \fBSET TERMINAL/[NO]INVERSE\fR,
+\fBSET PROCESS/NAME=\fR; \fBSHOW DEFAULT\fR, \fBTIME\fR, \fBSYSTEM\fR,
+\fBPROCESS\fR, \fBUSERS\fR, \fBLOGICAL\fR, \fBSYMBOL\fR, \fBMEMORY\fR,
+\fBDEVICES\fR, \fBTERMINAL\fR; \fBDEFINE\fR, \fBASSIGN\fR, \fBDEASSIGN\fR;
+\fBRECALL\fR.
+.TP
+.B Programs
+\fBRUN\fR, \fBMCR\fR, \fBSPAWN\fR (/NOWAIT; without a command a new VSH,
+left with LOGOUT), \fBPIPE\fR a | b > file, \fBSTOP\fR, \fBWAIT\fR,
+\fBMONITOR\fR (UNIX:TOP), and the archivers \fBZIP\fR, \fBUNZIP\fR,
+\fBGZIP\fR, \fBGUNZIP\fR and \fBTAR\fR with DCL qualifiers.
+.TP
+.B Procedures
+\fB@\fIfile\fR [\fIp1\fR ...] runs a command procedure (default type
+\&.COM).  Lines starting with \fB$\fR are commands, other lines are data
+for CREATE and READ SYS$INPUT, a \fB-\fR at the end continues a line,
+\fB!\fR starts a comment and \fB$ label:\fR marks a place for
+\fBGOTO\fR and \fBGOSUB\fR/\fBRETURN\fR.  \fBIF\fR \fIexpr\fR \fBTHEN\fR
+\fIcommand\fR, or a block \fBIF\fR ... \fBTHEN\fR ... \fBELSE\fR ...
+\fBENDIF\fR; \fBON ERROR THEN\fR \fIcommand\fR (the default is \fBON ERROR
+THEN EXIT\fR); \fBEXIT\fR [\fIstatus\fR]; \fBOPEN\fR, \fBREAD\fR
+(/END_OF_FILE=), \fBWRITE\fR, \fBCLOSE\fR; \fBINQUIRE\fR.
+.SH SYMBOLS AND EXPRESSIONS
+\fIname\fB = \fIexpression\fR sets a local symbol, \fB==\fR a global one;
+\fB:=\fR and \fB:==\fR store text.  \fB'\fIname\fB'\fR is replaced by its
+value (\fB''\fIname\fB'\fR inside quotes).  A symbol used as a command
+runs its value: \fBDIR :== DIRECTORY/SIZE\fR, and with a \fB*\fR the name
+may be abbreviated: \fBDI*RX :== DIRECTORY\fR.  A value starting with
+\fB$\fR is a foreign command: \fBLS :== $UNIX:LS\fR, then \fBLS -l\fR.
+.PP
+Expressions have integers (\fB12\fR, \fB%X1F\fR) and strings
+(\fB"text"\fR), \fB+ - * /\fR, \fB.EQ. .NE. .LT. .LE. .GT. .GE.\fR for
+numbers, \fB.EQS. .NES. .LTS. .GTS.\fR for strings, \fB.AND. .OR.
+\&.NOT.\fR and the lexical functions \fBF$LENGTH\fR, \fBF$EXTRACT\fR,
+\fBF$LOCATE\fR, \fBF$ELEMENT\fR, \fBF$EDIT\fR, \fBF$INTEGER\fR,
+\fBF$STRING\fR, \fBF$TIME\fR, \fBF$CVTIME\fR, \fBF$TRNLNM\fR,
+\fBF$TYPE\fR, \fBF$SEARCH\fR, \fBF$PARSE\fR, \fBF$FILE_ATTRIBUTES\fR,
+\fBF$DIRECTORY\fR, \fBF$ENVIRONMENT\fR, \fBF$GETSYI\fR, \fBF$GETJPI\fR,
+\fBF$MODE\fR and \fBF$USER\fR.  \fB$STATUS\fR and \fB$SEVERITY\fR hold
+the result of the last command (1 success, 0 warning, 2 error, 4 severe).
+.SH FILE SPECIFICATIONS
+\fIdevice\fB:[\fIdirectory\fB]\fIname\fB.\fItype\fB;\fIversion\fR.  The
+device is a drive letter or a logical name.  \fB[A.B]\fR starts at the root
+of the device, \fB[.SUB]\fR below the current directory, \fB[-]\fR is the
+parent, \fB[000000]\fR the root and \fB[...]\fR every directory below;
+\fB*\fR and \fB%\fR are wildcards.  TOS keeps one version of a file: it
+is shown as \fB;1\fR and versions typed are accepted and ignored, so
+\fBPURGE\fR never has anything to do.  Folders show as \fINAME\fB.DIR;1\fR.
+TOS paths (\fBC:\\APPS\\X.TXT\fR) work as well.
+.SH LOGICAL NAMES
+Built in: \fBSYS$SYSTEM\fR (the MSHELL folder), \fBSYS$LOGIN\fR (HOME),
+\fBSYS$SCRATCH\fR (the temporary folder), \fBSYS$DISK\fR (the current
+drive), \fBUNIX\fR (the Unix commands, SYS$SYSTEM:[BIN]),
+\fBSYS$OUTPUT\fR, \fBSYS$INPUT\fR, \fBSYS$ERROR\fR, \fBSYS$COMMAND\fR,
+\fBTT\fR (the terminal) and \fBSYS$NODE\fR.
+.PP
+The Unix commands are not DCL commands: run them as foreign commands,
+with \fBMCR\fR or \fBRUN\fR, or \fBDEFINE DCL$PATH UNIX:\fR, and every
+command that is not a DCL verb is looked for there.  MSTerm's \fBUnix
+commands in ASH, VSH, CP/M, DOS\fR setting defines DCL$PATH so from the start.
+.SH START-UP
+An interactive VSH runs \fBSYS$SYSTEM:SYLOGIN.COM\fR and then
+\fBSYS$LOGIN:LOGIN.COM\fR, if they are there.  The history is kept in
+\fBVSH.HIS\fR in HOME (else in the MSHELL folder).  \fBLOGOUT\fR (or ^D)
+ends the session.
+.SH SEE ALSO
+\fBmsterm\fR(1), \fBmsh\fR(1), \fBash\fR(1), \fBcpm\fR(1), \fBtutorial\fR(1)

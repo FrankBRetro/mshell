@@ -228,8 +228,8 @@ send a signal (default TERM); \fBkill \-l\fR lists signal names
 .BR wait " [\fI%job\fR|\fIpid\fR]"
 wait for background jobs
 .TP
-.B clear
-clear the window
+.BR clear " [\-x]"
+clear the window and MSTerm's scroll-back (\fB\-x\fR keeps the scroll-back)
 .TP
 .BI open " prog args"
 let the AES start a program on its own (see GEM PROGRAMS)
@@ -269,7 +269,10 @@ functions.  Job control needs a terminal: in MSTerm's safe (pipe) mode there is
 no ^Z, and ^C goes to everything the shell is running.  Line editing,
 history and completion work in both modes.
 .SH SEE ALSO
+.BR tutorial (1),
 .BR ash (1),
+.BR vsh (1),
+.BR cpm (1),
 .BR msterm (1),
 .BR man (1),
 .BR less (1)

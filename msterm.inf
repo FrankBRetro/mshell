@@ -6,7 +6,13 @@ PAGER=less
 SHELLPRG=
 STARTDIR=
 EXTRA=
-# shell: mint (MSH, bash-like), meagre (ASH, MeagREDOS) or own (SHELLPRG)
+# Plain keys are MSH's settings (and the others' when not given);
+# ASH.KEY=, VSH.KEY=, CPM.KEY= and OWN.KEY= give those shells their own
+# (e.g. ASH.FONT=4, VSH.FONT=2, VSH.PATH=...).  The Environment dialog
+# writes all of them.
+#
+# shell: mint (MSH, bash-like), meagre (ASH, MeagREDOS), vms (VSH, DCL),
+# cpm (CPM, CP/M) or own (SHELLPRG)
 PERSONALITY=mint
 # language of the menus and dialogs (default: from the system, else English)
 # LANG=de

@@ -1,0 +1,52 @@
+.TH TUTORIAL 1 "December 2026" "MSHELL 2.0" "MSHELL"
+.SH NAME
+tutorial \- a safe, step-by-step tour of an MSHELL shell
+.SH SYNOPSIS
+.B tutorial
+[\fB\-k\fR] [\fBmsh\fR|\fBash\fR|\fBvsh\fR|\fBcpm\fR|\fBdos\fR] [\fIstep\fR]
+.br
+.B tutorial \-t
+[\fBmsh\fR|\fBash\fR|\fBvsh\fR|\fBcpm\fR|\fBdos\fR]
+.SH DESCRIPTION
+.B tutorial
+shows how to use a shell by letting you try real commands, one step at
+a time: where you are, listing and reading files, searching and sorting,
+copying, renaming and deleting, folders, and the shell's own ideas (pipes
+in MSH, templates and assigns in ASH, qualifiers and versions in VSH,
+drives, PIP and SUBMIT in CPM, switches, pipes and batch files in DOS).
+.PP
+It is safe to try.  Everything happens in a practice folder made for the
+tutorial (\fBTUTOR.TMP\fR in \fB$TMPDIR\fR, \fB$TMP\fR or \fB$TEMP\fR,
+else the current folder), with a few small files, and removed again at
+the end.  Each step asks for one command, and only that command is run
+(by the real shell, in the practice folder); anything else you type is
+not run.  In CPM's tour, drive A: is the practice folder and B: a folder
+inside it.
+.PP
+At each step type the command shown and press Return.  Spaces don't
+matter, and in ASH, VSH, CPM and DOS neither does case.  \fBskip\fR leaves a
+step out, \fBback\fR goes back one, \fBquit\fR (or ^C) ends the tour.
+.PP
+Without a shell name the tour is of the shell it was started from.  In
+ASH, VSH and CPM it is the built-in command \fBTutorial\fR /
+\fBTUTORIAL\fR [\fIstep\fR], which runs this program from MSHELL's BIN
+folder.
+.SH OPTIONS
+.TP
+.I step
+start at that step.
+.TP
+.B \-k
+keep the practice folder at the end (its name is shown).
+.TP
+.B \-t
+run every step's command, one after another, without asking, and report
+any that failed (a check that the lessons still work;
+\fBselftest\fR(1) runs it for each shell).
+.SH SEE ALSO
+.BR msh (1),
+.BR ash (1),
+.BR vsh (1),
+.BR cpm (1),
+.BR dos (1),
+.BR msterm (1)

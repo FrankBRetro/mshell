@@ -1,0 +1,167 @@
+.TH CPM 1 "December 2026" "cpm 2.0" "MSHELL"
+.SH NAME
+cpm \- a CP/M-style shell: drives, user areas, DIR, PIP, STAT, SUBMIT
+.SH SYNOPSIS
+.B cpm
+[\fB-i\fR] [\fB-c\fR \fIcommands\fR | \fIfile\fB.SUB\fR [\fIparameters\fR]]
+.SH DESCRIPTION
+\fBCPM.TTP\fR is a command line in the style of the CP/M console
+command processor (CCP) for MiNT, MultiTOS and MagiC: an \fBA>\fR
+prompt, drives \fBA:\fR to \fBP:\fR, user areas 0 to 15, and the CCP's
+commands with the CP/M 2.2 and CP/M 3 utilities built in.  It works on
+Atari files and runs Atari programs; it does not run CP/M-80 (8080/Z80)
+programs.  It is a program of its own next to MSH.TTP, ASH.TTP and
+VSH.TTP and shares their line editor (arrows, history, Tab), job
+control and program launching.  Choose it in MSTerm's
+\fBFile > Environment...\fR dialog (Shell: CP/M), or set
+\fBPERSONALITY=cpm\fR in MSTERM.INF; its tabs are amber on black.
+.PP
+\fBHELP\fR lists the commands, \fBHELP\fR \fIcommand\fR describes one and
+\fBHELP DRIVES\fR the drives.
+.SH DRIVES AND USER AREAS
+CP/M has no folders.  Each drive is a folder on the Atari: by default
+\fBCPM\\A\fR, \fBCPM\\B\fR ... next to CPM.TTP (A: and B: are made at
+the first start; make CPM\\C and so on for more), or any folder given
+with \fBMOUNT\fR or with \fBCPM_A\fR=\fIfolder\fR ... \fBCPM_P\fR in the
+environment (MSTerm's Environment dialog, \fBExtra\fR).  \fBCPM_ROOT\fR
+moves the folder holding A, B ...
+.PP
+User area 0 is the drive's folder itself; user areas 1 to 15 are its
+sub-folders \fB1\fR to \fB15\fR, made when first used.  The prompt shows
+both: \fBA>\fR is A: user 0, \fB3B>\fR is B: user 3.
+\fId\fB:\fR alone changes drive, \fBUSER\fR \fIn\fR the user area.
+.PP
+File names are CP/M ones: \fId\fB:\fR\fIname\fB.\fR\fItyp\fR, upper case,
+with the wildcards \fB*\fR (the rest of the name or type) and \fB?\fR
+(one character); \fB*.*\fR is every file.  System files are those with
+the hidden or system attribute.
+.SH COMMANDS
+.TP
+.BI DIR " " "[d:][afn] [FULL|SIZE|SYS|USER=n]"
+lists files, four to a line as CP/M 2.2 does ("A: NAME     TYP : ...");
+\fB[SIZE]\fR with their sizes, \fB[FULL]\fR with sizes, records and
+attributes as CP/M 3 does, \fB[SYS]\fR (or \fBDIRSYS\fR) only the
+system files.  Options may be shortened: \fB[F]\fR.
+.TP
+.BI ERA " [d:]afn " [CONFIRM]
+erases files (\fBERASE\fR too); \fBERA *.*\fR asks \fBALL (Y/N)?\fR first,
+\fB[CONFIRM]\fR asks for each file.  Read-only files stay.
+.TP
+.BI REN " [d:]new" = old
+renames a file (\fBRENAME\fR too), also with wildcards:
+\fBREN *.BAK=*.TXT\fR.
+.TP
+.BI TYPE " [d:]afn " [PAGE|NOPAGE]
+shows text files, up to a ^Z; \fB[PAGE]\fR (or \fBSETDEF [PAGE]\fR)
+stops after each screen.
+.TP
+.BI USER " n"
+changes the user area (0 to 15).
+.TP
+.B STAT
+\fBSTAT\fR: free space on each drive; \fBSTAT\fR \fId\fB:\fR: on one;
+\fBSTAT\fR \fIafn\fR: records, size and access of files;
+\fBSTAT\fR \fIafn\fR \fB$R/O\fR, \fB$R/W\fR, \fB$SYS\fR, \fB$DIR\fR: sets
+those attributes; \fBSTAT\fR \fId\fB:=R/O\fR: makes a drive read-only for
+this session (\fB=R/W\fR again); \fBSTAT DSK:\fR, \fBUSR:\fR, \fBDEV:\fR,
+\fBVAL:\fR as CP/M 2.2 has them.
+.TP
+.BI SHOW " [d:] [USERS|DRIVE|LABEL]"
+free space in the CP/M 3 style, the user areas holding files, a drive's
+details, its Atari folder.
+.TP
+.BI PIP " dest" = src [, src ...]
+copies files: \fBPIP B:=A:*.TXT\fR (each file, under its own name),
+\fBPIP NEW.TXT=OLD.TXT\fR, \fBPIP ALL.TXT=A.TXT,B.TXT\fR (joined),
+\fBPIP CON:=X.TXT\fR (shown), \fBPIP LST:=X.TXT\fR (printed),
+\fBPIP X.TXT=CON:\fR (typed in, ended with ^Z or ^D).  Options in
+\fB[ ]\fR after a source: \fBV\fR verify, \fBE\fR echo, \fBN\fR line
+numbers (\fBN2\fR with zeros and a tab), \fBU\fR / \fBL\fR upper / lower
+case, \fBG\fIn\fR from user area \fIn\fR (\fBPIP A:=X.TXT[G3]\fR), \fBR\fR
+system files too; after the destination \fBW\fR writes over read-only
+files and \fBG\fIn\fR writes to user area \fIn\fR.  PIP writes NAME.$$$
+first and renames it when the copy is complete.  \fBPIP\fR alone gives a
+\fB*\fR prompt for one copy after another, until an empty line.
+.TP
+.BI SUBMIT " [d:]file [parameters]"
+runs the commands in \fIfile\fB.SUB\fR: \fB$1\fR to \fB$9\fR are its
+parameters, \fB$0\fR the file, \fB$$\fR a \fB$\fR, \fB^\fIx\fR a control
+character; lines starting \fB;\fR are comments.  Each line is shown after
+the prompt before it runs.  A .SUB file also runs by its name alone, as
+in CP/M 3.  SUBMIT looks on the drive given, else the current one, else
+A: user 0.
+.TP
+.BI DUMP " [d:]afn"
+shows a file in hex and ASCII.
+.TP
+.BI SETDEF " [d:,d:...] [PAGE|NO PAGE|DISPLAY|NO DISPLAY|TEMPORARY=d:]"
+which drives are searched for programs (up to four, \fB*\fR the current
+one: \fBSETDEF *,A:\fR), whether TYPE stops after each screen, and
+whether the drive and name of a program are shown when it starts.
+\fBSETDEF\fR alone shows the settings.
+.TP
+.B DATE
+shows the date and time (Thu 12/22/26 15:12:00).
+.TP
+.BI ED " [d:]file"
+edits a file with MSHELL's \fBvi\fR(1).
+.TP
+.BI MOUNT " [d: [folder|OFF]]"
+not CP/M: \fBMOUNT C: C:\\WORK\fR makes C: that Atari folder,
+\fBMOUNT C: OFF\fR removes it, \fBMOUNT\fR lists the drives.
+.TP
+.BI TUTORIAL " [step]"
+a step-by-step tour of CPM that is safe to try (\fBtutorial\fR(1)).
+.TP
+.BI SELFTEST " [ALL] [PERF]"
+not CP/M: checks that CPM works with \fBselftest\fR(1) and CPM's tests
+(ALL every shell and command, PERF the speed checks).
+.TP
+.B EXIT
+not CP/M: leaves the shell (\fBBYE\fR and ^D too).
+.SH PROGRAMS
+Any other word is a program (a "transient").  CPM looks for
+\fIname\fB.PRG\fR, \fB.TTP\fR, \fB.TOS\fR, \fB.APP\fR, \fB.GTP\fR or
+\fB.SUB\fR in the current user area, then user 0, of each drive in the
+\fBSETDEF\fR path (\fBB:NAME\fR: only drive B:), then on the Atari's
+\fBPATH\fR.  A \fB.COM\fR file is a CP/M-80 program and is not run.
+.PP
+In a program's arguments a CP/M file name with a drive, \fBB:LETTER.TXT\fR,
+becomes the file's Atari path; other words go as they are (programs
+start in the current drive and user area's folder, so plain names work).
+.PP
+The Unix commands (ls, grep ...) are off the path unless MSTerm's
+\fBUnix commands in ASH, VSH, CP/M, DOS\fR is on (\fBASH_UNIX=1\fR);
+\fBMOUNT P: C:\\APPS\\MSHELL\\BIN\fR reaches them as \fBP:LS\fR.
+.PP
+Several commands can go on one line separated by \fB!\fR, as in CP/M 3:
+\fBB:!DIR!A:\fR.
+.SH FILES
+.TP
+.B A:PROFILE.SUB
+run when CPM starts, from A: user 0, as CP/M 3 does (a sample with
+comments is installed in CPM\\A).
+.TP
+.B CPM.HIS
+the command history, in \fB$HOME\fR or next to CPM.TTP.
+.SH ENVIRONMENT
+.TP
+.B CPM_ROOT
+the folder holding the drive folders A, B ... (default CPM next to CPM.TTP).
+.TP
+.BR CPM_A " ... " CPM_P
+a drive's own folder.
+.TP
+.B CPM_LST
+the file or device for LST: (default u:/dev/prn).
+.TP
+.B ASH_UNIX
+1: the Unix commands on the path.
+.SH SEE ALSO
+.BR msterm (1),
+.BR msh (1),
+.BR ash (1),
+.BR vsh (1),
+.BR vi (1),
+.BR selftest (1),
+.BR tutorial (1)

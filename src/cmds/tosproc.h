@@ -164,19 +164,40 @@ static ssize_t tp_text_write(void *cookie, const char *buf, size_t n)
 	return (ssize_t)n;
 }
 
+/* MiNTLib sizes a stream's buffer from st_blksize, which a MagiC pipe
+   (and an old MiNT one) gives as 1: every character of stdout became its
+   own Fwrite. Give stdout a real buffer instead: line buffered under
+   MagiC, where MSTerm itself reads through a pipe, else a full one. */
+static char tp_outbuf[1024];
+
 static void tp_fix_stream(FILE *f, int fd)
 {
 	struct stat st;
 	void **fn = (void **)&f->__io_funcs;  /* read, write, seek, close, fileno */
-	if (fstat(fd, &st) < 0 || !S_ISFIFO(st.st_mode)) return;
-	fn[2] = 0;                            /* no seeking: a pipe */
-	if (fn[1] == (void *)__stdio_text_write) fn[1] = (void *)tp_text_write;
+	if (fstat(fd, &st) < 0) return;
+	if (S_ISFIFO(st.st_mode)) {
+		fn[2] = 0;                        /* no seeking: a pipe */
+		if (fn[1] == (void *)__stdio_text_write) fn[1] = (void *)tp_text_write;
+		if (f == stdout && (is_magic() || st.st_blksize < 512))
+			setvbuf(f, tp_outbuf, is_magic() ? _IOLBF : _IOFBF, sizeof tp_outbuf);
+		return;
+	}
+	/* A terminal or other device that reports a tiny block size (MiNT
+	 * 1.08 does) would otherwise get a buffer that small, and every
+	 * character printed became a system call of its own: ls, less and
+	 * the rest drew their output a character at a time. */
+	if (f == stdout && st.st_blksize < 512)
+		setvbuf(f, tp_outbuf, isatty(fd) ? _IOLBF : _IOFBF, sizeof tp_outbuf);
+	if (fn[1] == (void *)__stdio_text_write) fn[1] = (void *)tp_text_write;   /* no fstat() per write */
 }
 
+/* MagiC, and MiNT kernels as old as MultiTOS's 1.08, answer a seek on a
+ * pipe with an error that MiNTLib's stdio doesn't expect, and a program
+ * writing into a pipe stopped after its first character ("sort: write
+ * error").  Pipes are made unseekable for every program. */
 static void tp_stdio_init(void) __attribute__((constructor, unused));
 static void tp_stdio_init(void)
 {
-	if (!is_magic()) return;
 	tp_fix_stream(stdin, 0);
 	tp_fix_stream(stdout, 1);
 	tp_fix_stream(stderr, 2);

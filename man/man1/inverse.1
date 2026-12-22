@@ -1,0 +1,25 @@
+.TH INVERSE 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+inverse \- inverse colours in MSTerm
+.SH SYNOPSIS
+.B inverse
+[\fBon\fR | \fBoff\fR | \fBtoggle\fR]
+.SH DESCRIPTION
+.B inverse
+swaps the text and background colours of the MSTerm tab it runs in, as
+\fBView > Inverse colours\fR does: white text on black instead of black
+on white, or the same with the tab's own colours.  Without an argument it
+switches between the two.  The setting is the tab's: other tabs, of this
+shell or any other, keep theirs, and a saved session keeps it.
+.PP
+It only works in MSTerm, which it tells with the escape
+\fBESC ] 777 ; inverse ; on BEL\fR.
+.SH EXAMPLES
+.TP
+.B inverse
+the other way round
+.TP
+.B inverse on
+light text on a dark background
+.SH SEE ALSO
+.BR msterm (1)

@@ -1,0 +1,19 @@
+.TH GUNZIP A "December 2026" "ash 2.0" "MeagREDOS commands"
+.SH NAME
+GUnZip \- unpack .gz files (UNIX:gzip)
+.SH TEMPLATE
+.B GUnZip
+FILES/M/A,TO/K,KEEP/S,FORCE/S,TEST/S,LIST/S,QUIET/S,VERBOSE/S
+.SH DESCRIPTION
+Unpacks .gz files (the same as GZIP DECOMPRESS). KEEP keeps the packed file, FORCE overwrites, TEST checks the files, LIST shows their sizes. TO writes the unpacked data to that file instead.
+.PP
+GUnZip is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBGUnZip ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+Runs UNIX:gzip, the Unix gzip command.
+.SH EXAMPLE
+.nf
+GUnZip notes.txt.gz
+GUnZip data.gz TO RAM:data KEEP
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

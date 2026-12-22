@@ -1,0 +1,543 @@
+============================================================================
+                         MSHELL DOS - The dos shell
+                  MShell 2.0 for MiNT, MultiTOS and MagiC
+             Copyright (c) 2026 Francis C Bullen - MIT License
+============================================================================
+
+
+CONTENTS
+
+  1.  Getting started
+  2.  The DOS shell in detail
+  3.  Command reference
+  4.  Quick reference
+
+
+============================================================================
+1  GETTING STARTED
+============================================================================
+
+  DOS is a shell in the style of MS-DOS's COMMAND.COM: a C:\> prompt, drive
+  letters, backslashes, /switches, the commands of DOS 5 and 6 built in, and
+  batch files. It works on Atari files and runs Atari programs; it can't run
+  PC programs (.COM and .EXE). Its tabs are light grey on black.
+
+A first session
+---------------
+
+    C:\>CD                        where am I?
+    C:\>DIR                       what is here
+    C:\>DIR /W /P                 wide, a screen at a time
+    C:\>CD APPS\MSHELL            change directory (CD.. goes up)
+    C:\APPS\MSHELL>TYPE README.TXT | MORE
+    C:\APPS\MSHELL>COPY NOTES.TXT A:\
+    C:\APPS\MSHELL>REN *.TXT *.BAK  rename with wildcards
+    C:\APPS\MSHELL>DEL *.BAK
+    C:\APPS\MSHELL>D:              make D: the current drive
+    C:\>HELP COPY                 a command explained
+    C:\>TUTORIAL                  a safe, guided tour
+
+Switches and wildcards
+----------------------
+
+  Switches start with / and can follow the command straight away: DIR/W,
+  CD.., ECHO. all work as on DOS. * and ? are wildcards, matched against the
+  name and the extension apart: *.TXT, REPORT?.DOC. DIRCMD holds DIR's
+  default switches, COPYCMD=/Y stops COPY asking before it overwrites.
+
+Programs
+--------
+
+  A command that isn't built in is looked for in the current folder and then
+  in the folders of PATH, as .BAT, .PRG, .TTP, .TOS, .APP or .GTP. > >> <
+  and | redirect and pipe, through temporary files as DOS did.
+
+Batch files
+-----------
+
+  A .BAT file runs by its name, with %1 to %9 for the words after it and
+  %NAME% for variables; @ and ECHO OFF stop lines being shown. GOTO, IF
+  ERRORLEVEL / EXIST / ==, FOR %%F IN (*.TXT) DO, CALL, SHIFT, PAUSE and
+  CHOICE work as on DOS. AUTOEXEC.BAT next to DOS.TTP runs when DOS starts.
+
+
+Starting DOS
+------------
+
+  The shells run in MSTerm, the MShell terminal (MSHELL.PRG), in windows and
+  tabs. File > Environment... (Alt-E) chooses the shell a new tab runs: MSH,
+  ASH, VSH, CP/M, DOS or a program of your own, and its settings: PATH,
+  HOME, the start folder and any other variables. View > Custom colours...
+  sets a tab's colours, and View > Shell colours turns them on or off. File
+  > New tab (Alt-T) opens another tab, File > New shell... (Alt-M) a tab or
+  a window of any shell, and every shell can also be started by its name
+  from another one (msh, ash, vsh, cpm, dos).
+
+  DOS is the program DOS.TTP next to MSHELL.PRG. Started with -c "command"
+  it runs that one command and ends; with a script's name it runs the
+  script.
+
+
+Editing the command line
+------------------------
+
+  All five shells share one line editor, so the keys are the same
+  everywhere:
+
+  Left Right    move the cursor (also ^B ^F)
+  Up Down       step through earlier commands (the history)
+  ^A ^E         start / end of the line (also Clr/Home)
+  Backspace Delete
+                delete before / under the cursor
+  ^K ^U ^W      delete to the end / to the start of the line / the word
+                before
+  ^R            search the history: type part of an earlier command; ^R
+                again finds an older one, Return runs it
+  Tab           complete a command or file name; press it twice to see the
+                choices
+  ^L            clear the screen
+  ^C            abandon the line, or interrupt the program that is running
+  ^Z            stop the program that is running and get the prompt back (FG
+                continues it)
+  ^D            on an empty line, leave the shell
+
+  The history is saved when the shell ends and is there again next time.
+
+
+Safe to try
+-----------
+
+  TUTORIAL (tutorial in MSH) walks through the shell step by step in a
+  practice folder of its own, removed at the end, and runs only the commands
+  it asks for, so nothing of yours can be changed. SELFTEST checks DOS
+  (SELFTEST /ALL every shell and command).
+
+
+============================================================================
+2  THE DOS SHELL IN DETAIL
+============================================================================
+
+
+Synopsis
+--------
+
+  dos [-i] [-c command | file.BAT [parameters]]
+
+Description
+-----------
+
+  DOS.TTP is a command line in the style of MS-DOS's COMMAND.COM for MiNT,
+  MultiTOS and MagiC: a C:\> prompt, drive letters, \ between folders,
+  /switches, and the commands of DOS 5 and 6 built in, with batch files
+  (.BAT). It works on Atari files and runs Atari programs; it does not run
+  PC programs (.COM and .EXE). It is a program of its own next to MSH.TTP,
+  ASH.TTP, VSH.TTP and CPM.TTP and shares their line editor (arrows,
+  history, Tab), job control and program launching. Choose it in MSTerm's
+  File > Environment... dialog (Shell: DOS), or set PERSONALITY=dos in
+  MSTERM.INF; its tabs are light grey on black.
+
+  Case doesn't matter. HELP lists the commands and HELP command describes
+  one; TUTORIAL is a safe guided tour.
+
+Batch files
+-----------
+
+  A .BAT file runs by its name. Each line is shown before it runs unless
+  ECHO OFF, or @ starts the line. %0 is the name, %1 to %9 the words after
+  it, %% a %.
+
+  :label, GOTO label
+          GOTO :EOF ends the file.
+
+  IF [NOT] ERRORLEVEL n | EXIST file | a==b  command
+          ERRORLEVEL n holds when the last program's exit code is n or more.
+
+  FOR %%v IN (set) DO command
+          for each word of the set (a wildcard: each file); %v at the
+          prompt.
+
+  CALL batchfile, SHIFT, PAUSE, REM
+          as in DOS: starting a batch file from another without CALL doesn't
+          come back.
+
+  CHOICE [/C:keys] [/N] [text]
+          wait for one of the keys (default YN); ERRORLEVEL is its place.
+
+  AUTOEXEC.BAT next to DOS.TTP runs when DOS starts (the supplied one only
+  sets the prompt). ^C asks "Terminate batch job (Y/N)?".
+
+Programs and redirection
+------------------------
+
+  A command that isn't built in is looked for in the current folder, then in
+  each folder of PATH, as .BAT, .PRG, .TTP, .TOS, .APP, .GTP or as given. >
+  and >> send output to a file, < reads one, | pipes (through a temporary
+  file, as DOS does); NUL, CON and PRN work as names. MSHELL's Unix commands
+  are found only with MSTerm's Unix commands in ... setting (ASH_UNIX=1).
+
+Files
+-----
+
+  DOS.TTP the shell, next to MSHELL.PRG
+
+  AUTOEXEC.BAT
+          next to it: run at start
+
+  DOS.HIS the history, in HOME (else next to DOS.TTP)
+
+
+============================================================================
+3  COMMAND REFERENCE
+============================================================================
+
+  The commands built into DOS. HELP command shows the same in the shell. A
+  name that is not a command runs a batch file or an Atari program of that
+  name, from the current folder or the PATH.
+
+----------------------------------------------------------------------------
+ATTRIB
+
+  ATTRIB [+R|-R] [+H|-H] [+S|-S] [+A|-A] [files]
+
+  Shows or changes file attributes.
+
+----------------------------------------------------------------------------
+CALL
+
+  CALL batchfile [parameters]
+
+  Runs a batch file from another and comes back.
+
+----------------------------------------------------------------------------
+CD
+
+  CD [drive:][path]
+
+  Shows or changes the current directory (CHDIR too; CD.. and CD\ work).
+
+----------------------------------------------------------------------------
+CHDIR
+
+  CHDIR [drive:][path]
+
+  The same as CD.
+
+----------------------------------------------------------------------------
+CHOICE
+
+  CHOICE [/C:keys] [/N] [text]
+
+  Waits for one of the keys; ERRORLEVEL is its place (1, 2 ...).
+
+----------------------------------------------------------------------------
+CLS
+
+  CLS
+
+  Clears the screen (and MSTerm's scroll-back).
+
+----------------------------------------------------------------------------
+COPY
+
+  COPY source [+ source ...] [destination] [/Y]
+
+  Copies files; with + (or a wildcard and one file) joins them. /Y: no
+  overwrite question.
+
+----------------------------------------------------------------------------
+DATE
+
+  DATE [mm-dd-yy]
+
+  Shows or sets the date.
+
+----------------------------------------------------------------------------
+DEL
+
+  DEL files [/P] [/Q]
+
+  Deletes files (ERASE too). /P asks for each, /Q never asks.
+
+----------------------------------------------------------------------------
+DELTREE
+
+  DELTREE [/Y] path
+
+  Deletes a directory with everything in it.
+
+----------------------------------------------------------------------------
+DIR
+
+  DIR [path][files] [/W] [/B] [/S] [/P] [/L] [/A[:attrs]] [/O[:order]]
+
+  Lists files. /W wide, /B names only, /S subdirectories too, /P a screen at
+  a time, /L lower case, /A:D H S R A (- for not) which files, /O:N E S D G
+  (- reverses) sorted. DIRCMD holds default switches.
+
+----------------------------------------------------------------------------
+ECHO
+
+  ECHO [ON|OFF|message]
+
+  Shows a message, or turns the echoing of batch file commands on or off.
+  ECHO. shows an empty line.
+
+----------------------------------------------------------------------------
+EDIT
+
+  EDIT [file]
+
+  Edits a file (with MSHELL's vi).
+
+----------------------------------------------------------------------------
+ERASE
+
+  ERASE files [/P] [/Q]
+
+  The same as DEL.
+
+----------------------------------------------------------------------------
+EXIT
+
+  EXIT
+
+  Leaves the shell.
+
+----------------------------------------------------------------------------
+FIND
+
+  FIND [/V] [/C] [/N] [/I] "string" [files]
+
+  Shows the lines with the string (/V without it, /C counts, /N numbers, /I
+  any case).
+
+----------------------------------------------------------------------------
+FOR
+
+  FOR %v IN (set) DO command
+
+  Runs the command for each item; wildcards in the set are files. In a batch
+  file the variable is %%v.
+
+----------------------------------------------------------------------------
+GOTO
+
+  GOTO label
+
+  In a batch file: goes on after the line :label (GOTO :EOF ends it).
+
+----------------------------------------------------------------------------
+HELP
+
+  HELP [command]
+
+  This list, or more about one command.
+
+----------------------------------------------------------------------------
+IF
+
+  IF [NOT] ERRORLEVEL n | EXIST file | a==b  command
+
+  Runs the command if the condition holds.
+
+----------------------------------------------------------------------------
+MD
+
+  MD [drive:]path
+
+  Makes a directory (MKDIR too).
+
+----------------------------------------------------------------------------
+MEM
+
+  MEM
+
+  Shows the memory and the largest free block.
+
+----------------------------------------------------------------------------
+MKDIR
+
+  MKDIR [drive:]path
+
+  The same as MD.
+
+----------------------------------------------------------------------------
+MORE
+
+  MORE [file]  or  command | MORE
+
+  Shows text a screen at a time (Q stops).
+
+----------------------------------------------------------------------------
+MOVE
+
+  MOVE [/Y] files destination
+
+  Moves files or renames a directory.
+
+----------------------------------------------------------------------------
+PATH
+
+  PATH [path;path...|;]
+
+  Shows or sets where programs are looked for (; clears it).
+
+----------------------------------------------------------------------------
+PAUSE
+
+  PAUSE
+
+  Waits for a key.
+
+----------------------------------------------------------------------------
+PROMPT
+
+  PROMPT [text]
+
+  Sets the prompt: $P path, $G >, $L <, $N drive, $D date, $T time, $V
+  version, $_ new line, $$ $.
+
+----------------------------------------------------------------------------
+RD
+
+  RD [/S [/Q]] path
+
+  Removes an empty directory (RMDIR too); /S with everything in it.
+
+----------------------------------------------------------------------------
+REM
+
+  REM [comment]
+
+  A comment in a batch file.
+
+----------------------------------------------------------------------------
+REN
+
+  REN files newname
+
+  Renames files (RENAME too), with wildcards: REN *.TXT *.BAK.
+
+----------------------------------------------------------------------------
+RENAME
+
+  RENAME files newname
+
+  The same as REN.
+
+----------------------------------------------------------------------------
+RMDIR
+
+  RMDIR [/S [/Q]] path
+
+  The same as RD.
+
+----------------------------------------------------------------------------
+RX
+
+  RX script [arguments]
+
+  Runs a STREX (ARexx-style) script with STREX's RX (on the PATH, or in the
+  folder STREX names); ERRORLEVEL is its return code.
+
+----------------------------------------------------------------------------
+SELFTEST
+
+  SELFTEST [/ALL] [/P]
+
+  Checks that DOS works: MSHELL's selftest with DOS's tests (/ALL every
+  shell and command, /P the speed checks). The results go to SELFTEST.LOG
+  here too.
+
+----------------------------------------------------------------------------
+SET
+
+  SET [variable=[value]]
+
+  Shows, sets or (with nothing after =) removes environment variables.
+
+----------------------------------------------------------------------------
+SHIFT
+
+  SHIFT
+
+  In a batch file: %2 becomes %1 and so on.
+
+----------------------------------------------------------------------------
+SORT
+
+  SORT [/R] [file]  or  command | SORT
+
+  Sorts lines (/R the other way).
+
+----------------------------------------------------------------------------
+TIME
+
+  TIME [hh:mm[:ss]]
+
+  Shows or sets the time.
+
+----------------------------------------------------------------------------
+TREE
+
+  TREE [path] [/F]
+
+  Shows the directories below (/F their files too).
+
+----------------------------------------------------------------------------
+TUTORIAL
+
+  TUTORIAL [step]
+
+  A step-by-step tour of DOS that is safe to try: it works in a practice
+  folder of its own.
+
+----------------------------------------------------------------------------
+TYPE
+
+  TYPE files
+
+  Shows text files.
+
+----------------------------------------------------------------------------
+VER
+
+  VER
+
+  Shows the version.
+
+----------------------------------------------------------------------------
+VOL
+
+  VOL [drive:]
+
+  Shows a drive's label.
+
+----------------------------------------------------------------------------
+XCOPY
+
+  XCOPY source [destination] [/S] [/E] [/Y] [/Q]
+
+  Copies files and (with /S, /E for empty ones too) directories.
+
+
+============================================================================
+4  QUICK REFERENCE
+============================================================================
+
+    CD  CD DIR  CD..  CD\           where am I / change directory
+    D:                              change drive
+    DIR [/W /P /S /B /A /O]         list
+    TYPE F   MORE < F               show a file
+    COPY A B   COPY A+B C           copy / join
+    XCOPY SRC DST /S /E             copy folders
+    REN *.TXT *.BAK   MOVE A D      rename / move
+    DEL F   DELTREE D               delete
+    MD D   RD D                     make / remove a directory
+    FIND "TEXT" F   SORT < F        search / sort
+    TREE /F   ATTRIB +R F           folders / attributes
+    SET N=V   ECHO %N%   PATH       variables
+    PROMPT $P$G                     the prompt
+    A | B   A > F   A >> F          pipes and redirection
+    X.BAT %1 ... GOTO IF FOR CALL   batch files
+    HELP  HELP CMD  TUTORIAL        help

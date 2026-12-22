@@ -1,0 +1,2171 @@
+============================================================================
+                 MSHELL UNIX - The Unix commands of MSHELL
+                  MShell 2.0 for MiNT, MultiTOS and MagiC
+             Copyright (c) 2026 Francis C Bullen - MIT License
+============================================================================
+
+  These commands are programs in the BIN folder of MSHELL
+  (C:\APPS\MSHELL\BIN when installed as the README says). MSH runs them by
+  name. In ASH they are UNIX:ls and so on (Path UNIX: ADD puts them on the
+  path), in VSH with DEFINE DCL$PATH UNIX:, and in CPM and DOS when MSTerm's
+  "Unix commands in ..." setting is on. man <command> shows each page in the
+  shell.
+
+
+CONTENTS
+
+  cat       concatenate and print files
+  cd        change the working directory
+  chmod     change file access permissions
+  cp        copy files and directories
+  cut       print selected parts of lines
+  df        report free disk space
+  du        estimate disk space used by files and directories
+  echo      print a line of text
+  find      search for files in a directory tree
+  grep      print lines that match a pattern
+  gunzip    compress or expand files
+  gzip      compress or expand files
+  inverse   inverse colours in MSTerm
+  less      view text a screen at a time
+  ls        list directory contents
+  man       display manual pages
+  mkdir     make directories
+  mv        move or rename files
+  ps        report process status
+  pwd       print the name of the current directory
+  rm        remove files or directories
+  selftest  check that every MSHELL command starts and works
+  sort      sort lines of text
+  tail      show the last part of files
+  tar       create, list and extract archives
+  time      time how long a command takes
+  top       display the busiest processes, continuously updated
+  tutorial  a safe, step-by-step tour of an MSHELL shell
+  uniq      report or omit repeated lines
+  unzip     list, test and extract zip archives
+  uptime    how long the system has been running
+  vi        screen text editor
+  w         show the shells that are running and what they are doing
+  xargs     build and run command lines from standard input
+  zcat      compress or expand files
+  zip       package and compress files into a zip archive
+
+
+============================================================================
+cat
+============================================================================
+
+  Concatenate and print files.
+
+Synopsis
+--------
+
+  cat [-AbeEnstTv] [file...]
+
+Description
+-----------
+
+  cat copies each file to standard output, one after another. A file name of
+  -, or no file at all, means standard input. Use it to view short files, to
+  join files (cat a b > c), or to start a pipe.
+
+Options
+-------
+
+  -n      Number all output lines.
+
+  -b      Number only lines that are not empty.
+
+  -s      Squeeze runs of empty lines into one.
+
+  -v      Show control characters as ^X and characters above 127 as M-x.
+
+  -E      Show $ at the end of each line.
+
+  -T      Show tabs as ^I.
+
+  -A      The same as -vET: show everything (TOS line ends appear as ^M$).
+
+  -e, -t  The same as -vE and -vT.
+
+Examples
+--------
+
+  cat readme.txt
+          show a file
+
+  cat part1 part2 > whole
+          join two files
+
+
+============================================================================
+cd
+============================================================================
+
+  Change the working directory.
+
+Synopsis
+--------
+
+  cd [dir | -]
+  cd [-q] dir
+  cd dir command [args...]
+
+Description
+-----------
+
+  Typed at the msh prompt, cd is a shell builtin: it changes the shell's
+  directory to dir, to $HOME when no argument is given, or back to the
+  previous directory with -. It updates PWD and OLDPWD.
+
+  A separate program can never change the directory of the shell that
+  started it, so the stand-alone CD.TTP does something useful instead:
+
+  cd dir  checks that dir can be entered and prints its full path. The exit
+          status is 0 if it can, 1 if not. -q suppresses the output.
+
+  cd dir command ...
+          runs command with dir as its working directory, like (cd dir;
+          command) in other shells.
+
+  To reach the stand-alone version from msh, give its path, for example
+  c:\bin\cd.ttp u:\ram make.
+
+Examples
+--------
+
+  cd c:\atari\src
+          go to a TOS directory
+
+  cd /u/ram
+          the same style with MiNT paths
+
+  cd -    return to the previous directory
+
+
+============================================================================
+chmod
+============================================================================
+
+  Change file access permissions.
+
+Synopsis
+--------
+
+  chmod [-Rcfv] mode file...
+
+Description
+-----------
+
+  chmod changes the permissions of each file. mode is either an octal number
+  such as 755, or symbolic changes such as u+x, go-w or a=r, separated by
+  commas.
+
+  Symbolic modes are who (u user, g group, o others, a all), then + add, -
+  remove or = set, then the permissions r read, w write, x execute, X
+  execute only for directories and files already executable, s set-id and t
+  sticky.
+
+Options
+-------
+
+  -R      Change directories and their contents recursively.
+
+  -v      Report every file processed.
+
+  -c      Report only files whose mode actually changed.
+
+  -f      Do not report files that could not be changed.
+
+Tos drives
+----------
+
+  FAT (TOS) drives only store a read-only flag: removing write permission
+  (chmod a-w) sets it, adding it (chmod u+w) clears it. Other bits are
+  ignored there but kept on MiNT file systems such as ext2 and minix.
+
+Examples
+--------
+
+  chmod a-w important.doc
+          make a file read-only
+
+  chmod -R u+w backup
+          make everything in a folder writable again
+
+
+============================================================================
+cp
+============================================================================
+
+  Copy files and directories.
+
+Synopsis
+--------
+
+  cp [-finprRv] source dest
+  cp [-finprRv] source... directory
+
+Description
+-----------
+
+  cp copies source to dest, or copies each source into the existing
+  directory, keeping its file name. Directories are only copied with -r.
+
+  Both TOS paths (C:\TMP\A.TXT) and MiNT paths (/c/tmp/a.txt, U:\RAM) may be
+  used.
+
+Options
+-------
+
+  -f      Force: if the destination cannot be opened, remove it and try
+          again. Cancels -i and -n.
+
+  -i      Ask before overwriting an existing file.
+
+  -n      Never overwrite an existing file.
+
+  -p      Preserve modification time and permissions.
+
+  -r, -R  Copy directories recursively.
+
+  -a      Archive: the same as -rp.
+
+  -v      Verbose: print each file as it is copied.
+
+Exit status
+-----------
+
+  0 if everything was copied, 1 if any error occurred, 2 for bad usage.
+
+Examples
+--------
+
+  cp *.c a:\backup
+          copy all C files to a floppy directory
+
+  cp -rv u:\ram\work c:\work
+          copy a whole directory tree from the RAM disk
+
+Notes
+-----
+
+  TOS file systems have no permissions or links; -p then only keeps the date
+  and the read-only flag.
+
+
+============================================================================
+cut
+============================================================================
+
+  Print selected parts of lines.
+
+Synopsis
+--------
+
+  cut -b list [file...]
+  cut -c list [file...]
+  cut -f list [-d delim] [-s] [--output-delimiter=str] [file...]
+
+Description
+-----------
+
+  cut prints only the selected bytes, characters or fields of each line. A
+  list is numbers and ranges separated by commas, counted from 1: 3, 1,4,
+  2-5, 7- (7 to the end), -3 (1 to 3).
+
+Options
+-------
+
+  -b list Select bytes.
+
+  -c list Select characters (the same as bytes here).
+
+  -f list Select fields, separated by tabs or the -d character. Lines
+          without the delimiter are printed whole, unless -s.
+
+  -d c    The field delimiter (default tab).
+
+  -s      Leave out lines that contain no delimiter.
+
+  --output-delimiter=str
+          Join the output fields with str.
+
+  --complement
+          Select everything except the list.
+
+Examples
+--------
+
+  cut -d: -f1 /etc/passwd
+          user names
+
+  ls -l | cut -c1-10
+          just the permission column
+
+
+============================================================================
+df
+============================================================================
+
+  Report free disk space.
+
+Synopsis
+--------
+
+  df [-hk] [drive|path...]
+
+Description
+-----------
+
+  df shows the size, used space, free space and percentage used of each
+  drive. Without arguments it lists every drive from C: to Z: (except MiNT's
+  U:, which contains all the others). Floppy drives A: and B: are only shown
+  when named, so an empty drive does not hold things up.
+
+  An argument may be a drive (a:), a TOS path (d:\games) or a MiNT path
+  (/d/games); the drive holding it is shown.
+
+Options
+-------
+
+  -h      Human-readable sizes (12M, 1.5G).
+
+  -k      Sizes in 1K blocks (the default).
+
+Examples
+--------
+
+  df -h   all hard-disk partitions
+
+  df a:   space left on the floppy
+
+
+============================================================================
+du
+============================================================================
+
+  Estimate disk space used by files and directories.
+
+Synopsis
+--------
+
+  du [-achks] [-d depth] [file...]
+
+Description
+-----------
+
+  du adds up the space used by each named file or directory (the current
+  directory if none), including everything inside directories, and prints a
+  line for every directory it visits. Sizes are in kilobytes; on TOS drives
+  each file counts as its size rounded up to a whole kilobyte.
+
+Options
+-------
+
+  -s      Summary: one total per argument only.
+
+  -a      Show files as well as directories.
+
+  -d depth
+          Only show directories at most depth levels below each argument (-d
+          0 is like -s).
+
+  -c      Print a grand total at the end.
+
+  -h      Human-readable sizes (12K, 3.4M).
+
+  -k      Kilobytes (the default).
+
+Examples
+--------
+
+  du -sh *
+          how big is each thing here
+
+  du -d 1 c:\
+          the size of each top-level folder on drive C
+
+
+============================================================================
+echo
+============================================================================
+
+  Print a line of text.
+
+Synopsis
+--------
+
+  echo [-neE] [string...]
+
+Description
+-----------
+
+  echo writes its arguments, separated by spaces and followed by a new line.
+
+  msh has an echo builtin that behaves the same; ECHO.TTP is for scripts and
+  other shells.
+
+Options
+-------
+
+  -n      Do not print the final new line.
+
+  -e      Interpret backslash escapes: \n new line, \t tab, \r return, \e
+          escape, \a bell, \b backspace, \0nnn octal character, \\
+          backslash, \c stop here (no new line).
+
+  -E      Do not interpret escapes (the default).
+
+Examples
+--------
+
+  echo -e '\ep reverse \eq'
+          print in reverse video (VT52)
+
+  echo $PATH
+          show the search path
+
+
+============================================================================
+find
+============================================================================
+
+  Search for files in a directory tree.
+
+Synopsis
+--------
+
+  find [-H|-L] [path...] [expression]
+
+Description
+-----------
+
+  find walks the directory trees under each path (the current directory if
+  none) and evaluates expression for every file and directory. Without an
+  action, matching names are printed.
+
+  On case-insensitive (TOS) drives -name ignores case, so -name '*.c' finds
+  MAIN.C.
+
+Tests
+-----
+
+  Numbers can be written +n (more than), -n (less than) or n (exactly).
+
+  -name pattern   the file name matches (* ? [..]; quote the pattern)
+
+  -iname pattern  the same, ignoring case
+
+  -path pattern   the whole path matches (-ipath ignores case)
+
+  -type c         f file, d directory, l symbolic link, p pipe, c b devices
+
+  -size n[ckMG]   size in 512-byte blocks, or bytes (c), KB, MB, GB
+
+  -mtime n        modified n days ago (-atime: accessed)
+
+  -mmin n         modified n minutes ago
+
+  -newer file     modified more recently than file
+
+  -empty          an empty file or directory
+
+  -perm mode      permissions are exactly mode (-mode: at least these,
+                  /mode: any of these)
+
+  -user name      owned by name
+
+  -links n        has n links
+
+  -maxdepth n     descend at most n levels (-mindepth: act only below n)
+
+  -true -false    always / never
+
+Actions
+-------
+
+  -print          print the path (the default)
+
+  -print0         print it followed by a NUL (for xargs -0)
+
+  -ls             print details, like ls -dils
+
+  -exec cmd {} ;  run cmd for each file, {} replaced by its path (quote the
+                  ;)
+
+  -exec cmd {} +  run cmd with many paths at once
+
+  -ok cmd {} ;    like -exec, but ask first
+
+  -delete         delete the file or (empty) directory
+
+  -prune          do not descend into this directory
+
+  -quit           stop at once
+
+Operators
+---------
+
+  ( expr )        grouping (quote the brackets: \( and \))
+
+  ! expr  or  -not expr
+                  negation
+
+  expr expr  or  expr -a expr
+                  both (the default)
+
+  expr -o expr    either
+
+Examples
+--------
+
+  find . -name '*.bak' -delete
+          remove all backup files
+
+  find c:\ -size +1M -ls
+          large files on drive C
+
+  find src -name '*.c' -exec grep -l main {} +
+          which C files mention main
+
+  find . -name .git -prune -o -type f -print
+          all files except those under .git
+
+
+============================================================================
+grep
+============================================================================
+
+  Print lines that match a pattern.
+
+Synopsis
+--------
+
+  grep [-EFivwxcnlLhHqrs] [-e pattern] [-f file] pattern [file...]
+
+Description
+-----------
+
+  grep searches each file (standard input if none, or with -) for lines that
+  match pattern and prints them. With more than one file, each line is
+  prefixed by its file name. TOS line ends (CR LF) are handled.
+
+Patterns
+--------
+
+  Patterns are regular expressions:
+
+  c           any ordinary character matches itself
+
+  .           any character
+
+  [abc] [a-z] one of the listed characters; [^...] any other character.
+              Classes such as [[:digit:]], [[:alpha:]], [[:space:]] work
+              inside brackets.
+
+  *           the previous item any number of times (including none)
+
+  ^ $         start / end of the line
+
+  \< \> \b    start or end of a word
+
+  \w \s \d    a word character, a blank, a digit (\W \S \D: anything else)
+
+  \c          the character c itself, e.g. \. for a full stop
+
+  With -E (extended patterns) these are also operators; in basic patterns
+  write them with a backslash:
+
+  + ?         one or more / zero or one of the previous item (basic: \+ \?)
+
+  {n,m}       between n and m times (basic: \{n,m\})
+
+  a|b         a or b (basic: a\|b)
+
+  ( )         grouping (basic: \( \))
+
+  Back-references (\1) are not supported.
+
+Options
+-------
+
+  -E      Extended regular expressions.
+
+  -F      Fixed strings: the pattern is plain text.
+
+  -e pattern
+          Use pattern (may be given several times; any may match).
+
+  -f file Read patterns from file, one per line.
+
+  -i      Ignore upper/lower case.
+
+  -v      Print lines that do not match.
+
+  -w      Match whole words only.
+
+  -x      Match whole lines only.
+
+  -c      Print only a count of matching lines.
+
+  -n      Print line numbers.
+
+  -l      Print only the names of files with matches (-L: without).
+
+  -h, -H  Never / always print file names.
+
+  -r      Search directories recursively (the current one if no file is
+          given).
+
+  -q      Quiet: print nothing, exit 0 at the first match.
+
+  -s      No messages about missing or unreadable files.
+
+Exit status
+-----------
+
+  0 if a line matched, 1 if none did, 2 if there was an error.
+
+Examples
+--------
+
+  grep -in error *.log
+          case-blind search with line numbers
+
+  ps | grep -v msh
+          the process list without shells
+
+  grep -rl TODO src
+          which source files still contain TODO
+
+  grep -E '^(int|void) +[a-z_]+\(' *.c
+          function definitions
+
+
+============================================================================
+gzip, gunzip, zcat
+============================================================================
+
+  Compress or expand files.
+
+Synopsis
+--------
+
+  gzip [-cdfhklnNqrtv19] [file...]
+  gunzip [-cfklNqrtv] [file...]
+  zcat [file...]
+
+Description
+-----------
+
+  gzip compresses each file with the deflate method and replaces it by a
+  compressed file with the same date; gunzip (the same as gzip -d) expands
+  it again; zcat (gzip -dc) expands to standard output. The files are
+  standard gzip files, interchangeable with gzip on any other computer. With
+  no file, standard input is compressed to standard output.
+
+File names
+----------
+
+  Normally .gz is added to the name. TOS drives only allow 8.3 names, so
+  there the extension is changed instead:
+
+  README          README.GZ
+
+  notes.txt       notes.txz
+
+  prog.c          prog.cz
+
+  backup.tar      backup.tgz
+
+  The original name is stored inside the file, and gunzip restores it from a
+  changed extension such as .txz. It also recognises .gz, -gz, _gz, .z, .tgz
+  and .taz.
+
+Options
+-------
+
+  -c      Write to standard output and keep the input files.
+
+  -d      Decompress.
+
+  -f      Force: overwrite existing files, compress files that already look
+          compressed, and with -dc pass through data that is not gzip.
+
+  -k      Keep the input files.
+
+  -l      List compressed size, original size, ratio and name.
+
+  -n      Do not store (or restore) the original name and date.
+
+  -N      Always restore the stored name and date.
+
+  -q      Quiet.
+
+  -r      Recurse into directories.
+
+  -t      Test the files' integrity.
+
+  -v      Verbose: show the compression ratio of each file.
+
+  -1 ... -9
+          Fastest ... best compression (default -6).
+
+Exit status
+-----------
+
+  0 on success, 1 for a warning, 2 for an error.
+
+Examples
+--------
+
+  gzip -9 *.doc
+          compress all documents as small as possible
+
+  zcat notes.txz | less
+          read a compressed file without expanding it
+
+Notes
+-----
+
+  Compressing needs about 200 KB of memory, expanding about 40 KB.
+
+
+============================================================================
+gzip, gunzip, zcat
+============================================================================
+
+  Compress or expand files.
+
+Synopsis
+--------
+
+  gzip [-cdfhklnNqrtv19] [file...]
+  gunzip [-cfklNqrtv] [file...]
+  zcat [file...]
+
+Description
+-----------
+
+  gzip compresses each file with the deflate method and replaces it by a
+  compressed file with the same date; gunzip (the same as gzip -d) expands
+  it again; zcat (gzip -dc) expands to standard output. The files are
+  standard gzip files, interchangeable with gzip on any other computer. With
+  no file, standard input is compressed to standard output.
+
+File names
+----------
+
+  Normally .gz is added to the name. TOS drives only allow 8.3 names, so
+  there the extension is changed instead:
+
+  README          README.GZ
+
+  notes.txt       notes.txz
+
+  prog.c          prog.cz
+
+  backup.tar      backup.tgz
+
+  The original name is stored inside the file, and gunzip restores it from a
+  changed extension such as .txz. It also recognises .gz, -gz, _gz, .z, .tgz
+  and .taz.
+
+Options
+-------
+
+  -c      Write to standard output and keep the input files.
+
+  -d      Decompress.
+
+  -f      Force: overwrite existing files, compress files that already look
+          compressed, and with -dc pass through data that is not gzip.
+
+  -k      Keep the input files.
+
+  -l      List compressed size, original size, ratio and name.
+
+  -n      Do not store (or restore) the original name and date.
+
+  -N      Always restore the stored name and date.
+
+  -q      Quiet.
+
+  -r      Recurse into directories.
+
+  -t      Test the files' integrity.
+
+  -v      Verbose: show the compression ratio of each file.
+
+  -1 ... -9
+          Fastest ... best compression (default -6).
+
+Exit status
+-----------
+
+  0 on success, 1 for a warning, 2 for an error.
+
+Examples
+--------
+
+  gzip -9 *.doc
+          compress all documents as small as possible
+
+  zcat notes.txz | less
+          read a compressed file without expanding it
+
+Notes
+-----
+
+  Compressing needs about 200 KB of memory, expanding about 40 KB.
+
+
+============================================================================
+inverse
+============================================================================
+
+  Inverse colours in MSTerm.
+
+Synopsis
+--------
+
+  inverse [on | off | toggle]
+
+Description
+-----------
+
+  inverse swaps the text and background colours of the MSTerm tab it runs
+  in, as View > Inverse colours does: white text on black instead of black
+  on white, or the same with the tab's own colours. Without an argument it
+  switches between the two. The setting is the tab's: other tabs, of this
+  shell or any other, keep theirs, and a saved session keeps it.
+
+  It only works in MSTerm, which it tells with the escape ESC ] 777 ;
+  inverse ; on BEL.
+
+Examples
+--------
+
+  inverse the other way round
+
+  inverse on
+          light text on a dark background
+
+
+============================================================================
+less
+============================================================================
+
+  View text a screen at a time.
+
+Synopsis
+--------
+
+  less [-iNS] [+line | +/pattern] [file...]
+
+Description
+-----------
+
+  less shows text files, or its standard input, one window at a time and
+  lets you move forwards and backwards and search. Keys are read from the
+  terminal, so it works at the end of a pipe: ls -l | less
+
+  VT52 reverse video, ANSI attributes and backspace overstriking (bold and
+  underline from formatted man pages) are shown highlighted. When output is
+  not a terminal, less simply copies its input.
+
+Options
+-------
+
+  -i      Searches ignore case.
+
+  -N      Show line numbers.
+
+  -S      Cut long lines at the window edge instead of wrapping them.
+
+  +line   Start at line number line.
+
+  +/pattern
+          Start at the first line containing pattern.
+
+Commands
+--------
+
+  SPACE f ^F      forward one screen (at the end, go to the next file)
+
+  b ^B            back one screen
+
+  RETURN j e Down forward one line
+
+  k y Up          back one line
+
+  d u             forward / back half a screen
+
+  g <             first line
+
+  G >             last line
+
+  /pattern        search forward for pattern (plain text)
+
+  ?pattern        search backward
+
+  n N             repeat the last search in the same / opposite direction
+
+  :n :p           next / previous file
+
+  -N -S -i        toggle line numbers, line cutting, case-blind search
+
+  h               help screen
+
+  q               quit
+
+
+============================================================================
+ls
+============================================================================
+
+  List directory contents.
+
+Synopsis
+--------
+
+  ls [-1aACdFhlrRStU] [file...]
+
+Description
+-----------
+
+  For each directory argument ls lists its contents; for each file argument
+  it shows the file itself. With no arguments it lists the current
+  directory. Names are sorted alphabetically and, on a terminal, shown in
+  columns that fit the window width.
+
+Options
+-------
+
+  -a      Show all entries, including those whose names start with a dot.
+
+  -A      Like -a but without . and ...
+
+  -l      Long format: mode, links, owner, group, size, date and name.
+
+  -h      With -l, show sizes as 1.5K, 23M and so on.
+
+  -1      One name per line (the default when output is not a terminal).
+
+  -C      Columns, even when output is not a terminal.
+
+  -F      Append a type mark: / directory, * executable, @ link, | pipe.
+
+  -d      List directories themselves, not their contents.
+
+  -R      List subdirectories recursively.
+
+  -t      Sort by modification time, newest first.
+
+  -S      Sort by size, largest first.
+
+  -r      Reverse the sort order.
+
+  -U      Do not sort; list in directory order.
+
+Examples
+--------
+
+  ls -lh u:\proc
+          see every running process and how much memory it owns
+
+  ls -ltr | less
+          oldest files first, a page at a time
+
+Notes
+-----
+
+  On TOS (FAT) drives the owner is always 0 and permissions are derived from
+  the read-only flag and the file extension.
+
+
+============================================================================
+man
+============================================================================
+
+  Display manual pages.
+
+Synopsis
+--------
+
+  man [-w] [section] name
+  man -k keyword
+
+Description
+-----------
+
+  man finds the manual page for name, formats it for the width of the window
+  and shows it through the pager. Headings and option names are highlighted.
+
+  Pages are troff -man source files named dir\MANs\name.s, or
+  ready-formatted text in dir\CATs\name.s. Sections are searched in the
+  order 1, 8, 2, 3, 5, 4, 6, 7 unless one is given.
+
+Options
+-------
+
+  -w      Print the file name of the page instead of showing it.
+
+  -k keyword
+          List pages whose NAME line contains keyword.
+
+Environment
+-----------
+
+  MANPATH directories to search, separated by ; (TOS style) or :. After
+          these, man looks in MAN next to MAN.TTP, in ..\MAN, and in
+          /usr/share/man and /usr/man.
+
+  PAGER   program used to show the page; default less. Set it to an empty
+          string to print straight to the window.
+
+  Both can be set from the MSTerm File > Environment dialog.
+
+Supported macros
+----------------
+
+  .TH .SH .SS .PP .LP .P .TP .IP .RS .RE .br .sp .nf .fi .B .I .BR .RB .IR
+  .RI .BI .IB and the escapes \fB \fI \fR \fP \- \e \(em \(bu.
+
+
+============================================================================
+mkdir
+============================================================================
+
+  Make directories.
+
+Synopsis
+--------
+
+  mkdir [-pv] [-m mode] dir...
+
+Description
+-----------
+
+  mkdir creates each named directory. Remember that TOS drives only accept
+  8.3 names (up to 8 characters, a dot, and 3 more).
+
+Options
+-------
+
+  -p      Also create missing parent directories, and do not complain if the
+          directory already exists.
+
+  -m mode Give the new directory this octal mode (on MiNT file systems that
+          keep permissions).
+
+  -v      Print each directory as it is created.
+
+Examples
+--------
+
+  mkdir -p c:\work\src\gem
+          create the whole path at once
+
+
+============================================================================
+mv
+============================================================================
+
+  Move or rename files.
+
+Synopsis
+--------
+
+  mv [-finv] source dest
+  mv [-finv] source... directory
+
+Description
+-----------
+
+  mv renames source to dest, or moves each source into an existing
+  directory. Directories are moved with their contents.
+
+  Within one drive this is a quick rename. Between drives (for example from
+  U:\RAM to C:) the files are copied, keeping their dates, and the originals
+  are deleted only once the copy has succeeded.
+
+  An existing destination file is replaced. On TOS drives, mv readme README
+  changes only the case of the name.
+
+Options
+-------
+
+  -f      Do not ask before overwriting (the default).
+
+  -i      Ask before overwriting an existing file.
+
+  -n      Never overwrite an existing file.
+
+  -v      Print each file as it is moved.
+
+Exit status
+-----------
+
+  0 if everything was moved, 1 if anything failed, 2 for bad usage.
+
+
+============================================================================
+ps
+============================================================================
+
+  Report process status.
+
+Synopsis
+--------
+
+  ps [-flw] [-p pid[,pid...]]
+
+Description
+-----------
+
+  ps lists the processes running under MiNT / MultiTOS, sorted by process
+  ID. Unlike Unix, all processes are always shown.
+
+  The columns are:
+
+  PID     process ID
+
+  PPID    parent process ID
+
+  S       state: R running, S sleeping, T stopped, Z zombie
+
+  TIME    CPU time used
+
+  MEM     memory owned by the process
+
+  COMMAND process name (with -f, the full command line when known)
+
+Options
+-------
+
+  -l      Long listing: adds process group, priority and nice value.
+
+  -f      Show full command lines where the kernel provides them.
+
+  -w      Do not cut lines at the window width.
+
+  -p pids Only show the listed processes (comma separated). A bare number
+          argument, as in ps 12, does the same.
+
+Files
+-----
+
+  U:\PROC one entry per process, NAME.PID; its size is the memory used.
+          Present in every MiNT, including the original MultiTOS.
+
+  U:\KERN\pid\STAT
+          parent, state, priority and CPU times. Only FreeMiNT has U:\KERN;
+          without it these columns show -.
+
+
+============================================================================
+pwd
+============================================================================
+
+  Print the name of the current directory.
+
+Synopsis
+--------
+
+  pwd [-L|-P]
+
+Description
+-----------
+
+  pwd prints the full path of the current working directory.
+
+  At the msh prompt, pwd is also a shell builtin, which is used unless you
+  give the path of PWD.TTP. The stand-alone version is useful from scripts
+  and other shells.
+
+Options
+-------
+
+  -L      Print $PWD if it names the current directory (the default).
+
+  -P      Print the path as MiNT reports it.
+
+
+============================================================================
+rm
+============================================================================
+
+  Remove files or directories.
+
+Synopsis
+--------
+
+  rm [-dfirRv] file...
+
+Description
+-----------
+
+  rm deletes each named file. Directories are removed only with -r (the
+  directory and everything in it) or -d (empty directories). There is no
+  undo: files removed by rm do not go to a wastebasket.
+
+  For safety rm refuses to remove ., .., / or the root of a drive such as
+  C:\.
+
+Options
+-------
+
+  -f      Force: never ask, ignore files that do not exist, and clear the
+          TOS read-only flag when a file cannot be deleted otherwise.
+
+  -i      Ask before every removal.
+
+  -r, -R  Remove directories and their contents recursively.
+
+  -d      Remove empty directories.
+
+  -v      Print each file as it is removed.
+
+Exit status
+-----------
+
+  0 on success, 1 if anything could not be removed, 2 for bad usage.
+
+Examples
+--------
+
+  rm *.bak
+          delete all backup files in the current directory
+
+  rm -ri old
+          remove the directory old, asking for each file
+
+
+============================================================================
+selftest
+============================================================================
+
+  Check that every MSHELL command starts and works.
+
+Synopsis
+--------
+
+  selftest [-kv] [-l logfile] [command...]
+  selftest -d | -p
+
+Description
+-----------
+
+  selftest runs each MSHELL command once or twice with simple arguments, in
+  a scratch folder with a few small files, and checks its exit code, a piece
+  of its output and any file it should make or remove. It also runs all five
+  shells, so one run from any shell checks them all: msh with -c (a builtin,
+  an external command, a pipeline, a redirection), ash (MeagREDOS commands,
+  UNIX:, Tar, Zip, UnZip, GZip, GUnZip) and vsh (DCL verbs and qualifiers,
+  file specifications, symbols and lexical functions, the archivers, and two
+  command procedures with GOTO, GOSUB, block IF, CREATE data, OPEN/READ,
+  continuation lines and ON ERROR) cpm (DIR, TYPE, PIP with joining and
+  verify, REN, ERA, STAT, USER, DUMP, SUBMIT and a .SUB file run by name,
+  with A: the scratch folder and B: its folder d) and dos (DIR, TYPE, COPY,
+  REN, DEL, FIND, SORT, pipes, redirection, TREE and a batch file with IF,
+  GOTO and FOR). Last, tutorial -t checks that every step of the five
+  tutorials still runs. The shells' Unix-commands setting (ASH_UNIX) is
+  ignored, so they are tested as installed. Each test prints ok or FAIL with
+  the reason and the first lines of the output; a summary follows.
+
+  With command names, only those commands' tests run (selftest ls msh); all
+  runs every test; a shell's name also picks its tutorial check. Each shell
+  starts its own tests with a command of its own: SelfTest in ASH, SELFTEST
+  in VSH, CPM and DOS (with ALL, /ALL for everything, and PERF, /P,
+  /PERFORMANCE for -p); from MSH, selftest msh.
+
+  The scratch folder is STEST.TMP in $TMPDIR, $TMP, $TEMP or the current
+  folder, and is removed afterwards. The commands are taken from selftest's
+  own folder (BIN), the shells from the folder above it, then from $PATH.
+
+The log
+-------
+
+  Every step goes to SELFTEST.LOG in the current folder. The log is opened
+  and closed again for each line, so after a crash or a hang its last line
+  shows how far it got: a RUN line with no ok or FAIL after it names the
+  command that crashed or hung, with the program file that was started.
+
+Options
+-------
+
+  -k      keep the scratch folder, to look at what the commands made
+
+  -v      show the output of every test, not only of the failed ones
+
+  -d      only log how selftest sees its standard handles (diagnosis of
+          output problems)
+
+  -p      only time the library calls every command relies on (stat, time,
+          mktime, Fxattr ...), to find what is slow on a machine
+
+  -l logfile
+          log to this file instead; -l - for no log
+
+Exit status
+-----------
+
+  The number of failed tests: 0 when everything passed.
+
+Examples
+--------
+
+  selftest
+          test everything
+
+  selftest -v ps top
+          the process commands only, showing their output
+
+Notes
+-----
+
+  vi is only checked to start: without a terminal it refuses with exit code
+  1, which is what the test expects. less, man and top write plainly when
+  their output isn't a terminal.
+
+
+============================================================================
+sort
+============================================================================
+
+  Sort lines of text.
+
+Synopsis
+--------
+
+  sort [-bcdfhnrsu] [-k key]... [-t sep] [-o file] [file...]
+
+Description
+-----------
+
+  sort writes the lines of all the files (standard input if none) in order.
+  Lines are compared character by character unless keys or options say
+  otherwise. The sort is stable, and works in memory.
+
+Options
+-------
+
+  -n      Numeric: compare numbers by value (10 after 9).
+
+  -h      Human sizes: 2K < 1M < 1G.
+
+  -r      Reverse the order.
+
+  -f      Fold upper and lower case together.
+
+  -d      Dictionary order: only letters, digits and blanks count.
+
+  -b      Ignore leading blanks.
+
+  -u      Unique: output only the first of equal lines.
+
+  -t c    Fields are separated by the character c (default: runs of blanks).
+
+  -k key  Sort on a key: field[.char][opts][,field[.char][opts]], fields
+          counted from 1; opts are any of bdfhnr for this key only. -k2 is
+          from field 2 to the end of the line, -k2,2 is field 2 alone.
+          Several -k are tried in turn.
+
+  -o file Write to file, which may be one of the inputs.
+
+  -c      Only check that the input is sorted.
+
+  -s      Stable: lines equal on all keys keep their order (no last-resort
+          compare).
+
+Examples
+--------
+
+  sort -t: -k3n /etc/passwd
+          the password file by user id
+
+  du -a | sort -rn | head
+          the biggest things first
+
+  sort -u names.txt -o names.txt
+          sort a file in place, removing duplicates
+
+
+============================================================================
+tail
+============================================================================
+
+  Show the last part of files.
+
+Synopsis
+--------
+
+  tail [-n N | -N | +N] [-c N] [-f] [-q | -v] [file...]
+
+Description
+-----------
+
+  tail prints the last 10 lines of each file, or of the standard input when
+  no file is given. With more than one file, each is headed by ==> name <==.
+
+  For a file on disk the lines are counted back from the end, so a long file
+  is not read through.
+
+Options
+-------
+
+  -n N, -N
+          the last N lines.
+
+  -n +N, +N
+          everything from line N on (+1 is the whole file).
+
+  -c N    the last N bytes (-c +N: from byte N on).
+
+  -f      follow: after the end, wait and print whatever is added to the
+          file, until ^C. Useful for log files. Only with one file.
+
+  -q      never print the file name headers.
+
+  -v      always print them.
+
+Examples
+--------
+
+  tail -n 20 MSTERM.LOG
+          the last 20 lines of a log
+
+  tail -f SELFTEST.LOG
+          watch the self-test log grow
+
+  ls -l | tail +2
+          everything but the first line
+
+
+============================================================================
+tar
+============================================================================
+
+  Create, list and extract archives.
+
+Synopsis
+--------
+
+  tar -c [-zvhpP] [-f archive] [-C dir] [--exclude=pattern] file...
+  tar -t [-zv] [-f archive] [member...]
+  tar -x [-zvkOp] [-f archive] [-C dir] [member...]
+
+Description
+-----------
+
+  tar stores files and directories in one archive file and gets them back.
+  Archives are in the POSIX ustar format, readable by tar on any other
+  system; GNU long names and pax headers are understood when reading.
+
+  The old style without a dash also works: tar xvf foo.tar.
+
+Modes
+-----
+
+  -c      Create an archive of the named files and directories
+          (recursively).
+
+  -t      List the archive (with -v, like ls -l).
+
+  -x      Extract the archive, or just the named members (directories
+          extract with everything in them; patterns like '*.c' work).
+
+Options
+-------
+
+  -f archive
+          The archive file; - (the default) means standard input/output.
+
+  -z      gzip-compress the archive when creating. Compressed archives are
+          recognised automatically when reading, and an archive named .tgz,
+          .taz or .tar.gz is compressed automatically.
+
+  -C dir  Change to dir first.
+
+  -v      Name each file as it is processed.
+
+  -k      Keep existing files: do not replace them when extracting.
+
+  -O      Extract to standard output.
+
+  -p      Restore permissions exactly.
+
+  -h      Archive the files symbolic links point to, not the links.
+
+  -P      Keep a leading / or drive in names when creating.
+
+  --exclude=pattern
+          Leave out files matching pattern.
+
+Tos drives
+----------
+
+  Names that do not fit 8.3 are shortened when extracting onto a TOS drive
+  (longfilename.text becomes longfile.tex) and a note is printed. Member
+  names with .. are refused, and a leading / is removed, so an archive
+  cannot write outside the current directory.
+
+Examples
+--------
+
+  tar czvf work.tgz work
+          pack the folder "work" into a compressed archive
+
+  tar tvf work.tgz
+          see what is in it
+
+  tar xzf work.tgz -C d:\restore
+          unpack it somewhere else
+
+
+============================================================================
+time
+============================================================================
+
+  Time how long a command takes.
+
+Synopsis
+--------
+
+  time [-p] command [args...]
+
+Description
+-----------
+
+  time runs the command and, when it finishes, prints on the error output:
+
+  real    the elapsed (wall clock) time
+
+  user    processor time spent in the program
+
+  sys     processor time spent in the MiNT kernel for it
+
+  The exit status is the command's.
+
+Options
+-------
+
+  -p      POSIX format: seconds with two decimals.
+
+Examples
+--------
+
+  time gzip -9 big.tar
+          how long the compression takes
+
+Notes
+-----
+
+  A command that isn't a program - a built-in command of ASH, VSH or CPM,
+  such as Dir in UNIX:time Dir - is run by the shell time was started from
+  ($SHELL -c command), so the time includes starting that shell.
+
+  time times one program. To time a pipeline, time a shell running it: time
+  msh -c 'ls -R / | wc'.
+
+
+============================================================================
+top
+============================================================================
+
+  Display the busiest processes, continuously updated.
+
+Synopsis
+--------
+
+  top [-b] [-d secs] [-n count] [-s cpu|mem|pid]
+
+Description
+-----------
+
+  top shows a summary of the system and a list of processes that is redrawn
+  every few seconds. The header shows the time, uptime and load average
+  (when the kernel provides them), the number of tasks, and memory: the
+  largest free blocks of ST and alternate (TT/Fast) RAM, plus totals on
+  FreeMiNT.
+
+  The %CPU column is each process' share of the processor since the previous
+  update. On MiNT the kernel (process 0) owns the idle time, so the column
+  always adds up to 100. It needs U:\KERN (FreeMiNT); on plain MultiTOS only
+  memory is shown.
+
+Options
+-------
+
+  -d secs Delay between updates (default 2).
+
+  -n count
+          Stop after count updates.
+
+  -s key  Sort by cpu (default), mem or pid.
+
+  -b      Batch mode: print updates one after another without clearing the
+          screen and without reading keys. Used automatically when output is
+          not a terminal, e.g. top -b -n 1 > snap.txt.
+
+Keys
+----
+
+  q       quit (also ^C)
+
+  space   update now
+
+  c m p   sort by CPU, memory or PID
+
+  + -     increase or decrease the delay by one second
+
+
+============================================================================
+tutorial
+============================================================================
+
+  A safe, step-by-step tour of an MSHELL shell.
+
+Synopsis
+--------
+
+  tutorial [-k] [msh|ash|vsh|cpm|dos] [step]
+  tutorial -t [msh|ash|vsh|cpm|dos]
+
+Description
+-----------
+
+  tutorial shows how to use a shell by letting you try real commands, one
+  step at a time: where you are, listing and reading files, searching and
+  sorting, copying, renaming and deleting, folders, and the shell's own
+  ideas (pipes in MSH, templates and assigns in ASH, qualifiers and versions
+  in VSH, drives, PIP and SUBMIT in CPM, switches, pipes and batch files in
+  DOS).
+
+  It is safe to try. Everything happens in a practice folder made for the
+  tutorial (TUTOR.TMP in $TMPDIR, $TMP or $TEMP, else the current folder),
+  with a few small files, and removed again at the end. Each step asks for
+  one command, and only that command is run (by the real shell, in the
+  practice folder); anything else you type is not run. In CPM's tour, drive
+  A: is the practice folder and B: a folder inside it.
+
+  At each step type the command shown and press Return. Spaces don't matter,
+  and in ASH, VSH, CPM and DOS neither does case. skip leaves a step out,
+  back goes back one, quit (or ^C) ends the tour.
+
+  Without a shell name the tour is of the shell it was started from. In ASH,
+  VSH and CPM it is the built-in command Tutorial / TUTORIAL [step], which
+  runs this program from MSHELL's BIN folder.
+
+Options
+-------
+
+  step    start at that step.
+
+  -k      keep the practice folder at the end (its name is shown).
+
+  -t      run every step's command, one after another, without asking, and
+          report any that failed (a check that the lessons still work;
+          selftest(1) runs it for each shell).
+
+
+============================================================================
+uniq
+============================================================================
+
+  Report or omit repeated lines.
+
+Synopsis
+--------
+
+  uniq [-cdDiu] [-f fields] [-s chars] [-w chars] [input [output]]
+
+Description
+-----------
+
+  uniq reads lines and writes them, merging adjacent identical lines into
+  one. Only adjacent lines are compared, so the input is usually sorted
+  first: sort file | uniq.
+
+Options
+-------
+
+  -c      Prefix each line with the number of times it occurred.
+
+  -d      Print only lines that are repeated (once each).
+
+  -D      Print every copy of repeated lines.
+
+  -u      Print only lines that are not repeated.
+
+  -i      Ignore case when comparing.
+
+  -f n    Skip the first n fields (blank-separated) when comparing.
+
+  -s n    Skip the first n characters (after the fields).
+
+  -w n    Compare at most n characters.
+
+Examples
+--------
+
+  sort words.txt | uniq -c | sort -rn
+          how often each word occurs, most frequent first
+
+
+============================================================================
+unzip
+============================================================================
+
+  List, test and extract zip archives.
+
+Synopsis
+--------
+
+  unzip [-lvtpoqnj] [-d dir] archive[.zip] [member...] [-x pattern...]
+
+Description
+-----------
+
+  unzip extracts all members of a zip archive, or the named ones (patterns
+  such as '*.txt' are allowed), into the current directory, creating
+  sub-directories as needed and restoring file dates.
+
+  Stored and deflated members are supported, which covers nearly every zip
+  file; encrypted members and other methods are reported and skipped.
+
+Options
+-------
+
+  -l      List the members.
+
+  -v      List with sizes, method, ratio and CRC.
+
+  -t      Test: check every member's data and CRC without writing anything.
+
+  -p      Extract to standard output (e.g. unzip -p docs.zip readme | less).
+
+  -d dir  Extract into dir (created if needed).
+
+  -o      Overwrite existing files without asking.
+
+  -n      Never overwrite existing files.
+
+  -j      Junk paths: extract everything into one directory.
+
+  -x pattern...
+          Do not extract members matching the patterns.
+
+  -q      Quiet.
+
+  Without -o or -n, unzip asks before replacing a file: yes, no, All or
+  None.
+
+Tos drives
+----------
+
+  Long names are shortened to 8.3 when extracting onto a TOS drive. Names
+  containing .. are refused.
+
+Exit status
+-----------
+
+  0 success, 1 warnings, 2 errors in the data, 9 archive not found or not a
+  zip file, 11 no matching members.
+
+
+============================================================================
+uptime
+============================================================================
+
+  How long the system has been running.
+
+Synopsis
+--------
+
+  uptime
+
+Description
+-----------
+
+  uptime prints the time, how long the computer has been running since it
+  was switched on or reset, the number of shells running (the "users"), and
+  the load average for the last 1, 5 and 15 minutes.
+
+  The time since reset comes from FreeMiNT, or on any TOS from the 200 Hz
+  system timer. The load average needs FreeMiNT; it is left out otherwise.
+
+
+============================================================================
+vi
+============================================================================
+
+  Screen text editor.
+
+Synopsis
+--------
+
+  vi [+line | +] [-R] [file]
+
+Description
+-----------
+
+  vi is a small version of the classic Unix screen editor. It starts in
+  normal mode, where keys are commands; i, a, o and others enter insert mode
+  to type text, and Esc returns to normal mode. Commands may take a count:
+  3dd deletes three lines, 5j moves down five.
+
+  +line starts at that line (+ alone: the last line). -R is read-only: :w
+  then needs !. TOS files with CR LF line ends are kept that way ([dos] is
+  shown).
+
+Moving
+------
+
+  h j k l         left, down, up, right (or the arrow keys)
+
+  w b e           next word, previous word, end of word (W B E:
+                  blank-separated words)
+
+  0 ^ $           start of line, first non-blank, end of line
+
+  gg G nG         first line, last line, line n
+
+  H M L           top, middle, bottom of the screen
+
+  ^F ^B ^D ^U     page forward/back, half page down/up
+
+  fc Fc tc Tc ; , find character c in the line; repeat; repeat backwards
+
+  %               the matching bracket
+
+  /text ?text n N search forward/backward for text; repeat; repeat the other
+                  way
+
+Inserting
+---------
+
+  i a             insert before / after the cursor
+
+  I A             insert at the start / end of the line
+
+  o O             open a new line below / above
+
+  s S C           change a character / the whole line / to the end of the
+                  line
+
+  In insert mode: Backspace, Delete, arrows, ^W deletes the word before the
+  cursor, Esc ends.
+
+Changing
+--------
+
+  x X             delete the character under / before the cursor
+
+  dd D            delete the line / to the end of the line
+
+  dmotion         delete over a motion: dw d$ dG d3j dt. ...
+
+  cmotion cc      change over a motion / the whole line (cw changes a word)
+
+  ymotion yy Y    yank (copy) over a motion / the line
+
+  p P             put the yanked or deleted text after / before
+
+  rc              replace the character with c
+
+  J               join the next line to this one
+
+  ~               switch upper/lower case
+
+  u ^R            undo the last change; u again redoes it
+
+  .               repeat the last change
+
+Ex commands
+-----------
+
+  Type :, the command, and Return.
+
+  :w [file]       write
+
+  :q :q!          quit; quit without saving
+
+  :wq :x ZZ       write (if changed) and quit
+
+  :e file :e!     edit another file; reload the current one
+
+  :r file         read a file in below the cursor
+
+  :n :$           go to line n / the last line
+
+  :ranged         delete lines, e.g. :5,10d
+
+  :ranges/old/new/[g]
+                  replace text (plain text, not patterns); % means every
+                  line
+
+  :set nu / nonu  line numbers on / off
+
+  :set dos / unix save with CR LF / LF line ends
+
+  :f or ^G        file name and size
+
+Limitations
+-----------
+
+  No visual mode, no named registers, no marks, no :! shell commands; search
+  and substitute use plain text, not regular expressions. The whole file is
+  kept in memory.
+
+
+============================================================================
+w
+============================================================================
+
+  Show the shells that are running and what they are doing.
+
+Synopsis
+--------
+
+  w [-hs]
+
+Description
+-----------
+
+  w prints the uptime line, then one line per running msh shell: the user
+  ($USER), the shell's process ID, the CPU time and memory of what it is
+  running, and the command it is running (-msh when it is waiting at the
+  prompt).
+
+  A MiNT system keeps no login records, so the shells stand in for logged-in
+  users. Seeing which command a shell is running needs FreeMiNT's U:\KERN;
+  on plain MultiTOS every shell shows -msh.
+
+Options
+-------
+
+  -h      No header.
+
+  -s      Short format: without time and memory.
+
+
+============================================================================
+xargs
+============================================================================
+
+  Build and run command lines from standard input.
+
+Synopsis
+--------
+
+  xargs [-0prt] [-n max] [-L lines] [-I repl] [-s size] [-d char] [command
+  [args...]]
+
+Description
+-----------
+
+  xargs reads words from standard input and runs command with its args
+  followed by as many of those words as fit, as many times as needed. The
+  default command is echo.
+
+  Words are separated by blanks and new lines. Quotes ('...' or "...") and a
+  backslash keep blanks inside a word. The command is found on $PATH like in
+  msh, so grep finds GREP.TTP.
+
+Options
+-------
+
+  -n max  At most max words per command.
+
+  -L lines
+          At most lines input lines per command.
+
+  -I repl Run the command once per input line, replacing repl (often {}) in
+          the arguments by the whole line.
+
+  -s size At most size characters per command line (default 4096).
+
+  -0      Words are separated by NUL characters only.
+
+  -d char Words are separated by char only (\n for new line).
+
+  -r      Do not run the command at all if there is no input.
+
+  -t      Show each command (on the error output) before running it.
+
+  -p      Ask before running each command.
+
+Exit status
+-----------
+
+  0 if every command succeeded; 123 if any exited with status 1-125; 124 if
+  one exited with 255; 125 if one was killed; 126 or 127 if the command
+  could not be run or found.
+
+Examples
+--------
+
+  ls *.c | xargs grep -l main
+          which C files contain "main"
+
+  cat list.txt | xargs -I {} cp {} a:\
+          copy every file named in a list to the floppy
+
+  echo 1 2 3 4 | xargs -n 2
+          prints "1 2" and "3 4"
+
+
+============================================================================
+gzip, gunzip, zcat
+============================================================================
+
+  Compress or expand files.
+
+Synopsis
+--------
+
+  gzip [-cdfhklnNqrtv19] [file...]
+  gunzip [-cfklNqrtv] [file...]
+  zcat [file...]
+
+Description
+-----------
+
+  gzip compresses each file with the deflate method and replaces it by a
+  compressed file with the same date; gunzip (the same as gzip -d) expands
+  it again; zcat (gzip -dc) expands to standard output. The files are
+  standard gzip files, interchangeable with gzip on any other computer. With
+  no file, standard input is compressed to standard output.
+
+File names
+----------
+
+  Normally .gz is added to the name. TOS drives only allow 8.3 names, so
+  there the extension is changed instead:
+
+  README          README.GZ
+
+  notes.txt       notes.txz
+
+  prog.c          prog.cz
+
+  backup.tar      backup.tgz
+
+  The original name is stored inside the file, and gunzip restores it from a
+  changed extension such as .txz. It also recognises .gz, -gz, _gz, .z, .tgz
+  and .taz.
+
+Options
+-------
+
+  -c      Write to standard output and keep the input files.
+
+  -d      Decompress.
+
+  -f      Force: overwrite existing files, compress files that already look
+          compressed, and with -dc pass through data that is not gzip.
+
+  -k      Keep the input files.
+
+  -l      List compressed size, original size, ratio and name.
+
+  -n      Do not store (or restore) the original name and date.
+
+  -N      Always restore the stored name and date.
+
+  -q      Quiet.
+
+  -r      Recurse into directories.
+
+  -t      Test the files' integrity.
+
+  -v      Verbose: show the compression ratio of each file.
+
+  -1 ... -9
+          Fastest ... best compression (default -6).
+
+Exit status
+-----------
+
+  0 on success, 1 for a warning, 2 for an error.
+
+Examples
+--------
+
+  gzip -9 *.doc
+          compress all documents as small as possible
+
+  zcat notes.txz | less
+          read a compressed file without expanding it
+
+Notes
+-----
+
+  Compressing needs about 200 KB of memory, expanding about 40 KB.
+
+
+============================================================================
+zip
+============================================================================
+
+  Package and compress files into a zip archive.
+
+Synopsis
+--------
+
+  zip [-rjqdD0-9] [-x pattern...] archive[.zip] file...
+
+Description
+-----------
+
+  zip adds the files to a PKZIP-format archive, creating it if needed. Files
+  already in the archive with the same name are replaced. Archives work with
+  every zip tool (Info-ZIP, PKZIP, STZip, Windows, macOS...).
+
+  Each file is compressed with deflate, or stored if that is smaller. Files
+  that are already compressed (.zip .gz .tgz .lzh .jpg .png and the like)
+  are stored straight away.
+
+Options
+-------
+
+  -r      Recurse into directories.
+
+  -j      Junk paths: store only the file names.
+
+  -d      Delete the named entries (patterns allowed) from the archive.
+
+  -D      Do not add entries for directories.
+
+  -x pattern...
+          Exclude files matching the patterns.
+
+  -0      Store only.
+
+  -1 ... -9
+          Faster ... better compression (default -6).
+
+  -q      Quiet.
+
+Examples
+--------
+
+  zip -r src.zip src
+          archive a whole folder
+
+  zip src.zip src\main.c
+          update one file in it
+
+  zip -d src.zip '*.o'
+          remove the object files
+
+Notes
+-----
+
+  No encryption and no ZIP64 (files up to 2 GB). When updating, a new
+  archive ZInnnnn.TMP is written next to the old one and then renamed, so
+  there must be room for both.

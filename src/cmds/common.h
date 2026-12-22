@@ -136,6 +136,7 @@ static __attribute__((unused)) const char *dev_root(const char *p)
 }
 
 #include "tosproc.h"            /* starting programs (MiNT or MagiC) */
+#include "faststat.h"           /* stat() without MiNTLib's slow fallback */
 
 /* apply dev_root() to every argument (call first thing in main) */
 static __attribute__((unused)) void fix_dev_args(int argc, char **argv)

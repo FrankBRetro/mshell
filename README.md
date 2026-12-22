@@ -2,11 +2,17 @@
 
 | Program | What it is |
 |---|---|
-| `MSTERM.PRG` | GEM terminal: multiple windows with tabs, VT52, scroll-back, mouse select / copy / paste, system, 6×8 or any GDOS font, inverse colours, Environment dialog |
+| `MSHELL.PRG` | MultiShell, the GEM terminal (MSTerm): multiple windows with tabs, VT52, scroll-back, mouse select / copy / paste, system, 6×8 or any GDOS font, inverse colours, Environment dialog |
 | `MSH.TTP` | bash-like shell: line editing, persistent history with ^R search, Tab completion, pipes, redirection, `&&` `\|\|` `;`, job control (`&`, ^Z, `fg`, `bg`, `jobs`, `kill`); starts GEM programs through the AES |
-| `ASH.TTP` | MeagREDOS shell: about 100 MeagREDOS commands built in (`List`, `Dir`, `Copy`, `Assign`, `Execute`, `If`, `Eval`, `RequestChoice`, `Format` ...), with templates (`List ?`), MeagRE paths (`SYS:`, `/`, `:`), patterns (`#?.c`), variables and scripts (`.KEY`); same line editing and job control as MSH |
-| `BIN\*.TTP` | stand-alone commands — files: `ls` `cp` `mv` `rm` `mkdir` `chmod` `find` `du` `df` `pwd` `cd`; text: `cat` `echo` `grep` `sort` `uniq` `cut` `xargs` `less` `vi`; archives: `tar` `gzip` `gunzip` `zcat` `zip` `unzip`; system: `ps` `top` `uptime` `w` `time`; help: `man`; testing: `selftest` (runs every command and logs to `SELFTEST.LOG`) |
-| `MAN\MAN1\*.1` | man pages for all of the above, plus `msh`, `ash` and `msterm` |
+| `ASH.TTP` | MeagREDOS shell: about 100 MeagREDOS commands built in (`List`, `Dir`, `Copy`, `Assign`, `Execute`, `If`, `Eval`, `RequestChoice`, `Format` ...), with templates (`List ?`), MeagRE paths (`SYS:`, `/`, `:`), patterns (`#?.c`), variables and scripts (`.KEY`); same line editing and job control as MSH; the Unix commands only as `UNIX:ls` (or `Path UNIX: ADD`), with `Tar`, `Zip`, `UnZip`, `GZip`, `GUnZip` taking MeagREDOS templates |
+| `VSH.TTP` | DCL shell in the style of VMS: `DIRECTORY`, `TYPE`, `COPY`, `SET DEFAULT [.SUB]`, `SHOW SYSTEM` ... with abbreviations and `/QUALIFIERS`, file specs (`C:[APPS.MSHELL]X.TXT;1`), logical names, symbols (`DIR :== DIRECTORY/SIZE`), lexical functions (`F$SEARCH`, `F$EXTRACT` ...), command procedures (`@X.COM` with `IF/THEN/ELSE`, `GOTO`, `ON ERROR`), `HELP`; green on black in MSTerm |
+| `CPM.TTP` | CP/M-style shell: an `A>` prompt, drives `A:` to `P:` as folders (`MOUNT C: C:\WORK`) with user areas 0-15, `DIR`, `ERA`, `REN`, `TYPE`, `USER`, and `STAT`, `PIP`, `SUBMIT` (`$1`..., `PROFILE.SUB` at start), `DUMP`, `SHOW`, `SETDEF`, `ED` built in; runs Atari programs (not CP/M-80 ones); amber on black in MSTerm |
+| `DOS.TTP` | DOS-style shell: a `C:\>` prompt, `DIR` (`/W /B /S /P /A /O`), `CD`, `MD`, `RD`, `COPY` (`+`), `XCOPY`, `MOVE`, `DEL`, `REN`, `TYPE`, `MORE`, `FIND`, `SORT`, `TREE`, `ATTRIB`, `DELTREE`, `SET`, `PATH`, `PROMPT`, `CHOICE` ...; batch files with `%1`, `%VAR%`, `IF`, `GOTO`, `FOR`, `CALL`, `SHIFT` and `AUTOEXEC.BAT`; runs Atari programs (not PC ones); light grey on black in MSTerm |
+| `RAMFS.PRG` / `RAMFS.XFS` | a RAM disk for MiNT that grows and shrinks like the Amiga's RAM:; ASH starts it (`U:\RAM`), or MiNT loads the .XFS at boot (drive R:) |
+| `BIN\*.TTP` | stand-alone commands — files: `ls` `cp` `mv` `rm` `mkdir` `chmod` `find` `du` `df` `pwd` `cd`; text: `cat` `echo` `grep` `sort` `uniq` `cut` `tail` `xargs` `less` `vi`; archives: `tar` `gzip` `gunzip` `zcat` `zip` `unzip`; system: `ps` `top` `uptime` `w` `time` `inverse`; help: `man`, `tutorial` (a safe guided tour of each shell, in a practice folder); testing: `selftest` (runs every command and logs to `SELFTEST.LOG`) |
+| `DOC\*.TXT` | the manuals: one for each shell (`MSH.TXT`, `ASH.TXT`, `VSH.TXT`, `CPM.TXT`, `DOS.TXT`) with a getting-started chapter, the shell in detail, every built-in command with its template, qualifiers or switches, and a quick reference; `UNIX.TXT` for the Unix commands. Made by `tools/mkmanuals.py` |
+| `REXX\*.REX` | STREX (the Atari's ARexx) scripts: MSTerm has a port, `MSHELL.1`, while STREX's REXXD runs, to open windows and tabs with any shell in any folder, type into them, run commands and wait for them, and read the screen; every shell has an `RX` command. See `DOC\STREX.TXT` |
+| `MAN\MAN1\*.1` | man pages for all of the above, plus `msh`, `ash`, `vsh`, `cpm`, `dos` and `msterm` |
 
 ## Building
 
@@ -31,12 +37,19 @@ add one, edit the tables in `tools/mkrsc.py`.
 Copy the `MSHELL` folder to your hard disk as `C:\APPS\MSHELL`:
 
 ```
-C:\APPS\MSHELL\MSTERM.PRG
+C:\APPS\MSHELL\MSHELL.PRG   (MultiShell: the GEM console; was MSTERM.PRG)
 C:\APPS\MSHELL\MSTERM.INF   (settings)
 C:\APPS\MSHELL\MSTERM*.RSC  (menus and dialogs: English; DE, FR, IT, ES)
 C:\APPS\MSHELL\MCPU.PRG     (MagiC only: CPU times for ps/top; AUTO folder or start it)
-C:\APPS\MSHELL\MSH.TTP      (bash-like shell, next to MSTERM.PRG)
-C:\APPS\MSHELL\ASH.TTP      (MeagREDOS shell, next to MSTERM.PRG)
+C:\APPS\MSHELL\MSH.TTP      (bash-like shell, next to MSHELL.PRG)
+C:\APPS\MSHELL\ASH.TTP      (MeagREDOS shell, next to MSHELL.PRG)
+C:\APPS\MSHELL\VSH.TTP      (DCL shell, next to MSHELL.PRG)
+C:\APPS\MSHELL\SYLOGIN.COM  (start-up procedure of VSH)
+C:\APPS\MSHELL\CPM.TTP      (CP/M-style shell, next to MSHELL.PRG)
+C:\APPS\MSHELL\DOS.TTP      (DOS-style shell, next to MSHELL.PRG)
+C:\APPS\MSHELL\AUTOEXEC.BAT (start-up batch file of DOS)
+C:\APPS\MSHELL\RAMFS.PRG    (RAM disk; ASH runs it.  Or copy RAMFS.XFS to the MiNT boot folder)
+C:\APPS\MSHELL\CPM\A\       (its drive A:, with PROFILE.SUB; CPM\B is B:)
 C:\APPS\MSHELL\MSH.RC       (start-up file: aliases, prompt)
 C:\APPS\MSHELL\BIN\*.TTP
 C:\APPS\MSHELL\MAN\MAN1\*.1
@@ -48,7 +61,7 @@ C:\APPS\MSHELL\ENV\            (its global variables, SETENV)
 `MSH.RC` is used straight from there. For a personal one, put `MSH.RC`
 in your `HOME` folder; that takes precedence.
 
-Start `MSTERM.PRG`. The supplied `MSTERM.INF` (and MSTerm's built-in
+Start `MSHELL.PRG`. The supplied `MSTERM.INF` (and MSTerm's built-in
 defaults) set the shell's `PATH` to `C:\APPS\MSHELL\BIN` only and `MANPATH`
 to `C:\APPS\MSHELL\MAN`; the desktop's own PATH is not used. If you install
 elsewhere, change them in File ▸ Environment… and press Save.
@@ -56,7 +69,7 @@ elsewhere, change them in File ▸ Environment… and press Save.
 
 ## The shells: MSH and ASH
 
-MSHELL has two shells, each a program of its own next to MSTERM.PRG:
+MSHELL has two shells, each a program of its own next to MSHELL.PRG:
 **MSH.TTP**, the bash-like MiNT shell, and **ASH.TTP**, the MeagREDOS
 shell. **File ▸ Environment…** chooses which one MSTerm runs: MSH (the
 default), ASH, or **Own shell**, any other program, given in the *Own
@@ -90,7 +103,7 @@ The MeagREDOS man pages are generated from the shell's command table:
 - **Start in** — the shell's starting directory
 - **Extra** — any extra `NAME=value NAME2=value`
 
-**OK** applies them; **Save** also writes `MSTERM.INF` next to MSTERM.PRG.
+**OK** applies them; **Save** also writes `MSTERM.INF` next to MSHELL.PRG.
 Since a running program keeps the environment it started with, MSTerm offers
 to restart the shell (**File ▸ Restart shell**, Alt-R). Inside the shell you
 can also just `export PATH=...`.

@@ -13,6 +13,8 @@ Run from the top directory:  python3 tools/mkmeagreman.py
 import os, re
 
 SRC = 'src/shell/meagre/system.c'
+# MShell's version, from src/version.h
+VERSION = re.search(r'MSHELL_VERSION\s+"([^"]+)"', open('src/version.h').read()).group(1)
 OUT = 'man/mana'
 
 # name: (description paragraphs, examples, notes on MiNT)
@@ -25,7 +27,7 @@ D = {
         ['Ask "Delete the old files?"', 'If WARN', '  Delete #?.bak', 'EndIf'], ""),
 'Assign': ("Gives a directory a logical device name, so NAME: can be used in any path. Without arguments (or with LIST) shows volumes, assigned directories and devices. ASSIGN NAME: on its own removes an assign. ADD adds another directory to a multi-directory assign, REMOVE takes one away, EXISTS tests whether NAME is assigned (return code 5 if not). DEFER and PATH skip the check that the directory exists.",
            ['Assign WORK: C:\\PROJECTS', 'Assign SRC: WORK:src ADD', 'Assign WORK:', 'Assign EXISTS WORK:'],
-           "Assigns are kept in ASSIGN.LST in the MSHELL folder, so every shell sees them, and they survive a reboot (on the MeagRE they did not). Single-letter names are drives (C: is drive C) and can't be assigned; when there is no drive S:, L: or T:, those names mean SYS:S (scripts), SYS:L and RAM: as on the MeagRE. Built in are SYS: (the MSHELL folder), ENV: and ENVARC: (SYS:ENV), RAM: (the temporary folder), DF0: DF1: (drives A: B:) and DH0: DH1: ... (drives C: D: ...). A volume name (disk label) followed by a colon also works."),
+           "Assigns are kept in ASSIGN.LST in the MSHELL folder, so every shell sees them, and they survive a reboot (on the MeagRE they did not). Single-letter names are drives (C: is drive C) and can't be assigned; when there is no drive S:, L: or T:, those names mean SYS:S (scripts), SYS:L and RAM: as on the MeagRE. Built in are SYS: (the MSHELL folder), ENV: and ENVARC: (SYS:ENV), UNIX: (SYS:BIN, the Unix commands), RAM: (the RAM disk, or the temporary folder when there is none), DF0: DF1: (drives A: B:) and DH0: DH1: ... (drives C: D: ...). A volume name (disk label) followed by a colon also works."),
 'Avail': ("Shows free memory. chip is ST RAM, fast is TT or other alternate RAM. CHIP, FAST or TOTAL print just that number of free bytes.", ['Avail', 'Avail TOTAL'], ""),
 'BG': ("Continues a stopped job in the background (job control, as in msh, the bash-like shell). JOB is %n or a job number; without it, the current job.", ['BG %1'], "Not an MeagREDOS command; added because programs started with RUN can be stopped with ^Z."),
 'BindDrivers': ("Accepted so that MeagRE start-up scripts run; does nothing on MiNT.", [], ""),
@@ -50,7 +52,7 @@ D = {
 'Dismount': ("Not available: MiNT drives can't be dismounted from the shell.", [], ""),
 'Echo': ("Prints its arguments, separated by spaces. NOLINE leaves out the newline. FIRST n starts at the n-th character, LEN n prints n characters (LEN alone: the last n). TO writes to a file. In quoted strings *N is a newline, *E is ESC and *\" a quote.",
          ['Echo "Hello"', 'Echo "Two*Nlines"', 'Echo abcdef FIRST 2 LEN 3', 'Echo "*EE" NOLINE'], ""),
-'Ed': ("Edits a file with the editor in $EDITOR, or vi.", ['Ed S:Shell-Startup'], "The MeagRE's own Ed screen editor is not provided."),
+'Ed': ("Edits a file with the editor in $EDITOR, or UNIX:vi.", ['Ed S:Shell-Startup'], "The MeagRE's own Ed screen editor is not provided."),
 'Edit': ("The same as ED.", [], ""),
 'Else': ("Starts the part of an IF block that runs when the condition was false. See IF.", [], ""),
 'EndCLI': ("Closes this shell (and its MSTerm tab).", [], ""),
@@ -93,7 +95,7 @@ D = {
 'Move': ("Moves files or directories into TO - also to another drive (copying and deleting).", ['Move #?.txt TO WORK:docs'], ""),
 'NewCLI': ("Opens a new shell in a new MSTerm tab.", ['NewCLI'], ""),
 'NewShell': ("Opens a new shell in a new MSTerm tab.", ['NewShell'], ""),
-'Path': ("Shows or changes the command search path ($PATH). Directories given are added (ADD is optional; HEAD puts them first); REMOVE takes them away; RESET starts again with the given ones, or with the path the shell started with. SHOW lists the path.", ['Path', 'Path WORK:bin ADD', 'Path WORK:bin REMOVE'], ""),
+'Path': ("Shows or changes the command search path ($PATH). Directories given are added (ADD is optional; HEAD puts them first); REMOVE takes them away; RESET starts again with the given ones, or with the path the shell started with. SHOW lists the path.", ['Path', 'Path WORK:bin ADD', 'Path UNIX: ADD', 'Path WORK:bin REMOVE'], "The Unix commands (ls, grep, top ...) are not on ASH's path: run them as UNIX:ls, or add them all with PATH UNIX: ADD. ASHUNIX=1 in MSTERM.INF (Unix commands in ASH, in MSTerm's Environment dialog) keeps them on the path from the start."),
 'PathPart': ("DIR prints the directory part of PATH, FILE the last part; ADD joins the PATH parts into one path.", ['PathPart DIR WORK:src/main.c', 'PathPart FILE WORK:src/main.c', 'PathPart ADD WORK:src main.c'], ""),
 'PopCD': ("Goes back to the directory saved by PUSHCD.", [], ""),
 'Prompt': ("Sets the prompt. %N is the CLI number, %S the current directory, %R the last return code. Without an argument, the default \"%N.%S> \".", ['Prompt "%N.%S> "', 'Prompt "%R %S> "'], ""),
@@ -122,7 +124,7 @@ D = {
 'Skip': ("In a script, continues after LAB LABEL further down (or from the start with BACK). Without a label, continues after the next ENDSKIP. Open IF blocks are left.", ['Skip done', 'Echo "not shown"', 'Lab done'], ""),
 'Sort': ("Sorts the lines of FROM into TO, without regard to case unless CASE is given. COLSTART n sorts on the text from column n; NUMERIC sorts numbers by value.", ['Sort names TO names.sorted', 'Sort scores TO top NUMERIC'], "The Unix sort program is still there under its full name when you need a filter."),
 'Stack': ("Shows or sets the stack size. MiNT programs have their stack size built in, so the value is only remembered, for scripts that set it.", ['Stack 20000'], ""),
-'Status': ("Lists the processes with their numbers and names. PROCESS shows one; COM=name prints the numbers of processes with that name (return code 5 if none); FULL adds priority and memory.", ['Status', 'Status FULL', 'Status COM=xload'], ""),
+'Status': ("Lists the processes with their numbers and names. PROCESS shows one; COM=name prints the numbers of processes with that name (return code 5 if none); FULL adds priority and memory.", ['Status', 'Status FULL', 'Status COM=xload'], "For a continuously updated view, UNIX:top."),
 'SwapCD': ("Swaps the current directory with the one saved by PUSHCD.", [], ""),
 'Tee': ("Copies the standard input to the standard output and to the files given (APPEND adds to them).", ['List | Tee RAM:list.txt'], ""),
 'Type': ("Shows the contents of files. HEX (OPT H) shows a hex dump, NUMBER (OPT N) numbers the lines. TO writes to a file.", ['Type readme.txt', 'Type prog.ttp HEX'], ""),
@@ -136,15 +138,32 @@ D = {
 'Which': ("Shows where a command comes from: INTERNAL (part of the shell), RES (a built-in resident command) or the program file. ALL shows every match; RES and NORES look only at resident commands or only at files.", ['Which List', 'Which grep'], ""),
 'Why': ("Explains why the last command failed.", ['Why'], ""),
 'MD5Sum': ("Prints the MD5 checksum of each file.", ['MD5Sum archive.tgz'], ""),
+'GUnZip': ("Unpacks .gz files (the same as GZIP DECOMPRESS). KEEP keeps the packed file, FORCE overwrites, TEST checks the files, LIST shows their sizes. TO writes the unpacked data to that file instead.", ['GUnZip notes.txt.gz', 'GUnZip data.gz TO RAM:data KEEP'], "Runs UNIX:gzip, the Unix gzip command."),
+'GZip': ("Packs files with gzip; each file becomes file.gz. DECOMPRESS (D) unpacks instead, KEEP keeps the original, FORCE overwrites, TEST checks packed files, LIST shows their sizes, BEST and FAST or LEVEL 1-9 choose the packing. TO writes the packed data to that file instead (all files one after another). Patterns are allowed.",
+         ['GZip #?.txt', 'GZip big.log BEST KEEP', 'GZip report.txt TO RAM:report.gz'], "Runs UNIX:gzip, the Unix gzip command."),
+'Tar': ("Works with tar archives. CREATE packs FILES (files, directories with everything in them, or patterns) into ARCHIVE; LIST (the default) shows what is in it; EXTRACT unpacks it, into the directory TO if given, or only the members named in FILES. GZIP (Z) packs or unpacks with gzip as well, which is automatic for names ending .gz or .tgz. VERBOSE lists more, QUIET less; KEEP doesn't overwrite files when unpacking; EXCLUDE leaves out names matching a pattern when packing.",
+        ['Tar WORK:backup.tar #?.c src CREATE', 'Tar backup.tgz LIST', 'Tar backup.tgz EXTRACT TO RAM:'], "Runs UNIX:tar, the Unix tar command."),
+'RX': ("Runs a STREX script: STREX is the Atari's ARexx, and RX its command for running scripts, as on the Amiga. NAME is the script (.REX is added if needed), ARGS the rest of the line, passed to it. The return code is the script's. RX must be on the path, or in the folder named by the variable STREX. Scripts can drive MSTerm through its port, MSHELL.1: open tabs and windows, type into them, run commands and read the screen.",
+       ['RX hello', 'RX WORK:build.rex all', 'SetEnv STREX C:\\STREX'], "Runs STREX's RX.TTP; MSTerm's STREX commands are listed in DOC/STREX.TXT."),
+'SelfTest': ("Checks that ASH works: runs MSHELL's selftest with ASH's own tests, in a scratch folder of its own, and shows ok or FAIL for each; the results also go to SELFTEST.LOG in the current directory. ALL runs the tests of every shell and command, PERF times how fast things start instead.",
+             ['SelfTest', 'SelfTest ALL', 'SelfTest PERF'], "Runs UNIX:selftest; VSH, CPM and DOS have a SELFTEST command too."),
+'Tutorial': ("A step-by-step tour of ASH that is safe to try. Each step explains something and asks for one command, which is run in a practice folder of its own (made for the tutorial, with a few small files, and removed at the end); anything else typed is not run, so nothing of yours can be changed. Type skip to leave a step out, back to go back, quit to stop. STEP starts at that step.",
+             ['Tutorial', 'Tutorial 10'], "Runs UNIX:tutorial, which has tours of MSH, VSH and CPM too."),
+'UnZip': ("Lists, tests or unpacks a zip archive (default: unpack into the current directory, or TO). LIST and VERBOSE show the contents, TEST checks it, PRINT writes members to the screen. FILES picks members. OVERWRITE replaces files without asking, NEVER never replaces them, NOPATHS unpacks without the directories, QUIET says less, EXCLUDE leaves out members matching a pattern.",
+          ['UnZip WORK:docs.zip LIST', 'UnZip docs.zip TO RAM:docs', 'UnZip docs.zip readme.txt PRINT'], "Runs UNIX:unzip, the Unix unzip command."),
+'Zip': ("Adds FILES (or patterns) to a zip archive, making it if needed; .zip is added to the name if it has none. ALL includes directories with everything in them, NOPATHS stores names without their directories, LEVEL 0-9 chooses the packing (0 stores only), DELETE takes the named members out of the archive instead, QUIET says nothing, EXCLUDE leaves out names matching a pattern.",
+        ['Zip WORK:docs.zip #?.txt', 'Zip backup.zip WORK:src ALL', 'Zip backup.zip old.txt DELETE'], "Runs UNIX:zip, the Unix zip command."),
 }
 
 def esc(t):
-    return t.replace('\\', '\\e').replace('-', '\\-')
+    t = t.replace('\\', '\\e').replace('-', '\\-')
+    # a line starting with . or ' would be taken as a troff request
+    return '\\&' + t if t[:1] in ".'" else t
 
 def page(name, tmpl, internal, short):
     desc, ex, notes = D.get(name, (short, [], ""))
     o = []
-    o.append('.TH %s A "November 2026" "ash 1.2" "MeagREDOS commands"' % name.upper())
+    o.append('.TH %s A "December 2026" "ash %s" "MeagREDOS commands"' % (name.upper(), VERSION))
     o.append('.SH NAME')
     o.append('%s \\- %s' % (name, esc(short)))
     o.append('.SH TEMPLATE')
@@ -181,4 +200,5 @@ def main():
     missing = [t[0] for t in tab if t[0] not in D]
     print('%d pages written to %s%s' % (len(tab), OUT, ('; no text for: ' + ' '.join(missing)) if missing else ''))
 
-main()
+if __name__ == '__main__':
+    main()

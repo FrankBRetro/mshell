@@ -1,0 +1,116 @@
+============================================================================
+                 MSHELL STREX - Scripting MShell with STREX
+                  MShell 2.0 for MiNT, MultiTOS and MagiC
+             Copyright (c) 2026 Francis C Bullen - MIT License
+============================================================================
+
+  STREX is the Atari's ARexx: a scripting language whose scripts can drive
+  programs that have a "port". MSTerm has one, MSHELL.1, whenever STREX's
+  REXXD is running; without REXXD (or with STREX=OFF in the environment)
+  MSTerm works as before. A second copy of MSTerm is MSHELL.2.
+
+  Scripts can open windows and tabs with any shell in any folder, type into
+  them, run commands and wait for them to finish, wait for text to appear,
+  and read what is on the screen - so a script can set up a whole workspace,
+  or run a build or a test and pass the result on to EdWord, Fbench or any
+  other program with a port.
+
+Running scripts
+---------------
+
+  Every shell has a command for it, as the Amiga's shell had: RX script
+  [arguments] in ASH, VSH, CPM and DOS, and rx in MSH (STREX's RX on the
+  PATH). RX must be on the PATH, or in the folder the variable STREX names
+  (set it in MSTerm's Environment dialog, Extra: STREX=C:\STREX). The
+  script's return code becomes the shell's: RC in ASH, $STATUS in VSH,
+  ERRORLEVEL in DOS, $? in MSH.
+
+A first script
+--------------
+
+    /* HELLO.REX */
+    options results
+    address 'MSHELL.1'
+    'NEWTAB SHELL dos DIR C:\APPS'      /* a DOS tab in C:\APPS */
+    tab = result
+    'RUN' tab '"DIR /W"'                /* waits until DIR has finished */
+    'GETTEXT' tab 'LINES 5'             /* the last lines of the screen */
+    say result
+
+Tabs
+----
+
+  Commands that work on a tab take its number first: the number NEWTAB or
+  NEWWINDOW gave, or one from TABS. CURRENT (or *) is the tab in front.
+  Numbers stay the same while a tab is open; a closed tab's number is used
+  again later.
+
+Waiting
+-------
+
+  RUN types a command at the shell's prompt and answers when the shell shows
+  its prompt again, with the command's exit status as RC. WAITFOR answers
+  when a piece of text appears in the tab's output. Both wait without
+  stopping MSTerm: you can go on typing in other tabs, and other scripts can
+  use the port meanwhile. RUN needs the shell to be at its prompt (STATUS
+  says whether it is); it works with MSHELL's own shells, which tell MSTerm
+  when they show their prompt.
+
+Commands
+--------
+
+  VERSION       RESULT "MShell 2.0".
+  TABS          RESULT the open tabs, separated by semicolons: "tab window
+                shell folder;...".
+  NEWWINDOW [SHELL s] [DIR folder] [POS x y [w h]]
+                opens a window with one tab: shell msh, ash, vsh, cpm, dos
+                or own, starting in the folder. RESULT the tab's number.
+  NEWTAB [WINDOW n] [SHELL s] [DIR folder]
+                a new tab in window n (default: the one in front). RESULT
+                the tab's number.
+  SELECT tab    brings the tab, and its window, to the front.
+  CLOSE tab     closes the tab (and its window, when it was the last one).
+  SEND tab text
+                types the text into the tab. \n is Return, \t Tab, \e Esc,
+                \\ a backslash.
+  SENDKEY tab key
+                presses one key: RETURN, TAB, ESC, BACKSPACE, DELETE, UP,
+                DOWN, LEFT, RIGHT, HOME, or ^X for Control and a letter (^C
+                interrupts the program that is running).
+  RUN tab command [TIMEOUT s]
+                types the command and Return, and waits until the shell's
+                prompt is back. RC is the command's exit status. RC 5 if the
+                shell is busy, or the time ran out.
+  WAITFOR tab text [TIMEOUT s]
+                waits until the text appears in output that comes after this
+                command (60 seconds at most unless TIMEOUT says otherwise;
+                TIMEOUT 0 waits for ever). RC 5 if the time ran out.
+  GETTEXT tab [LINES n]
+                RESULT the screen up to the cursor's line, or the last n
+                lines (the scroll-back too), separated by line feeds
+                ('0A'x).
+  GETCWD tab    RESULT the folder the shell is in (as it last told MSTerm).
+  STATUS tab    RESULT "prompt n" (at its prompt, the last command's status
+                n), "busy" or "ended".
+  CLEAR tab     clears the screen and the scroll-back.
+  INVERSE tab [ON|OFF|TOGGLE]
+                inverse colours for the tab's shell, as the inverse command.
+  OPENSESSION name
+                opens a saved session (a .MSS file; a plain name is looked
+                for next to MSHELL.PRG).
+  SAVESESSION name
+                saves the open windows and tabs as a session.
+  QUIT          closes MSTerm.
+
+  Errors: RC 10 for a tab that isn't there or a command that failed, 20 for
+  an unknown command.
+
+Examples
+--------
+
+  REXX\WORKSPC.REX and REXX\RUNTEST.REX, next to MSHELL.PRG:
+
+    RX REXX\WORKSPC C:\PROJECTS\GAME
+        a DOS tab and an MSH tab in that folder, and a VSH window
+    RX REXX\RUNTEST dos
+        runs selftest dos in a tab of its own and says how it went

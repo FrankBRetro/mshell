@@ -1,0 +1,20 @@
+.TH TAR A "December 2026" "ash 2.0" "MeagREDOS commands"
+.SH NAME
+Tar \- tar archives (UNIX:tar)
+.SH TEMPLATE
+.B Tar
+ARCHIVE/A,FILES/M,CREATE/S,LIST/S,EXTRACT/S,TO/K,GZIP=Z/S,VERBOSE/S,QUIET/S,KEEP/S,EXCLUDE/K
+.SH DESCRIPTION
+Works with tar archives. CREATE packs FILES (files, directories with everything in them, or patterns) into ARCHIVE; LIST (the default) shows what is in it; EXTRACT unpacks it, into the directory TO if given, or only the members named in FILES. GZIP (Z) packs or unpacks with gzip as well, which is automatic for names ending .gz or .tgz. VERBOSE lists more, QUIET less; KEEP doesn't overwrite files when unpacking; EXCLUDE leaves out names matching a pattern when packing.
+.PP
+Tar is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBTar ?\fR shows the template and asks for the arguments.
+.SH ON MiNT
+Runs UNIX:tar, the Unix tar command.
+.SH EXAMPLE
+.nf
+Tar WORK:backup.tar #?.c src CREATE
+Tar backup.tgz LIST
+Tar backup.tgz EXTRACT TO RAM:
+.fi
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

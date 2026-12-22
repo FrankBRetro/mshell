@@ -24,6 +24,7 @@ Dialogs carry the 3D flags of AES 3.40 (TOS 4, MagiC); older AESes
 ignore them and draw the classic look.
 """
 import os
+import re
 import struct
 import sys
 
@@ -63,25 +64,27 @@ def atari(s):
 # ---------------------------------------------------------------- texts
 # keys shared by all languages; English is the reference
 EN = dict(
-    t_desk=" MSTerm ", t_file=" File ", t_edit=" Edit ", t_view=" View ",
-    about="About MSTerm...",
-    newwin="New window", newtab="New tab", closetab="Close tab",
+    t_desk=" MShell ", t_file=" File ", t_edit=" Edit ", t_view=" View ",
+    about="About MultiShell...",
+    newwin="New window", newtab="New tab", newpick="New shell...", closetab="Close tab", splittab="Tab to new window", opensess="Open session...", savesess="Save session...",
     env="Environment...", restart="Restart shell", clear="Clear scrollback",
     quit="Quit",
     copy="Copy", paste="Paste", selall="Select all",
     fsys="System font", fsys8="System font 8x8", f6x8="6x8 font",
     fgdos="GDOS font...", ffile="MeagRE font...",
-    inverse="Inverse colours", mcol="MeagRE colours", medit="MeagRE colour settings...",
+    inverse="Inverse colours", mcol="Shell colours", medit="Custom colours...",
     nexttab="Next tab", prevtab="Previous tab",
     # Environment dialog
     env_title="MSTerm - shell environment",
     lab_shell="Own shell:", lab_start="Start in:", lab_extra="Extra:",
-    shell="Shell:", sh_msh="MSH (MiNT)", sh_ash="ASH (MeagRE)", sh_own="Own shell",
+    ashunix="Unix commands (ls, grep ...) in ASH, VSH, CP/M, DOS",
+    lab_font="Font:", fn_sys="System",
+    shell="Shell:", sh_msh="MSH", sh_ash="ASH", sh_vsh="VSH", sh_cpm="CP/M", sh_dos="DOS", sh_own="Own",
     env_note="Own shell: any program, run when chosen. Extra: NAME=value ...",
     ok="OK", save="Save", cancel="Cancel",
     # colour dialog
-    col_title="MSTerm - MeagRE colours",
-    col_note="MeagRE $RGB values, 0-F for each gun",
+    col_shell="Shell:", col_r="R", col_g="G", col_b="B", col_amber="Amber", col_std="Standard", col_paper="Paper", col_midnight="Midnight", col_phosphor="Phosphor", col_ocean="Ocean",
+    col_title="MSTerm - colours",
     col_bg="Background:", col_text="Text:", col_cur="Cursor:",
     # font dialog
     font_title="MSTerm - console font (GDOS)",
@@ -89,29 +92,14 @@ EN = dict(
     font_note="Fixed-width fonts suit a console best.",
     pt="%d pt", fixed="fixed width", prop="proportional", fontof="(font %d of %d)",
     # About box
-    ab_title="MSTerm",
-    ab_line1="GEM console for MiNT and MagiC",
+    ab_title="MultiShell", ab_ver="Version %s",
+    ab_line1="Shells and a GEM console for MiNT and MagiC",
     ab_line2="Windows, tabs, VT52, scroll-back,",
     ab_line3="copy & paste, GDOS fonts.",
     ab_pty="Shells run on pseudo-terminals.",
     ab_pipe="Shells run on plain pipes.",
     ab_copy="Copyright (c) 2026 Francis C Bullen",
     al_hex6="[1][ Each colour is six hex | digits RRGGBB, 0-9 and | A-F, e.g. 1E1E2E. ][ OK ]",
-    theme="Colour theme...",
-    th_title="MSTerm - colour theme",
-    th_n0="System",
-    th_n1="Paper",
-    th_n2="Solarized",
-    th_n3="Midnight",
-    th_n4="Amber",
-    th_n5="Phosphor",
-    th_n6="Ocean",
-    th_n7="Custom",
-    th_lbg="Background:",
-    th_lfg="Text:",
-    th_lcur="Cursor:",
-    th_note="Colours as RRGGBB in hex; typing makes them Custom.",
-    th_note2="For MSH windows; ASH windows keep the MeagRE colours.",
     apply="Apply",
     close="Close",
     # alerts
@@ -126,13 +114,16 @@ EN = dict(
     al_clip="[3][ Cannot write the clipboard | (SCRAP.TXT). ][ OK ]",
     al_ownshell="[1][ Own shell is chosen but no | program is set: MSH is | used until one is. ][ OK ]",
     al_inf="[3][ Could not write | MSTERM.INF. ][ OK ]",
-    al_restart="[2][ The new settings apply to | shells started from now on. | Restart the shell in this | tab now? ][Restart|Later]",
     al_nogdos="[1][ No GDOS is loaded. | Install NVDI, SpeedoGDOS, | FSMGDOS or AMCGDOS to use | other fonts. ][ OK ]",
     al_nofonts="[1][ GDOS has no fonts to offer. | Check your ASSIGN.SYS | or font folder. ][ OK ]",
     al_quit="[2][ Quit MSTerm and end | all running shells? ][Quit|Cancel]",
     al_closewin="[2][ Close this window and | all the shells in its tabs? ][Close|Cancel]",
     al_nomem="[3][ MSTerm: not enough memory. ][ Quit ]",
     al_lowres="[3][ MSTerm needs a screen at | least 640 pixels wide. ][ Quit ]",
+    al_sesread="[3][ Could not read that | session file. ][ OK ]",
+    al_seswrite="[3][ Could not write the | session file. ][ OK ]",
+    tm_sesopen="Open an MSTerm session",
+    tm_sessave="Save the windows and tabs",
     # terminal messages
     tm_startdir="[cannot change to start directory %s]",
     tm_nopty="[no pseudo-tty available: using pipes, local line editing]",
@@ -142,51 +133,38 @@ EN = dict(
 )
 
 DE = dict(
-    t_desk=" MSTerm ", t_file=" Datei ", t_edit=" Bearbeiten ", t_view=" Ansicht ",
-    about="Über MSTerm...",
-    newwin="Neues Fenster", newtab="Neuer Tab", closetab="Tab schließen",
+    t_desk=" MShell ", t_file=" Datei ", t_edit=" Bearbeiten ", t_view=" Ansicht ",
+    about="Über MultiShell...",
+    newwin="Neues Fenster", newtab="Neuer Tab", newpick="Neue Shell...", closetab="Tab schließen", splittab="Tab in neues Fenster", opensess="Sitzung öffnen...", savesess="Sitzung speichern...",
     env="Umgebung...", restart="Shell neu starten", clear="Puffer löschen",
     quit="Beenden",
     copy="Kopieren", paste="Einfügen", selall="Alles auswählen",
     fsys="Systemschrift", fsys8="Systemschrift 8x8", f6x8="6x8-Schrift",
     fgdos="GDOS-Schrift...", ffile="MeagRE-Schrift...",
-    inverse="Farben umkehren", mcol="MeagRE-Farben", medit="MeagRE-Farbwerte...",
+    inverse="Farben umkehren", mcol="Shell-Farben", medit="Eigene Farben...",
     nexttab="Nächster Tab", prevtab="Voriger Tab",
     env_title="MSTerm - Shell-Umgebung",
     lab_shell="Shell-Prg:", lab_start="Start in:", lab_extra="Extra:",
-    shell="Shell:", sh_msh="MSH (MiNT)", sh_ash="ASH (MeagRE)", sh_own="Eigene",
+    ashunix="Unix-Befehle (ls, grep ...) in ASH, VSH, CP/M, DOS",
+    lab_font="Schrift:", fn_sys="System",
+    shell="Shell:", sh_msh="MSH", sh_ash="ASH", sh_vsh="VSH", sh_cpm="CP/M", sh_dos="DOS", sh_own="Eigene",
     env_note="Eigene: beliebiges Programm, startet bei Wahl. Extra: NAME=Wert ...",
     ok="OK", save="Sichern", cancel="Abbruch",
-    col_title="MSTerm - MeagRE-Farben",
-    col_note="MeagRE-$RGB-Werte, je Farbe 0-F",
+    col_shell="Shell:", col_r="R", col_g="G", col_b="B", col_amber="Bernstein", col_std="Standard", col_paper="Papier", col_midnight="Mitternacht", col_phosphor="Phosphor", col_ocean="Ozean",
+    col_title="MSTerm - Farben",
     col_bg="Hintergrund:", col_text="Text:", col_cur="Cursor:",
     font_title="MSTerm - Konsolenschrift (GDOS)",
     font_font="Schrift:", font_size="Größe:",
     font_note="Für eine Konsole passen feste Breiten am besten.",
     pt="%d Pt", fixed="feste Breite", prop="proportional", fontof="(Schrift %d von %d)",
-    ab_title="MSTerm",
-    ab_line1="GEM-Konsole für MiNT und MagiC",
+    ab_title="MultiShell", ab_ver="Version %s",
+    ab_line1="Shells und GEM-Konsole für MiNT und MagiC",
     ab_line2="Fenster, Tabs, VT52, Puffer,",
     ab_line3="Kopieren & Einfügen, GDOS-Schriften.",
     ab_pty="Shells laufen auf Pseudo-Terminals.",
     ab_pipe="Shells laufen über einfache Pipes.",
     ab_copy="Copyright (c) 2026 Francis C Bullen",
     al_hex6="[1][ Jede Farbe besteht aus | sechs Hex-Ziffern RRGGBB, | z.B. 1E1E2E. ][ OK ]",
-    theme="Farbschema...",
-    th_title="MSTerm - Farbschema",
-    th_n0="System",
-    th_n1="Papier",
-    th_n2="Solarized",
-    th_n3="Mitternacht",
-    th_n4="Bernstein",
-    th_n5="Phosphor",
-    th_n6="Ozean",
-    th_n7="Eigenes",
-    th_lbg="Hintergrund:",
-    th_lfg="Text:",
-    th_lcur="Cursor:",
-    th_note="Farben als RRGGBB (hex); Tippen macht sie zu Eigenes.",
-    th_note2="Für MSH-Fenster; ASH-Fenster behalten die MeagRE-Farben.",
     apply="Anwenden",
     close="Schließen",
     al_fontopen="[1][ Die Zeichensatzdatei kann | nicht geöffnet werden. ][ OK ]",
@@ -200,13 +178,16 @@ DE = dict(
     al_clip="[3][ Das Klemmbrett (SCRAP.TXT) | kann nicht geschrieben | werden. ][ OK ]",
     al_ownshell="[1][ Eigene Shell gewählt, aber | kein Programm angegeben: | bis dahin läuft MSH. ][ OK ]",
     al_inf="[3][ MSTERM.INF kann nicht | geschrieben werden. ][ OK ]",
-    al_restart="[2][ Die neuen Einstellungen | gelten für neu gestartete | Shells. Die Shell in | diesem Tab neu starten? ][Neustart|Später]",
     al_nogdos="[1][ Kein GDOS geladen. | Für andere Schriften NVDI, | SpeedoGDOS, FSMGDOS oder | AMCGDOS installieren. ][ OK ]",
     al_nofonts="[1][ GDOS bietet keine | Schriften an. ASSIGN.SYS | oder Schriftordner prüfen. ][ OK ]",
     al_quit="[2][ MSTerm beenden und alle | laufenden Shells beenden? ][Beenden|Abbruch]",
     al_closewin="[2][ Dieses Fenster und alle | Shells in seinen Tabs | schließen? ][Schließen|Abbruch]",
     al_nomem="[3][ MSTerm: nicht genug | Speicher. ][ Ende ]",
     al_lowres="[3][ MSTerm braucht einen | Bildschirm mit mindestens | 640 Punkten Breite. ][ Ende ]",
+    al_sesread="[3][ Die Sitzungsdatei ist | nicht lesbar. ][ OK ]",
+    al_seswrite="[3][ Die Sitzungsdatei konnte | nicht geschrieben werden. ][ OK ]",
+    tm_sesopen="MSTerm-Sitzung öffnen",
+    tm_sessave="Fenster und Tabs speichern",
     tm_startdir="[kann nicht in den Startordner %s wechseln]",
     tm_nopty="[kein Pseudo-TTY: Pipes, Zeilen werden lokal bearbeitet]",
     tm_restarted="[Shell neu gestartet]",
@@ -215,51 +196,38 @@ DE = dict(
 )
 
 FR = dict(
-    t_desk=" MSTerm ", t_file=" Fichier ", t_edit=" Edition ", t_view=" Affichage ",
-    about="A propos de MSTerm...",
-    newwin="Nouvelle fenêtre", newtab="Nouvel onglet", closetab="Fermer l'onglet",
+    t_desk=" MShell ", t_file=" Fichier ", t_edit=" Edition ", t_view=" Affichage ",
+    about="A propos de MultiShell...",
+    newwin="Nouvelle fenêtre", newtab="Nouvel onglet", newpick="Nouveau shell...", closetab="Fermer l'onglet", splittab="Onglet en fenêtre", opensess="Ouvrir session...", savesess="Sauver session...",
     env="Environnement...", restart="Relancer le shell", clear="Effacer l'historique",
     quit="Quitter",
     copy="Copier", paste="Coller", selall="Tout sélectionner",
     fsys="Police système", fsys8="Police système 8x8", f6x8="Police 6x8",
     fgdos="Police GDOS...", ffile="Police MeagRE...",
-    inverse="Inverser les couleurs", mcol="Couleurs MeagRE", medit="Régler les couleurs...",
+    inverse="Inverser les couleurs", mcol="Couleurs du shell", medit="Couleurs perso...",
     nexttab="Onglet suivant", prevtab="Onglet précédent",
     env_title="MSTerm - environnement du shell",
     lab_shell="Programme:", lab_start="Dossier:", lab_extra="Extra:",
-    shell="Shell:", sh_msh="MSH (MiNT)", sh_ash="ASH (MeagRE)", sh_own="Autre",
+    ashunix="Commandes Unix (ls, grep ...) dans ASH, VSH, CP/M, DOS",
+    lab_font="Police:", fn_sys="Système",
+    shell="Shell:", sh_msh="MSH", sh_ash="ASH", sh_vsh="VSH", sh_cpm="CP/M", sh_dos="DOS", sh_own="Autre",
     env_note="Autre: tout programme, lancé dès le choix. Extra: NOM=valeur ...",
     ok="OK", save="Sauver", cancel="Annuler",
-    col_title="MSTerm - couleurs MeagRE",
-    col_note="Valeurs MeagRE $RGB, 0-F par canon",
+    col_shell="Shell :", col_r="R", col_g="V", col_b="B", col_amber="Ambre", col_std="Standard", col_paper="Papier", col_midnight="Minuit", col_phosphor="Phosphore", col_ocean="Océan",
+    col_title="MSTerm - couleurs",
     col_bg="Fond:", col_text="Texte:", col_cur="Curseur:",
     font_title="MSTerm - police de la console (GDOS)",
     font_font="Police:", font_size="Taille:",
     font_note="Une police à chasse fixe convient le mieux.",
     pt="%d pt", fixed="chasse fixe", prop="proportionnelle", fontof="(police %d sur %d)",
-    ab_title="MSTerm",
-    ab_line1="Console GEM pour MiNT et MagiC",
+    ab_title="MultiShell", ab_ver="Version %s",
+    ab_line1="Shells et console GEM pour MiNT et MagiC",
     ab_line2="Fenêtres, onglets, VT52, historique,",
     ab_line3="copier-coller, polices GDOS.",
     ab_pty="Les shells utilisent des pseudo-terminaux.",
     ab_pipe="Les shells utilisent de simples pipes.",
     ab_copy="Copyright (c) 2026 Francis C Bullen",
     al_hex6="[1][ Chaque couleur compte six | chiffres hexa RRGGBB, | p.ex. 1E1E2E. ][ OK ]",
-    theme="Thème de couleurs...",
-    th_title="MSTerm - thème de couleurs",
-    th_n0="Système",
-    th_n1="Papier",
-    th_n2="Solarized",
-    th_n3="Minuit",
-    th_n4="Ambre",
-    th_n5="Phosphore",
-    th_n6="Océan",
-    th_n7="Perso",
-    th_lbg="Fond:",
-    th_lfg="Texte:",
-    th_lcur="Curseur:",
-    th_note="Couleurs en RRGGBB (hexa); la saisie choisit Perso.",
-    th_note2="Pour les fenêtres MSH; ASH garde les couleurs MeagRE.",
     apply="Appliquer",
     close="Fermer",
     al_fontopen="[1][ Impossible d'ouvrir le | fichier de police. ][ OK ]",
@@ -273,13 +241,16 @@ FR = dict(
     al_clip="[3][ Impossible d'écrire le | presse-papiers (SCRAP.TXT). ][ OK ]",
     al_ownshell="[1][ Autre shell choisi mais | aucun programme indiqué: | MSH sert en attendant. ][ OK ]",
     al_inf="[3][ Impossible d'écrire | MSTERM.INF. ][ OK ]",
-    al_restart="[2][ Les nouveaux réglages valent | pour les shells lancés | désormais. Relancer le shell | de cet onglet? ][Relancer|Plus tard]",
     al_nogdos="[1][ Aucun GDOS chargé. | Installez NVDI, SpeedoGDOS, | FSMGDOS ou AMCGDOS pour | d'autres polices. ][ OK ]",
     al_nofonts="[1][ GDOS n'offre aucune police. | Vérifiez ASSIGN.SYS ou | le dossier des polices. ][ OK ]",
     al_quit="[2][ Quitter MSTerm et arrêter | tous les shells? ][Quitter|Annuler]",
     al_closewin="[2][ Fermer cette fenêtre et | tous les shells de ses | onglets? ][Fermer|Annuler]",
     al_nomem="[3][ MSTerm: pas assez de | mémoire. ][ Quitter ]",
     al_lowres="[3][ MSTerm exige un écran | d'au moins 640 points | de large. ][ Quitter ]",
+    al_sesread="[3][ Impossible de lire | ce fichier de session. ][ OK ]",
+    al_seswrite="[3][ Impossible d'écrire | le fichier de session. ][ OK ]",
+    tm_sesopen="Ouvrir une session MSTerm",
+    tm_sessave="Enregistrer fenêtres et onglets",
     tm_startdir="[impossible d'aller au dossier de départ %s]",
     tm_nopty="[pas de pseudo-tty: pipes, édition de ligne locale]",
     tm_restarted="[shell relancé]",
@@ -288,51 +259,38 @@ FR = dict(
 )
 
 IT = dict(
-    t_desk=" MSTerm ", t_file=" File ", t_edit=" Modifica ", t_view=" Vista ",
-    about="Informazioni su MSTerm...",
-    newwin="Nuova finestra", newtab="Nuova scheda", closetab="Chiudi scheda",
-    env="Ambiente...", restart="Riavvia la shell", clear="Cancella la cronologia",
+    t_desk=" MShell ", t_file=" File ", t_edit=" Modifica ", t_view=" Vista ",
+    about="Informazioni su MultiShell...",
+    newwin="Nuova finestra", newtab="Nuova scheda", newpick="Nuova shell...", closetab="Chiudi scheda", splittab="Scheda in finestra", opensess="Apri sessione...", savesess="Salva sessione...",
+    env="Ambiente...", restart="Riavvia la shell", clear="Cancella cronologia",
     quit="Esci",
     copy="Copia", paste="Incolla", selall="Seleziona tutto",
     fsys="Font di sistema", fsys8="Font di sistema 8x8", f6x8="Font 6x8",
     fgdos="Font GDOS...", ffile="Font MeagRE...",
-    inverse="Inverti i colori", mcol="Colori MeagRE", medit="Imposta colori MeagRE...",
+    inverse="Inverti i colori", mcol="Colori della shell", medit="Colori personali...",
     nexttab="Scheda seguente", prevtab="Scheda precedente",
     env_title="MSTerm - ambiente della shell",
     lab_shell="Programma:", lab_start="Avvia in:", lab_extra="Extra:",
-    shell="Shell:", sh_msh="MSH (MiNT)", sh_ash="ASH (MeagRE)", sh_own="Altra",
+    ashunix="Comandi Unix (ls, grep ...) in ASH, VSH, CP/M, DOS",
+    lab_font="Font:", fn_sys="Sistema",
+    shell="Shell:", sh_msh="MSH", sh_ash="ASH", sh_vsh="VSH", sh_cpm="CP/M", sh_dos="DOS", sh_own="Altra",
     env_note="Altra: qualsiasi programma, avviato se scelto. Extra: NOME=valore ...",
     ok="OK", save="Salva", cancel="Annulla",
-    col_title="MSTerm - colori MeagRE",
-    col_note="Valori MeagRE $RGB, 0-F per canale",
+    col_shell="Shell:", col_r="R", col_g="G", col_b="B", col_amber="Ambra", col_std="Standard", col_paper="Carta", col_midnight="Mezzanotte", col_phosphor="Fosforo", col_ocean="Oceano",
+    col_title="MSTerm - colori",
     col_bg="Sfondo:", col_text="Testo:", col_cur="Cursore:",
     font_title="MSTerm - font della console (GDOS)",
     font_font="Font:", font_size="Corpo:",
     font_note="Per una console i font a passo fisso sono i migliori.",
     pt="%d pt", fixed="passo fisso", prop="proporzionale", fontof="(font %d di %d)",
-    ab_title="MSTerm",
-    ab_line1="Console GEM per MiNT e MagiC",
+    ab_title="MultiShell", ab_ver="Versione %s",
+    ab_line1="Shell e console GEM per MiNT e MagiC",
     ab_line2="Finestre, schede, VT52, cronologia,",
     ab_line3="copia e incolla, font GDOS.",
     ab_pty="Le shell usano pseudo-terminali.",
     ab_pipe="Le shell usano semplici pipe.",
     ab_copy="Copyright (c) 2026 Francis C Bullen",
     al_hex6="[1][ Ogni colore ha sei cifre | esadecimali RRGGBB, | p.es. 1E1E2E. ][ OK ]",
-    theme="Tema di colori...",
-    th_title="MSTerm - tema di colori",
-    th_n0="Sistema",
-    th_n1="Carta",
-    th_n2="Solarized",
-    th_n3="Mezzanotte",
-    th_n4="Ambra",
-    th_n5="Fosforo",
-    th_n6="Oceano",
-    th_n7="Personale",
-    th_lbg="Sfondo:",
-    th_lfg="Testo:",
-    th_lcur="Cursore:",
-    th_note="Colori come RRGGBB (esad.); scrivere sceglie Personale.",
-    th_note2="Per le finestre MSH; ASH tiene i colori MeagRE.",
     apply="Applica",
     close="Chiudi",
     al_fontopen="[1][ Impossibile aprire il | file del font. ][ OK ]",
@@ -346,13 +304,16 @@ IT = dict(
     al_clip="[3][ Impossibile scrivere gli | appunti (SCRAP.TXT). ][ OK ]",
     al_ownshell="[1][ Scelta un'altra shell ma | nessun programma indicato: | intanto si usa MSH. ][ OK ]",
     al_inf="[3][ Impossibile scrivere | MSTERM.INF. ][ OK ]",
-    al_restart="[2][ Le nuove impostazioni | valgono per le shell avviate | da ora. Riavviare la shell | di questa scheda? ][Riavvia|Dopo]",
     al_nogdos="[1][ Nessun GDOS caricato. | Installare NVDI, SpeedoGDOS, | FSMGDOS o AMCGDOS per | altri font. ][ OK ]",
     al_nofonts="[1][ GDOS non offre alcun font. | Controllare ASSIGN.SYS o | la cartella dei font. ][ OK ]",
     al_quit="[2][ Uscire da MSTerm e | chiudere tutte le shell? ][Esci|Annulla]",
     al_closewin="[2][ Chiudere questa finestra e | tutte le shell delle sue | schede? ][Chiudi|Annulla]",
     al_nomem="[3][ MSTerm: memoria | insufficiente. ][ Esci ]",
     al_lowres="[3][ MSTerm richiede uno | schermo largo almeno | 640 punti. ][ Esci ]",
+    al_sesread="[3][ Impossibile leggere | il file di sessione. ][ OK ]",
+    al_seswrite="[3][ Impossibile scrivere | il file di sessione. ][ OK ]",
+    tm_sesopen="Apri una sessione MSTerm",
+    tm_sessave="Salva finestre e schede",
     tm_startdir="[impossibile passare alla cartella iniziale %s]",
     tm_nopty="[nessun pseudo-tty: pipe, modifica della riga locale]",
     tm_restarted="[shell riavviata]",
@@ -361,51 +322,38 @@ IT = dict(
 )
 
 ES = dict(
-    t_desk=" MSTerm ", t_file=" Archivo ", t_edit=" Edición ", t_view=" Ver ",
-    about="Acerca de MSTerm...",
-    newwin="Nueva ventana", newtab="Nueva pestaña", closetab="Cerrar pestaña",
+    t_desk=" MShell ", t_file=" Archivo ", t_edit=" Edición ", t_view=" Ver ",
+    about="Acerca de MultiShell...",
+    newwin="Nueva ventana", newtab="Nueva pestaña", newpick="Nuevo shell...", closetab="Cerrar pestaña", splittab="Pestaña a ventana", opensess="Abrir sesión...", savesess="Guardar sesión...",
     env="Entorno...", restart="Reiniciar el shell", clear="Borrar el historial",
     quit="Salir",
     copy="Copiar", paste="Pegar", selall="Seleccionar todo",
     fsys="Fuente del sistema", fsys8="Fuente sistema 8x8", f6x8="Fuente 6x8",
     fgdos="Fuente GDOS...", ffile="Fuente MeagRE...",
-    inverse="Invertir colores", mcol="Colores MeagRE", medit="Ajustar colores MeagRE...",
+    inverse="Invertir colores", mcol="Colores del shell", medit="Colores propios...",
     nexttab="Pestaña siguiente", prevtab="Pestaña anterior",
     env_title="MSTerm - entorno del shell",
     lab_shell="Programa:", lab_start="Iniciar en", lab_extra="Extra:",
-    shell="Shell:", sh_msh="MSH (MiNT)", sh_ash="ASH (MeagRE)", sh_own="Otro",
+    ashunix="Comandos Unix (ls, grep ...) en ASH, VSH, CP/M, DOS",
+    lab_font="Fuente:", fn_sys="Sistema",
+    shell="Shell:", sh_msh="MSH", sh_ash="ASH", sh_vsh="VSH", sh_cpm="CP/M", sh_dos="DOS", sh_own="Otro",
     env_note="Otro: cualquier programa, se inicia al elegirlo. Extra: NOMBRE=valor ...",
     ok="OK", save="Guardar", cancel="Cancelar",
-    col_title="MSTerm - colores MeagRE",
-    col_note="Valores MeagRE $RGB, 0-F por canal",
+    col_shell="Shell:", col_r="R", col_g="V", col_b="A", col_amber="Ambar", col_std="Estándar", col_paper="Papel", col_midnight="Medianoche", col_phosphor="Fósforo", col_ocean="Océano",
+    col_title="MSTerm - colores",
     col_bg="Fondo:", col_text="Texto:", col_cur="Cursor:",
     font_title="MSTerm - fuente de la consola (GDOS)",
     font_font="Fuente:", font_size="Tamaño:",
     font_note="Para una consola, mejor una fuente de ancho fijo.",
     pt="%d pt", fixed="ancho fijo", prop="proporcional", fontof="(fuente %d de %d)",
-    ab_title="MSTerm",
-    ab_line1="Consola GEM para MiNT y MagiC",
+    ab_title="MultiShell", ab_ver="Versión %s",
+    ab_line1="Shells y consola GEM para MiNT y MagiC",
     ab_line2="Ventanas, pestañas, VT52, historial,",
     ab_line3="copiar y pegar, fuentes GDOS.",
     ab_pty="Los shells usan pseudoterminales.",
     ab_pipe="Los shells usan pipes simples.",
     ab_copy="Copyright (c) 2026 Francis C Bullen",
     al_hex6="[1][ Cada color son seis cifras | hexadecimales RRGGBB, | p.ej. 1E1E2E. ][ OK ]",
-    theme="Tema de colores...",
-    th_title="MSTerm - tema de colores",
-    th_n0="Sistema",
-    th_n1="Papel",
-    th_n2="Solarized",
-    th_n3="Medianoche",
-    th_n4="Ambar",
-    th_n5="Fósforo",
-    th_n6="Océano",
-    th_n7="Propio",
-    th_lbg="Fondo:",
-    th_lfg="Texto:",
-    th_lcur="Cursor:",
-    th_note="Colores en RRGGBB (hex); al escribir se elige Propio.",
-    th_note2="Para ventanas MSH; ASH mantiene los colores MeagRE.",
     apply="Aplicar",
     close="Cerrar",
     al_fontopen="[1][ No se puede abrir el | archivo de la fuente. ][ OK ]",
@@ -419,13 +367,16 @@ ES = dict(
     al_clip="[3][ No se puede escribir el | portapapeles (SCRAP.TXT). ][ OK ]",
     al_ownshell="[1][ Se eligió otro shell pero | no hay programa indicado: | mientras tanto se usa MSH. ][ OK ]",
     al_inf="[3][ No se puede escribir | MSTERM.INF. ][ OK ]",
-    al_restart="[2][ Los nuevos ajustes valen | para los shells iniciados | desde ahora. ¿Reiniciar el | shell de esta pestaña? ][Reiniciar|Luego]",
     al_nogdos="[1][ No hay ningún GDOS. | Instale NVDI, SpeedoGDOS, | FSMGDOS o AMCGDOS para | usar otras fuentes. ][ OK ]",
     al_nofonts="[1][ GDOS no ofrece fuentes. | Revise ASSIGN.SYS o la | carpeta de fuentes. ][ OK ]",
     al_quit="[2][ ¿Salir de MSTerm y cerrar | todos los shells? ][Salir|Cancelar]",
     al_closewin="[2][ ¿Cerrar esta ventana y | todos los shells de sus | pestañas? ][Cerrar|Cancelar]",
     al_nomem="[3][ MSTerm: no hay memoria | suficiente. ][ Salir ]",
     al_lowres="[3][ MSTerm necesita una | pantalla de al menos | 640 puntos de ancho. ][ Salir ]",
+    al_sesread="[3][ No se puede leer | el archivo de sesión. ][ OK ]",
+    al_seswrite="[3][ No se puede escribir | el archivo de sesión. ][ OK ]",
+    tm_sesopen="Abrir una sesión de MSTerm",
+    tm_sessave="Guardar ventanas y pestañas",
     tm_startdir="[no se puede ir a la carpeta inicial %s]",
     tm_nopty="[sin pseudo-tty: pipes, edición de línea local]",
     tm_restarted="[shell reiniciado]",
@@ -433,15 +384,25 @@ ES = dict(
     tm_cantstart="No se puede iniciar %s (error %ld)",
 )
 
+# MShell's version, from src/version.h (shown in the About box)
+VERSION = re.search(r'MSHELL_VERSION\s+"([^"]+)"',
+                    open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "src", "version.h")).read()).group(1)
+
 LANGS = [("", EN), ("DE", DE), ("FR", FR), ("IT", IT), ("ES", ES)]
 
 # free strings, in this order (alerts first, then texts used at run time)
 FREE = ["al_fontopen", "al_fontbad", "al_needcol", "al_hex", "al_maxtabs", "al_nomemsh",
-        "al_nowin", "al_aeswin", "al_clip", "al_ownshell", "al_inf", "al_restart",
+        "al_nowin", "al_aeswin", "al_clip", "al_ownshell", "al_inf",
         "al_nogdos", "al_nofonts", "al_quit", "al_closewin", "al_nomem", "al_lowres",
-        "al_hex6",
+        "al_hex6", "al_sesread", "al_seswrite",
         "tm_startdir", "tm_nopty", "tm_restarted", "tm_finished", "tm_cantstart",
-        "pt", "fixed", "prop", "fontof", "ab_pty", "ab_pipe"]
+        "pt", "fixed", "prop", "fontof", "ab_pty", "ab_pipe", "tm_sesopen", "tm_sessave",
+        "pp_tab", "pp_win"]
+
+# the New shell... popup's headings: the menu's own words
+for _code, _L in LANGS:
+    _L.setdefault("pp_tab", _L["newtab"])
+    _L.setdefault("pp_win", _L["newwin"])
 
 # printf conversions each free string must keep, in order
 FORMATS = {"tm_startdir": ["%s"], "tm_cantstart": ["%s", "%ld"], "pt": ["%d"],
@@ -468,7 +429,11 @@ def menu_tree(L, problems):
         ("t_desk", "D_DESK", [("about", "", "I_ABOUT"), (None, "", "I_DSEP")]
          + [("acc%d" % i, "", "I_ACC%d" % i) for i in range(1, 7)]),
         ("t_file", "D_FILE", [("newwin", ALT + "N", "I_NEWWIN"), ("newtab", ALT + "T", "I_NEWTAB"),
-                              ("closetab", ALT + "W", "I_CLOSETAB"), (None, "", "I_FSEP0"),
+                              ("newpick", ALT + "M", "I_NEWPICK"),
+                              ("closetab", ALT + "W", "I_CLOSETAB"),
+                              ("splittab", ALT + "D", "I_SPLITTAB"), (None, "", "I_FSEP0"),
+                              ("opensess", ALT + "O", "I_OPENSESS"), ("savesess", ALT + "S", "I_SAVESESS"),
+                              (None, "", "I_FSEP2"),
                               ("env", ALT + "E", "I_ENV"), ("restart", ALT + "R", "I_RESTART"),
                               (None, "", "I_FSEP1"), ("clear", ALT + "K", "I_CLEAR"),
                               (None, "", "I_FSEP"), ("quit", ALT + "Q", "I_QUIT")]),
@@ -478,7 +443,7 @@ def menu_tree(L, problems):
                               ("f6x8", ALT + "3", "I_F6X8"), ("fgdos", ALT + "G", "I_FGDOS"),
                               ("ffile", ALT + "4", "I_FFILE"), (None, "", "I_VSEP"),
                               ("inverse", ALT + "I", "I_INVERSE"), ("mcol", ALT + "P", "I_MEAGRECOL"),
-                              ("medit", "", "I_MEAGREEDIT"), ("theme", ALT + "H", "I_THEME"),
+                              ("medit", "", "I_MEAGREEDIT"),
                               (None, "", "I_VSEP2"),
                               ("nexttab", "^Tab", "I_NEXTTAB"),
                               ("prevtab", "^" + SHIFT + "Tab", "I_PREVTAB")]),
@@ -571,36 +536,81 @@ def env_tree(L):
                        ted=ted("", "_" * SLEN, "X" * SLEN, txtlen=SLEN + 1)))
     for i, lab in enumerate(labels):
         kids.append(Ob("DL_L%d" % i, G_STRING, 2, 3 + i, len(lab), 1, text=lab))
+    # six shells: too many for one row beside the label on a 640-pixel
+    # screen, so each label has its own line with the buttons below it
     y = len(labels) + 4
     kids.append(Ob("DL_PLABEL", G_STRING, 2, y, len(L["shell"]), 1, text=L["shell"]))
-    x = 4 + len(L["shell"])
-    for name, key in (("DL_PMINT", "sh_msh"), ("DL_PMEAGRE", "sh_ash"), ("DL_POWN", "sh_own")):
-        b = button(name, L[key], x, y, flags=SELECTABLE | RBUTTON, look=FL3DIND)
+    shells = (("DL_PMINT", "sh_msh"), ("DL_PMEAGRE", "sh_ash"), ("DL_PVMS", "sh_vsh"), ("DL_PCPM", "sh_cpm"),
+              ("DL_PDOS", "sh_dos"), ("DL_POWN", "sh_own"))
+    fonts = (("DL_FSYS", L["fn_sys"]), ("DL_FSYS8", "8x8"), ("DL_F6X8", "6x8"))
+    # one width for the shell and font buttons, so the two rows line up
+    bw = max([len(L[k]) for _, k in shells] + [len(t) for _, t in fonts]) + 3
+    x0 = 4
+    assert x0 + len(shells) * (bw + 2) - 2 <= w - 2, "env dialog: shell buttons too wide"
+    x = x0
+    for name, key in shells:
+        # touch-exit: a click shows that shell's settings in the dialog
+        b = button(name, L[key], x, y + 1, w=bw, flags=SELECTABLE | RBUTTON | TOUCHEXIT, look=FL3DIND)
         kids.append(b)
-        x += b.w + 2
-    kids.append(Ob("DL_NOTE", G_STRING, 2, y + 2, len(L["env_note"]), 1, text=L["env_note"]))
+        x += bw + 2
+    # the console font: its own radio group (a box of its own, so it
+    # doesn't share the shell buttons' group)
+    y2 = y + 3
+    kids.append(Ob("DL_FLABEL", G_STRING, 2, y2, len(L["lab_font"]), 1, text=L["lab_font"]))
+    fk, fx = [], 0
+    for name, text in fonts:
+        b = button(name, text, fx, 0, w=bw, flags=SELECTABLE | RBUTTON, look=FL3DIND)
+        fk.append(b)
+        fx += bw + 2
+    kids.append(Ob("DL_FONTS", G_IBOX, x0, y2 + 1, fx - 2, 1, kids=fk))
+    y2 += 1
+    # ASH: also the Unix commands on its path (off: only as UNIX:ls ...)
+    y3 = y2 + 2
+    kids.append(button("DL_ASHUNIX", L["ashunix"], x0, y3, flags=SELECTABLE, look=FL3DIND))
+    kids.append(Ob("DL_NOTE", G_STRING, 2, y3 + 2, len(L["env_note"]), 1, text=L["env_note"]))
     kids += right_buttons([("DL_OK", L["ok"], SELECTABLE | DEFAULT | EXIT),
                            ("DL_SAVE", L["save"], SELECTABLE | EXIT),
-                           ("DL_CANCEL", L["cancel"], SELECTABLE | EXIT)], w - 2, y + 4)
-    return dialog("DL_BOX", w, y + 6, kids)
+                           ("DL_CANCEL", L["cancel"], SELECTABLE | EXIT)], w - 2, y3 + 4)
+    return dialog("DL_BOX", w, y3 + 6, kids)
 
 
 def colour_tree(L):
+    """the colours of a shell: red, green and blue sliders (0-15) for the
+    background, the text and the cursor, and a few ready-made sets"""
     labs = [L["col_bg"], L["col_text"], L["col_cur"]]
-    lw = max(len(a) for a in labs) + 1
-    w = max(44, len(L["col_title"]) + 4, len(L["col_note"]) + 4)
+    lw = max(len(a) for a in labs + [L["col_shell"]]) + 1
+    TW = 12                                   # a slider's track, in characters
+    x0 = 2 + lw + 1
+    w = max(x0 + 3 * (TW + 5) + 1, len(L["col_title"]) + 4)
     kids = [Ob("CD_TITLE", G_STRING, 2, 1, len(L["col_title"]), 1, text=L["col_title"]),
-            Ob("CD_NOTE", G_STRING, 2, 2, len(L["col_note"]), 1, text=L["col_note"])]
-    for i, name in enumerate(("CD_BG", "CD_TEXT", "CD_CUR")):
-        kids.append(Ob(name, G_FTEXT, 4 + lw, 4 + i, 4, 1, flags=EDITABLE,
-                       ted=ted("", "$___", "XXX", txtlen=4)))
-    for i, (name, lab) in enumerate(zip(("CD_LBG", "CD_LTEXT", "CD_LCUR"), labs)):
-        kids.append(Ob(name, G_STRING, 4, 4 + i, len(lab), 1, text=lab))
-    kids.append(button("CD_WB13", "Workbench 1.3", 4, 8, 17))
-    kids.append(button("CD_WB20", "Workbench 2.0", 23, 8, 17))
+            Ob("CD_LSHELL", G_STRING, 2, 2, len(L["col_shell"]), 1, text=L["col_shell"]),
+            Ob("CD_SHELL", G_STRING, x0, 2, 12, 1, text="MSH" + " " * 9)]
+    for j, g in enumerate((L["col_r"], L["col_g"], L["col_b"])):
+        kids.append(Ob("CD_H%d" % j, G_STRING, x0 + j * (TW + 5) + TW // 2, 4, len(g), 1, text=g))
+    for i, lab in enumerate(labs):
+        y = 5 + 2 * i
+        kids.append(Ob("CD_L%d" % i, G_STRING, 2, y, len(lab), 1, text=lab))
+        for j in range(3):
+            x = x0 + j * (TW + 5)
+            knob = Ob("CD_K%d%d" % (i, j), G_BOX, 0, 0, 1, 1, flags=TOUCHEXIT, spec=0x00011171)
+            kids.append(Ob("CD_T%d%d" % (i, j), G_BOX, x, y, TW, 1, flags=TOUCHEXIT, spec=0x00011111, kids=[knob]))
+            kids.append(Ob("CD_V%d%d" % (i, j), G_STRING, x + TW + 1, y, 2, 1, text="15"))
+    # ready-made sets, in two rows; Standard is the shell's own
+    rows = [(("CD_STD", L["col_std"]), ("CD_WB13", "WB 1.3"), ("CD_WB20", "WB 2.0"),
+             ("CD_VMS", "VMS"), ("CD_AMBER", L["col_amber"])),
+            (("CD_PAPER", L["col_paper"]), ("CD_SOLAR", "Solarized"), ("CD_MIDNIGHT", L["col_midnight"]),
+             ("CD_PHOSPHOR", L["col_phosphor"]), ("CD_OCEAN", L["col_ocean"]))]
+    # a grid of buttons of one width, 2 apart, the rows a line apart (3D
+    # buttons are drawn a little outside their cells)
+    bw = max(len(t) for row in rows for _, t in row) + 2
+    w = max(w, 2 + 5 * bw + 4 * 2 + 2)
+    x0 = (w - (5 * bw + 4 * 2)) // 2
+    for r, row in enumerate(rows):
+        for c, (name, text) in enumerate(row):
+            kids.append(button(name, text, x0 + c * (bw + 2), 11 + 3 * r, w=bw))
     kids += right_buttons([("CD_OK", L["ok"], SELECTABLE | DEFAULT | EXIT),
-                           ("CD_CANCEL", L["cancel"], SELECTABLE | EXIT)], w - 2, 11)
-    return dialog("CD_BOX", w, 13, kids)
+                           ("CD_CANCEL", L["cancel"], SELECTABLE | EXIT)], w - 2, 17)
+    return dialog("CD_BOX", w, 19, kids)
 
 
 def font_tree(L):
@@ -631,49 +641,23 @@ def about_tree(L):
         return Ob(name, G_TEXT, 1, y, w - 2, 1,
                   ted=ted(text, "", "", font=font, just=2, color=0x1100))
     kids = [centred("AB_TITLE", L["ab_title"], 1),
-            centred("AB_LINE1", L["ab_line1"], 3),
-            centred("AB_LINE2", L["ab_line2"], 5),
-            centred("AB_LINE3", L["ab_line3"], 6),
-            centred("AB_MODE", " " * max(len(L["ab_pty"]), len(L["ab_pipe"])), 8),
-            centred("AB_COPY", L["ab_copy"], 10)]
+            centred("AB_VERSION", L["ab_ver"] % VERSION, 2, font=5),
+            centred("AB_LINE1", L["ab_line1"], 4),
+            centred("AB_LINE2", L["ab_line2"], 6),
+            centred("AB_LINE3", L["ab_line3"], 7),
+            centred("AB_MODE", " " * max(len(L["ab_pty"]), len(L["ab_pipe"])), 9),
+            centred("AB_COPY", L["ab_copy"], 11)]
     kids[0].state = 0
-    b = button("AB_OK", L["ok"], 0, 12, flags=SELECTABLE | DEFAULT | EXIT)
+    b = button("AB_OK", L["ok"], 0, 13, flags=SELECTABLE | DEFAULT | EXIT)
     b.x = (w - b.w) // 2
     kids.append(b)
-    return dialog("AB_BOX", w, 14, kids)
-
-
-def theme_tree(L):
-    names = [L["th_n%d" % i] for i in range(8)]
-    bw = max(len(n) for n in names) + 4
-    labs = [L["th_lbg"], L["th_lfg"], L["th_lcur"]]
-    lw = max(len(a) for a in labs) + 1
-    pw = 28                                   # the preview
-    w = max(2 + 2 * bw + 2 + 2 + pw + 2, len(L["th_note"]) + 4, len(L["th_note2"]) + 4,
-            len(L["th_title"]) + 4)
-    kids = [Ob("TH_TITLE", G_STRING, 2, 1, len(L["th_title"]), 1, text=L["th_title"])]
-    for i, n in enumerate(names):
-        kids.append(button("TH_T%d" % i, n, 2 + (i // 4) * (bw + 2), 3 + 2 * (i % 4), bw,
-                           flags=SELECTABLE | RBUTTON, look=FL3DIND))
-    for i, name in enumerate(("TH_BG", "TH_FG", "TH_CUR")):
-        kids.append(Ob(name, G_FTEXT, 2 + lw + 1, 11 + i, 7, 1, flags=EDITABLE,
-                       ted=ted("", "#______", "XXXXXX", txtlen=7)))
-    for i, (name, lab) in enumerate(zip(("TH_LBG", "TH_LFG", "TH_LCUR"), labs)):
-        kids.append(Ob(name, G_STRING, 2, 11 + i, len(lab), 1, text=lab))
-    kids.append(Ob("TH_PREVIEW", G_BOX, w - pw - 2, 3, pw, 11, spec=0x00FF1101))
-    kids.append(Ob("TH_NOTE", G_STRING, 2, 15, len(L["th_note"]), 1, text=L["th_note"]))
-    kids.append(Ob("TH_NOTE2", G_STRING, 2, 16, len(L["th_note2"]), 1, text=L["th_note2"]))
-    kids += right_buttons([("TH_APPLY", L["apply"], SELECTABLE | DEFAULT | EXIT),
-                           ("TH_SAVE", L["save"], SELECTABLE | EXIT),
-                           ("TH_CLOSE", L["close"], SELECTABLE | EXIT)], w - 2, 18)
-    return dialog("TH_BOX", w, 20, kids)
+    return dialog("AB_BOX", w, 15, kids)
 
 
 TREES = [("TR_MENU", menu_tree), ("TR_ENV", env_tree), ("TR_COLOUR", colour_tree),
-         ("TR_FONT", font_tree), ("TR_ABOUT", about_tree), ("TR_THEME", theme_tree)]
+         ("TR_FONT", font_tree), ("TR_ABOUT", about_tree)]
 
 
-# ---------------------------------------------------------------- checks
 def check_alert(key, s, problems):
     try:
         assert s[0] == "[" and s[2:4] == "][" and s.endswith("]")
