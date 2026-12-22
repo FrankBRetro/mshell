@@ -1,6 +1,6 @@
 ============================================================================
                       MSHELL MSH - The bash-like shell
-                  MShell 2.0 for MiNT, MultiTOS and MagiC
+                 MShell 2.0.1 for MiNT, MultiTOS and MagiC
              Copyright (c) 2026 Francis C Bullen - MIT License
 ============================================================================
 
@@ -604,6 +604,7 @@ APPENDIX A: THE UNIX COMMANDS
   chmod     change file access permissions
   cp        copy files and directories
   cut       print selected parts of lines
+  date      show or set the date and time
   df        report free disk space
   du        estimate disk space used by files and directories
   echo      print a line of text
