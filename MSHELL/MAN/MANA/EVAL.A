@@ -1,4 +1,4 @@
-.TH EVAL A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH EVAL A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 Eval \- integer arithmetic
 .SH TEMPLATE

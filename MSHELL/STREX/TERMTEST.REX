@@ -346,6 +346,88 @@ if datatype(r, 'W') then do
   call check count_tabs(r) >= before + 11, 'TABS lists all the new tabs', count_tabs(r)
 end
 
+/* --- ASH: the AmigaDOS console's pause --------------------------------- */
+/* typing while a command runs holds its output back; Backspace or Ctrl-X
+ * lets it go on, Return too (the line runs next); Ctrl-C breaks, Ctrl-D
+ * stops the script after its command */
+'NEWTAB SHELL ash'; r = result
+call check rc = 0 & datatype(r, 'W'), 'NEWTAB SHELL ash for the pause', r
+if datatype(r, 'W') then do
+  a = r; mine = mine a
+  call at_prompt a
+  'RUN' a 'Echo >T:ttp1 "Wait 3"'
+  'RUN' a 'Echo >>T:ttp1 "Echo TT_HELD_OUT"'
+  'RUN' a 'Echo >T:ttp2 "Wait 3"'
+  'RUN' a 'Echo >>T:ttp2 "Echo TT_D_NOT"'
+  'RUN' a 'Echo >T:ttp3 "Execute T:ttp2"'
+  'RUN' a 'Echo >>T:ttp3 "Echo TT_D_OUTER"'
+  'CLEAR' a
+
+  call start_script a, 'T:ttp1'
+  'SEND' a 'x'
+  call delay 200                       /* the script ends meanwhile */
+  'GETTEXT' a 'LINES 6'; r = result
+  call check \has_line(r, 'TT_HELD_OUT'), 'ASH: a key holds the output back', r
+  'STATUS' a; r = result
+  call check r = 'busy', 'ASH: the prompt waits too', r
+  'SENDKEY' a 'BACKSPACE'
+  call check wait_line(a, 'TT_HELD_OUT'), 'ASH: Backspace lets the output go on'
+  call check at_prompt(a), 'ASH: and the prompt comes back'
+
+  'CLEAR' a
+  call start_script a, 'T:ttp1'
+  'SEND' a 'abc'
+  call delay 100
+  'SENDKEY' a '^X'
+  call check wait_line(a, 'TT_HELD_OUT'), 'ASH: Ctrl-X lets it go on'
+  call at_prompt a
+  'GETTEXT' a 'LINES 6'; r = result
+  call check pos('abc', r) = 0, 'ASH: Ctrl-X threw the typed line away', r
+
+  'CLEAR' a
+  call start_script a, 'T:ttp1'
+  'SEND' a 'Echo TT_TYPED_AHEAD'
+  'SENDKEY' a 'RETURN'
+  call check wait_line(a, 'TT_HELD_OUT'), 'ASH: Return lets it go on'
+  call check wait_line(a, 'TT_TYPED_AHEAD'), 'ASH: and the typed line runs next'
+
+  call at_prompt a
+  'CLEAR' a
+  call start_script a, 'T:ttp1'
+  'SEND' a 'x'
+  'SENDKEY' a '^C'
+  call check at_prompt(a), 'ASH: Ctrl-C while held: back at the prompt'
+  'GETTEXT' a 'LINES 6'; r = result
+  call check has_line(r, '***Break') & \has_line(r, 'TT_HELD_OUT'), 'ASH: Ctrl-C broke the script', r
+
+  'CLEAR' a
+  call start_script a, 'T:ttp3'
+  'SENDKEY' a '^D'
+  call check wait_line(a, 'TT_D_OUTER'), 'ASH: Ctrl-D: the outer script goes on'
+  call at_prompt a
+  'GETTEXT' a 'LINES 6'; r = result
+  call check \has_line(r, 'TT_D_NOT'), 'ASH: Ctrl-D stopped the inner script after its command', r
+
+  'RUN' a 'Delete T:ttp1 T:ttp2 T:ttp3 QUIET'
+
+  /* NewShell opens a window, as on the Amiga; NewShell TAB a tab */
+  'TABS'; was = result
+  'RUN' a 'NewShell "CON:40/40/420/160/TT Window"'
+  call delay 50
+  'TABS'; r = result
+  n = new_tab(was, r)
+  call check n <> '' & window_of(r, n) <> window_of(r, a) & shell_of(r, n) = 'ASH',,
+    'ASH: NewShell opens an ASH in a window of its own', r
+  if n <> '' then do; mine = mine n; call at_prompt n; end
+  'TABS'; was = result
+  'RUN' a 'NewShell TAB'
+  call delay 50
+  'TABS'; r = result
+  n = new_tab(was, r)
+  call check n <> '' & window_of(r, n) = window_of(r, a), 'ASH: NewShell TAB opens a tab in its window', r
+  if n <> '' then do; mine = mine n; call at_prompt n; end
+end
+
 /* --- a shell that ends ------------------------------------------------ */
 'NEWTAB SHELL msh'; r = result
 if datatype(r, 'W') then do
@@ -411,6 +493,28 @@ shell_of_tab: procedure
   parse arg tab
   'TABS'
   return shell_of(result, tab)
+
+/* ASH: start a script and give it a moment to get going */
+start_script: procedure
+  parse arg tab, script
+  'SEND' tab 'Execute' script
+  'SENDKEY' tab 'RETURN'
+  call delay 25
+  return 0
+
+/* the first tab in the TABS list now that wasn't in was */
+new_tab: procedure
+  parse arg was, now
+  old = ''
+  do while was <> ''
+    parse var was entry ';' was
+    old = old word(entry, 1)
+  end
+  do while now <> ''
+    parse var now entry ';' now
+    if wordpos(word(entry, 1), old) = 0 then return word(entry, 1)
+  end
+  return ''
 
 /* the shell's prompt, within 15 seconds */
 at_prompt: procedure

@@ -69,8 +69,10 @@ When a tab's program ends, press a key to close the tab or \fBAlt\-R\fR to
 start a new shell in it.  Closing the last tab closes the window, and
 closing the last window quits MSTerm.
 .PP
-A shell can ask for a new tab: the MeagREDOS commands \fBNewShell\fR and
-\fBNewCLI\fR do (they send \fBESC ] 777 ; newtab BEL\fR).
+A shell can ask for a new window or a new tab: the MeagREDOS commands
+\fBNewShell\fR and \fBNewCLI\fR open a window, as on the Amiga
+(\fBESC ] 777 ; newwin ; \fIx/y/w/h/title\fB BEL\fR, all parts optional),
+and with \fBTAB\fR a tab (\fBESC ] 777 ; newtab BEL\fR).
 .SH SELECTING, COPYING AND PASTING
 .TP 18
 .B Drag

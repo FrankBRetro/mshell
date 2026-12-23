@@ -1,6 +1,6 @@
 ============================================================================
                  MSHELL UNIX - The Unix commands of MSHELL
-                 MShell 2.0.1 for MiNT, MultiTOS and MagiC
+                 MShell 2.1.1 for MiNT, MultiTOS and MagiC
              Copyright (c) 2026 Francis C Bullen - MIT License
 ============================================================================
 

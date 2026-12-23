@@ -1,4 +1,4 @@
-.TH CUT A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH CUT A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 Cut \- cut characters or words from a string
 .SH TEMPLATE

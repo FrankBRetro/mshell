@@ -1,4 +1,4 @@
-.TH UNZIP A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH UNZIP A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 UnZip \- list, test or unpack a zip archive (UNIX:unzip)
 .SH TEMPLATE

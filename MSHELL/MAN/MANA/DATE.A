@@ -1,4 +1,4 @@
-.TH DATE A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH DATE A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 Date \- show or set the date and time
 .SH TEMPLATE

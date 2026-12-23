@@ -1,4 +1,4 @@
-.TH STACK A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH STACK A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 Stack \- show or set the stack size
 .SH TEMPLATE

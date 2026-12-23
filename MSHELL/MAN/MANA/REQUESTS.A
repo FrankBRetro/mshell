@@ -1,4 +1,4 @@
-.TH REQUESTSTRING A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH REQUESTSTRING A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 RequestString \- ask for a line of text
 .SH TEMPLATE

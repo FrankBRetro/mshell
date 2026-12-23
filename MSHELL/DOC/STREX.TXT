@@ -1,6 +1,6 @@
 ============================================================================
                  MSHELL STREX - Scripting MShell with STREX
-                 MShell 2.0.1 for MiNT, MultiTOS and MagiC
+                 MShell 2.1.1 for MiNT, MultiTOS and MagiC
              Copyright (c) 2026 Francis C Bullen - MIT License
 ============================================================================
 
@@ -59,7 +59,7 @@ Waiting
 Commands
 --------
 
-  VERSION       RESULT "MShell 2.0.1".
+  VERSION       RESULT "MShell 2.1.1".
   TABS          RESULT the open tabs, separated by semicolons: "tab window
                 shell folder;...".
   NEWWINDOW [SHELL s] [DIR folder] [POS x y [w h]]

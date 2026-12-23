@@ -1,4 +1,4 @@
-.TH UNSET A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH UNSET A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 UnSet \- remove a local variable
 .SH TEMPLATE

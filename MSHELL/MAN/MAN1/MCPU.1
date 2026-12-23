@@ -3,6 +3,7 @@
 mcpu \- CPU time accounting for MagiC
 .SH SYNOPSIS
 .B MCPU.PRG
+.RB [ \-q ]
 .SH DESCRIPTION
 MagiC keeps no CPU times, so without help \fBps\fR shows \fB-\fR for TIME
 and \fBtop\fR shows no %CPU.  \fBMCPU\fR stays resident and, 200 times a
@@ -11,8 +12,11 @@ nothing is (idle).  \fBps\fR and \fBtop\fR (and TaskMan) read the counts
 from its cookie; \fBtop\fR then shows each process' share of the CPU and
 an \fB[idle]\fR line.
 .PP
-Put \fBMCPU.PRG\fR in the AUTO folder, or start it at any time; a second
-start only says that it is already installed.  Under MiNT it is not
+MultiShell starts it (quietly, with \fB\-q\fR) when it starts under
+MagiC and finds it isn't installed yet, so with \fBMCPU.PRG\fR next to
+\fBMSHELL.PRG\fR nothing else is needed.  It can also go in the AUTO
+folder, to count from boot, or be started at any time; a second start
+only says that it is already installed.  Under MiNT it is not
 needed (the kernel counts CPU time) and does nothing.
 .SH HOW IT WORKS
 It hooks the Timer C interrupt (XBRA id \fBMCPU\fR).  The running process

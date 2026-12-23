@@ -1,4 +1,4 @@
-.TH WHICH A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH WHICH A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 Which \- where a command comes from
 .SH TEMPLATE

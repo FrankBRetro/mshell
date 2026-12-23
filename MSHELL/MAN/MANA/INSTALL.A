@@ -1,4 +1,4 @@
-.TH INSTALL A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH INSTALL A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 Install \- check or switch off floppy boot code
 .SH TEMPLATE

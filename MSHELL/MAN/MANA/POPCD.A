@@ -1,4 +1,4 @@
-.TH POPCD A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH POPCD A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 PopCD \- back to the directory saved by PUSHCD
 .SH TEMPLATE

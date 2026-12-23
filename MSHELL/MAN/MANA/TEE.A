@@ -1,4 +1,4 @@
-.TH TEE A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH TEE A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 Tee \- copy input to output and files
 .SH TEMPLATE

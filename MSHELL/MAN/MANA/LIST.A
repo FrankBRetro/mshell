@@ -1,4 +1,4 @@
-.TH LIST A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH LIST A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 List \- list files with details
 .SH TEMPLATE

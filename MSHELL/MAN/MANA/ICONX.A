@@ -1,4 +1,4 @@
-.TH ICONX A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH ICONX A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 IconX \- run a script
 .SH TEMPLATE

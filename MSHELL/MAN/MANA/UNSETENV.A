@@ -1,4 +1,4 @@
-.TH UNSETENV A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH UNSETENV A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 UnSetEnv \- remove a global variable
 .SH TEMPLATE
