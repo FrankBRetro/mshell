@@ -1,4 +1,4 @@
-.TH MAKEDIR A "December 2026" "ash 2.1.1" "MeagREDOS commands"
+.TH MAKEDIR A "December 2026" "ash 2.1.2" "MeagREDOS commands"
 .SH NAME
 MakeDir \- make directories
 .SH TEMPLATE

@@ -1,4 +1,4 @@
-.TH GETENV A "December 2026" "ash 2.1.1" "MeagREDOS commands"
+.TH GETENV A "December 2026" "ash 2.1.2" "MeagREDOS commands"
 .SH NAME
 GetEnv \- show a global variable
 .SH TEMPLATE
