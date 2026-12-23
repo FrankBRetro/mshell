@@ -113,24 +113,29 @@ static long install(void)            /* supervisor */
 	return 0;
 }
 
-int main(void)
+/* -q (as MultiShell starts it): no messages, the GEM screen is in use */
+static int quiet;
+#define say(...) (quiet ? 0 : printf(__VA_ARGS__))
+
+int main(int argc, char **argv)
 {
 	long kernel, r;
+	quiet = argc > 1 && !strcmp(argv[1], "-q");
 
 	cookie_val = 0x4D616758L;                        /* 'MagX' */
 	if (!Supexec(find_cookie)) {
-		printf("MCPU: only needed under MagiC (MiNT counts CPU time itself).\n");
+		say("MCPU: only needed under MagiC (MiNT counts CPU time itself).\n");
 		return 0;
 	}
 	cookie_val = MCPU_COOKIE;
 	if (Supexec(find_cookie)) {
-		printf("MCPU: already installed.\n");
+		say("MCPU: already installed.\n");
 		return 0;
 	}
 	kernel = Dcntl(0x0100, 0L, 0L);                  /* KER_GETINFO */
 	if (kernel <= 0) kernel = Dcntl(0x6d00, 0L, 0L); /* MX_KER_GETINFO */
 	if (kernel <= 0 || (kernel & 1)) {
-		printf("MCPU: this MagiC has no kernel information (KER_GETINFO).\n");
+		say("MCPU: this MagiC has no kernel information (KER_GETINFO).\n");
 		return 1;
 	}
 	memset(&mcpu, 0, sizeof mcpu);
@@ -142,10 +147,10 @@ int main(void)
 	mcpu.act_appl = *(long **)(kernel + 18);         /* MX_KERNEL.act_appl */
 	r = Supexec(install);
 	if (r < 0) {
-		printf(r == -2 ? "MCPU: the cookie jar is full.\n" : "MCPU: no cookie jar.\n");
+		say(r == -2 ? "MCPU: the cookie jar is full.\n" : "MCPU: no cookie jar.\n");
 		return 1;
 	}
-	printf("MCPU %d.%d installed: CPU times for ps, top and TaskMan.\n",
+	say("MCPU %d.%d installed: CPU times for ps, top and TaskMan.\n",
 	       MCPU_VERSION >> 8, MCPU_VERSION & 0xff);
 	fflush(stdout);
 	Ptermres(_PgmSize, 0);

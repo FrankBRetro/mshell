@@ -40,7 +40,7 @@ Copy the `MSHELL` folder to your hard disk as `C:\APPS\MSHELL`:
 C:\APPS\MSHELL\MSHELL.PRG   (MultiShell: the GEM console; was MSTERM.PRG)
 C:\APPS\MSHELL\MSTERM.INF   (settings)
 C:\APPS\MSHELL\MSTERM*.RSC  (menus and dialogs: English; DE, FR, IT, ES)
-C:\APPS\MSHELL\MCPU.PRG     (MagiC only: CPU times for ps/top; AUTO folder or start it)
+C:\APPS\MSHELL\MCPU.PRG     (MagiC only: CPU times for ps/top; MultiShell starts it)
 C:\APPS\MSHELL\MSH.TTP      (bash-like shell, next to MSHELL.PRG)
 C:\APPS\MSHELL\ASH.TTP      (MeagREDOS shell, next to MSHELL.PRG)
 C:\APPS\MSHELL\VSH.TTP      (DCL shell, next to MSHELL.PRG)
@@ -158,7 +158,8 @@ can also just `export PATH=...`.
   (`tosproc.h`). `selftest -d` logs how a program sees its handles.
   MagiC keeps no CPU times: `MCPU.PRG` samples the running process 200
   times a second and publishes the counts in its `MCPU` cookie for `ps`,
-  `top` and TaskMan (`src/cmds/mcpu.h`).
+  `top` and TaskMan (`src/cmds/mcpu.h`); MultiShell starts it under
+  MagiC if it isn't installed yet.
   The MagiC kernel counts a pipe down on every close of a duplicated or
   inherited handle, freeing pipes that are still in use (crashes in
   `pipe_wakeup`). MSTerm works around this for its own pipes; the kernel

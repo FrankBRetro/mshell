@@ -285,6 +285,21 @@ static int detect_magic(void)
 	cookie_id = 0x4D616758L;              /* 'MagX' */
 	return Supexec(find_cookie_super) != 0;
 }
+/* MagiC keeps no CPU times: MCPU.PRG (next to MSHELL.PRG) counts them for
+ * ps, top and TaskMan.  If it isn't there yet (from the AUTO folder),
+ * start it quietly; it stays resident. */
+static char app_dir[256];
+static void start_mcpu(void)
+{
+	char path[300];
+	static char tail[] = "\002-q";
+	cookie_id = 0x4D435055L;              /* 'MCPU' */
+	if (Supexec(find_cookie_super)) return;
+	sprintf(path, "%sMCPU.PRG", app_dir);
+	if (Fattrib(path, 0, 0) < 0) return;
+	Pexec(0, path, tail, 0L);
+}
+
 /* the shell to run: MSH.TTP (bash-like), ASH.TTP (MeagRE shell, next to
  * MSHELL.PRG) or the program in the "Own shell" setting */
 enum { SH_MSH, SH_ASH, SH_OWN, SH_VSH, SH_CPM, SH_DOS };
@@ -302,7 +317,6 @@ static int inv_val;                /* 0 off, 1 on, 2 toggle */
 enum { S_PATH, S_HOME, S_MANPATH, S_PAGER, S_SHELL, S_STARTDIR, S_EXTRA, S_COUNT };
 #define SLEN 64
 static char settings[S_COUNT][SLEN + 1];
-static char app_dir[256];
 static char inf_path[300];
 static char prog[256], prog_args[128];
 static int prog_from_cmdline;
@@ -3885,6 +3899,7 @@ int main(int argc, char **argv)
 	if (Kbshift(-1) & 3) use_pty = 0;     /* Shift held at start: safe mode */
 	on_magic = detect_magic();
 	if (on_magic) use_pty = 0;            /* MagiC: pipes, the shell edits and echoes */
+	if (on_magic) start_mcpu();           /* MagiC: CPU times for ps and top */
 
 	width = desk_w / 6;
 	if (width > MAXWIDTH) width = MAXWIDTH;
