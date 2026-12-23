@@ -1,4 +1,4 @@
-.TH RX A "December 2026" "ash 2.1.1" "MeagREDOS commands"
+.TH RX A "December 2026" "ash 2.1.2" "MeagREDOS commands"
 .SH NAME
 RX \- run a STREX (ARexx) script
 .SH TEMPLATE

@@ -1,4 +1,4 @@
-.TH SETKEYBOARD A "December 2026" "ash 2.1.1" "MeagREDOS commands"
+.TH SETKEYBOARD A "December 2026" "ash 2.1.2" "MeagREDOS commands"
 .SH NAME
 SetKeyboard \- (not available on MiNT)
 .SH TEMPLATE

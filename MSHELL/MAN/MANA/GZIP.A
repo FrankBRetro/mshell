@@ -1,4 +1,4 @@
-.TH GZIP A "December 2026" "ash 2.1.1" "MeagREDOS commands"
+.TH GZIP A "December 2026" "ash 2.1.2" "MeagREDOS commands"
 .SH NAME
 GZip \- pack files as .gz (UNIX:gzip)
 .SH TEMPLATE
