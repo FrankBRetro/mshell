@@ -90,6 +90,21 @@ is the MSHELL folder, `DF0:`/`DH0:` map to A:/C:, and Unix tools on the
 PATH still run. See `man ash`. Both shells are built from
 `src/shell/msh.c`; ASH adds the files in `src/shell/meagre/`.
 
+In an MSTerm tab ASH behaves like the AmigaDOS console:
+
+- typing anything while a command runs (the space bar is easiest) holds
+  its output back, and the command stops when it next writes;
+  Backspace (to an empty line), ^X or Return lets it go on, and with
+  Return the typed line runs as the next command;
+- ^C breaks the command and every script running it, ^D stops a script
+  after its current command (outer scripts go on), ^E and ^F set the
+  other two flags (as `Break E` and `Break F` do), and ^\ is end of file;
+- programs that read keys one at a time (`vi`, `less`, `top`) get every
+  key as usual;
+- `NewShell` and `NewCLI` open a new ASH in a window of its own, in the
+  same folder; `NewShell "CON:0/20/640/200/Work"` places and names it,
+  and `NewShell TAB` opens a tab instead.
+
 The MeagREDOS man pages are generated from the shell's command table:
 `python3 tools/mkmeagreman.py`.
 
