@@ -1,4 +1,4 @@
-.TH FAILAT A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH FAILAT A "December 2026" "ash 2.1" "MeagREDOS commands"
 .SH NAME
 FailAt \- return code that stops a script
 .SH TEMPLATE

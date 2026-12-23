@@ -1,4 +1,4 @@
-.TH BREAK A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH BREAK A "December 2026" "ash 2.1" "MeagREDOS commands"
 .SH NAME
 Break \- send a break (^C) to a process
 .SH TEMPLATE

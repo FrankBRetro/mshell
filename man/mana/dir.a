@@ -1,4 +1,4 @@
-.TH DIR A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH DIR A "December 2026" "ash 2.1" "MeagREDOS commands"
 .SH NAME
 Dir \- list a directory
 .SH TEMPLATE

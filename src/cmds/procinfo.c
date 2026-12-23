@@ -13,7 +13,11 @@
  *   FreeMiNT additionally has U:\KERN\<pid>\STAT (Linux /proc style),
  *   which gives parent pid, state, priority and CPU time, and
  *   U:\KERN\LOADAVG, U:\KERN\UPTIME and U:\KERN\MEMINFO.
- *   Without U:\KERN, ps/top show what U:\PROC gives and '-' elsewhere.
+ *   Without U:\KERN (MultiTOS, MiNT 1.0x), Fcntl(PPROCADDR) on the
+ *   U:\PROC entry gives the kernel's process record: its first fields
+ *   (pid, ppid, pgrp, pri, wait_q, systime, usrtime) have had the same
+ *   layout since MiNT 1.08 (TaskMan reads them the same way).
+ *   MagiC has neither: MCPU.PRG gives the CPU times there.
  *
  * Other systems (used to test the code on a development host) read /proc.
  */
@@ -87,6 +91,54 @@ static void mcpu_fill(procinfo **list, int *n)
 		*list = v;
 	}
 }
+/* the kernel's process record (Fcntl PPROCADDR on a U:\PROC entry);
+ * offsets from its start (p->magic), the same since MiNT 1.08 */
+#ifndef PPROCADDR
+#define PPROCADDR  0x5001
+#endif
+#define OFF_PID     8
+#define OFF_PPID    10
+#define OFF_PGRP    12
+#define OFF_PRI     24
+#define OFF_WAITQ   26
+#define OFF_SYSTIME 32
+#define OFF_USRTIME 36
+#define PROCREC     40
+static long rec_addr;
+static unsigned char rec_raw[PROCREC];
+static long read_rec(void) { memcpy(rec_raw, (const void *)rec_addr, PROCREC); return 0; }
+static int g16(int off) { return (short)((rec_raw[off] << 8) | rec_raw[off + 1]); }
+static unsigned long g32(int off)
+{
+	return ((unsigned long)rec_raw[off] << 24) | ((unsigned long)rec_raw[off + 1] << 16) |
+	       ((unsigned long)rec_raw[off + 2] << 8) | rec_raw[off + 3];
+}
+
+/* no U:\KERN: the process record, read in supervisor mode (memory
+ * protection); times there are milliseconds */
+static void fill_record(procinfo *p, const char *path)
+{
+	static const char qstate[] = "RRSDZTTS";    /* CURPROC READY WAIT IOWAIT ZOMBIE TSR STOP SELECT */
+	long fd = Fopen(path, 0), a = 0;
+	int q;
+	if (fd < 0) return;
+	if (Fcntl((short)fd, (long)&a, PPROCADDR) < 0) a = 0;
+	Fclose((short)fd);
+	if (!a || (a & 1)) return;
+	rec_addr = a;
+	Supexec(read_rec);
+	if (g16(OFF_PID) != p->pid) return;          /* not the record we expected */
+	p->ppid = g16(OFF_PPID);
+	p->pgrp = g16(OFF_PGRP);
+	p->pri = g16(OFF_PRI);
+	p->nice = -p->pri;
+	q = g16(OFF_WAITQ);
+	p->state = q >= 0 && q < 8 ? qstate[q] : '?';
+	p->ticks = (g32(OFF_SYSTIME) + g32(OFF_USRTIME)) / 5;   /* ms to 200 Hz ticks (MINT_HZ) */
+	p->have_ticks = 1;
+	p->have_parent = 1;
+}
+
 #define PROC_DIR   "u:\\proc"
 #define KERN_FMT   "u:\\kern\\%d\\%s"
 #define KERN_FILE  "u:\\kern\\%s"
@@ -205,6 +257,8 @@ int proc_list(procinfo **list)
 			p.name[l] = 0;
 			sprintf(full, "%s\\%s", PROC_DIR, e->d_name);
 			if (stat(full, &st) == 0) p.mem = st.st_size;
+			fill_kern(&p);
+			if (!p.have_ticks) fill_record(&p, full);
 		}
 #else
 		{
@@ -213,8 +267,8 @@ int proc_list(procinfo **list)
 			if (*s || !e->d_name[0]) continue;
 			p.pid = atoi(e->d_name);
 		}
-#endif
 		fill_kern(&p);
+#endif
 		if (n == cap) {
 			procinfo *nv;
 			cap = cap ? cap * 2 : 64;

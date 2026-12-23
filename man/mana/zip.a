@@ -1,4 +1,4 @@
-.TH ZIP A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH ZIP A "December 2026" "ash 2.1" "MeagREDOS commands"
 .SH NAME
 Zip \- add files to a zip archive (UNIX:zip)
 .SH TEMPLATE

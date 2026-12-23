@@ -1,4 +1,4 @@
-.TH DELETE A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH DELETE A "December 2026" "ash 2.1" "MeagREDOS commands"
 .SH NAME
 Delete \- delete files and directories
 .SH TEMPLATE

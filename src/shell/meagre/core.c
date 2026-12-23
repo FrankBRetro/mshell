@@ -128,11 +128,14 @@ static void a_fault(const char *hdr, long code)
 
 static void a_fault_errno(const char *hdr) { a_fault(hdr, a_errno_code(errno)); }
 
-/* Ctrl-C check for long-running commands (prints ***Break) */
+/* Ctrl-C check for long-running commands (prints ***Break).  a_broken
+ * keeps it for the scripts running the command: they all stop. */
+static int a_broken;
 static int a_break(void)
 {
 	if (!got_int) return 0;
 	got_int = 0;
+	a_broken = 1;
 	fflush(stdout);
 	fprintf(stderr, "***Break\n");
 	a_result2 = 304;

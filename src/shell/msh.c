@@ -93,6 +93,8 @@ typedef struct termios ttystate;
 #endif
 static ttystate saved_tio;
 static volatile int got_int;
+static volatile int got_quit;      /* ASH: Ctrl-D (SIGQUIT), stop the script after this command */
+static volatile int got_eflag, got_fflag;   /* ASH: Ctrl-E, Ctrl-F (SIGUSR1, SIGUSR2) */
 static char **pos_args;              /* $0..$n for scripts */
 static int pos_argc;
 
@@ -867,6 +869,19 @@ static int apply_redirs(command *c)
 /* terminal / signals                                                  */
 /* ------------------------------------------------------------------ */
 static void on_sigint(int sig) { (void)sig; got_int = 1; }
+#ifdef WITH_MEAGRE
+/* the AmigaDOS attention flags: MSTerm sends Ctrl-D, -E and -F to the
+ * shell as these signals, Break D, E and F too */
+static void on_sigflag(int sig)
+{
+	if (sig == SIGQUIT) got_quit = 1;
+	else if (sig == SIGUSR1) got_eflag = 1;
+	else got_fflag = 1;
+}
+#define on_sigquit on_sigflag
+#else
+#define on_sigquit on_sigint
+#endif
 
 /* waitpid() and kill() that also work under MagiC, where the shell
  * talks to the kernel directly (Pwaitpid, Pkill) */
@@ -896,7 +911,11 @@ static void shell_signals(void)
 		/* straight to the kernel: MiNTLib only registers handlers with
 		 * the kernel when it finds MiNT */
 		Psignal(SIGINT, (long)on_sigint);
-		Psignal(SIGQUIT, (long)on_sigint);
+		Psignal(SIGQUIT, (long)on_sigquit);
+#ifdef WITH_MEAGRE
+		Psignal(SIGUSR1, (long)on_sigflag);
+		Psignal(SIGUSR2, (long)on_sigflag);
+#endif
 		Psignal(SIGTSTP, (long)SIG_IGN);
 		Psignal(SIGTTOU, (long)SIG_IGN);
 		Psignal(SIGTTIN, (long)SIG_IGN);
@@ -906,7 +925,13 @@ static void shell_signals(void)
 	memset(&sa, 0, sizeof sa);
 	sa.sa_handler = on_sigint;
 	sigaction(SIGINT, &sa, 0);
+	sa.sa_handler = on_sigquit;
 	sigaction(SIGQUIT, &sa, 0);
+#ifdef WITH_MEAGRE
+	sa.sa_handler = on_sigflag;
+	sigaction(SIGUSR1, &sa, 0);
+	sigaction(SIGUSR2, &sa, 0);
+#endif
 	/* the shell itself must never be stopped by the terminal; children
 	 * get the defaults back in child_signals() */
 	signal(SIGTSTP, SIG_IGN);
@@ -3202,7 +3227,7 @@ main_loop:
 	for (;;) {
 		int n, h;
 		reap_jobs(interactive);
-		got_int = 0;
+		got_int = got_quit = got_eflag = got_fflag = 0;
 		n = read_line(line, sizeof line);
 		cmd_count++;
 		if (n < 0) {

@@ -785,6 +785,7 @@ static int a_execute_file(const char *name, const char *args)
 
 	s.base_cond = a_ncond;
 	a_scr = &s;
+	if (!outer) a_broken = 0;
 	for (s.pc = 0; s.pc < s.n && !s.quit; ) {
 		char *l = s.lines[s.pc++], *x;
 		if (l[0] == s.dot) continue;
@@ -794,7 +795,7 @@ static int a_execute_file(const char *name, const char *args)
 		{
 			const char *rest;
 			char *w = a_first_word(x, &rest);
-			if (rc >= a_failat && !s.quit && a_executing()) {
+			if (rc >= a_failat && !s.quit && !a_broken && !got_int && a_executing()) {
 				fflush(stdout);
 				fprintf(stderr, "%s failed returncode %d\n", w, rc);
 				s.quit = 1;
@@ -802,7 +803,10 @@ static int a_execute_file(const char *name, const char *args)
 			free(w);
 		}
 		free(x);
-		if (got_int) { fprintf(stderr, "***Break\n"); rc = A_ERROR; break; }
+		if (got_int) { fprintf(stderr, "***Break\n"); a_broken = 1; rc = A_ERROR; break; }
+		if (a_broken) { rc = A_ERROR; break; }        /* the command stopped at a Ctrl-C */
+		/* Ctrl-D: this script stops after the command (Ctrl-C stops them all) */
+		if (got_quit) { got_quit = 0; fflush(stdout); fprintf(stderr, "***Break\n"); rc = A_WARN; break; }
 		if (s.skip_to >= 0) { s.pc = s.skip_to; s.skip_to = -1; }
 	}
 	if (s.quit) rc = s.quit_rc ? s.quit_rc : rc;
@@ -1161,12 +1165,23 @@ static int c_quit(rargs *r, const char *al)
 	return rc;
 }
 
+/* NewShell, NewCLI: a new shell in a window of its own, as on the Amiga
+ * (WINDOW "CON:x/y/width/height/title" places it), or with TAB in a new
+ * tab of this window */
 static int c_newshell(rargs *r, const char *al)
 {
-	(void)r; (void)al;
+	const char *win = ra_str(r, "WINDOW");
+	char buf[200];
+	(void)al;
 	if (!getenv("MSTERM")) { fprintf(stderr, "NEWSHELL: needs MSTerm to open a new shell\n"); return A_ERROR; }
 	fflush(stdout);
-	put("\033]777;newtab\007");
+	if (ra_sw(r, "TAB")) { put("\033]777;newtab\007"); return 0; }
+	if (win) {
+		const char *c = strchr(win, ':');
+		win = c ? c + 1 : win;                        /* CON:, RAW:, NEWCON: ... */
+	}
+	snprintf(buf, sizeof buf, "\033]777;newwin;%.150s\007", win ? win : "");
+	put(buf);
 	return 0;
 }
 

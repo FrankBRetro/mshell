@@ -1,4 +1,4 @@
-.TH FORMAT A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH FORMAT A "December 2026" "ash 2.1" "MeagREDOS commands"
 .SH NAME
 Format \- format a floppy disk
 .SH TEMPLATE

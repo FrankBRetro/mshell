@@ -126,6 +126,7 @@ static long rx_unescape(const char *in, char *out, long max)
 
 static void rx_send_key(session *s, int c)
 {
+	if ((s->held || ash_running(s)) && ash_key(s, c)) { refresh(s); return; }
 	if (!s->tty_mode && !s->raw_keys) { cooked_key(s, c); refresh(s); }
 	else { char b = (char)c; send_bytes(s, &b, 1); }
 }
@@ -515,7 +516,8 @@ static long rx_command(void *user, char *line, RxsResult *res)
 	if (!strcmp(cmd, "SEND")) {
 		char buf[512];
 		long n = rx_unescape(rx_rest(&p), buf, sizeof buf);
-		if (!s->tty_mode && !s->raw_keys) { for (i = 0; i < n; i++) cooked_key(s, (unsigned char)buf[i]); refresh(s); }
+		if (s->pk == P_ASH) for (i = 0; i < n; i++) rx_send_key(s, (unsigned char)buf[i]);   /* the pause */
+		else if (!s->tty_mode && !s->raw_keys) { for (i = 0; i < n; i++) cooked_key(s, (unsigned char)buf[i]); refresh(s); }
 		else send_bytes(s, buf, n);
 		return 0;
 	}
@@ -531,7 +533,7 @@ static long rx_command(void *user, char *line, RxsResult *res)
 		if (!strncasecmp(w, "CTRL-", 5) && w[5] && !w[6]) { rx_send_key(s, toupper((unsigned char)w[5]) & 31); return 0; }
 		for (i = 0; keys[i].name; i++)
 			if (!strcasecmp(w, keys[i].name)) {
-				if (keys[i].seq[1] || s->tty_mode || s->raw_keys) send_bytes(s, keys[i].seq, strlen(keys[i].seq));
+				if (keys[i].seq[1]) send_bytes(s, keys[i].seq, strlen(keys[i].seq));
 				else rx_send_key(s, keys[i].seq[0]);
 				return 0;
 			}

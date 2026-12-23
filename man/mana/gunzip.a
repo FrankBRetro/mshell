@@ -1,4 +1,4 @@
-.TH GUNZIP A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH GUNZIP A "December 2026" "ash 2.1" "MeagREDOS commands"
 .SH NAME
 GUnZip \- unpack .gz files (UNIX:gzip)
 .SH TEMPLATE

@@ -1,16 +1,18 @@
-.TH NEWCLI A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH NEWCLI A "December 2026" "ash 2.1" "MeagREDOS commands"
 .SH NAME
-NewCLI \- open a new shell (MSTerm tab)
+NewCLI \- open a new shell in a new window
 .SH TEMPLATE
 .B NewCLI
-WINDOW,FROM
+WINDOW,FROM,TAB/S
 .SH DESCRIPTION
-Opens a new shell in a new MSTerm tab.
+Opens a new shell in a new MSTerm window, as on the Amiga. WINDOW places it: "CON:x/y/width/height/title" gives its position and size in pixels (any of them may be left out) and its title. With TAB the new shell opens in a new tab of this window instead.
 .PP
 NewCLI is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBNewCLI ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 NewCLI
+NewCLI TAB
+NewCLI "CON:0/20/640/200/Work"
 .fi
 .SH SEE ALSO
 \fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)

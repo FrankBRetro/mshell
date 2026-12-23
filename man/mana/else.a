@@ -1,4 +1,4 @@
-.TH ELSE A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH ELSE A "December 2026" "ash 2.1" "MeagREDOS commands"
 .SH NAME
 Else \- IF ... ELSE ... ENDIF
 .SH TEMPLATE

@@ -1,4 +1,4 @@
-.TH EXECUTE A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH EXECUTE A "December 2026" "ash 2.1" "MeagREDOS commands"
 .SH NAME
 Execute \- run a script
 .SH TEMPLATE

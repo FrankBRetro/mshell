@@ -1,4 +1,4 @@
-.TH SELFTEST A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH SELFTEST A "December 2026" "ash 2.1" "MeagREDOS commands"
 .SH NAME
 SelfTest \- check that ASH works (UNIX:selftest)
 .SH TEMPLATE

@@ -1,4 +1,4 @@
-.TH ASSIGN A "December 2026" "ash 2.0" "MeagREDOS commands"
+.TH ASSIGN A "December 2026" "ash 2.1" "MeagREDOS commands"
 .SH NAME
 Assign \- logical device names
 .SH TEMPLATE

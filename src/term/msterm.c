@@ -119,6 +119,7 @@ typedef struct session {
 	int used;
 	struct win *win;
 	char title[40];
+	char fixed_title[40];         /* NEWSHELL "CON:.../title": kept, the shell's own not shown */
 	char kind[12];                /* the shell: MSH, ASH or the own program's name */
 	int pk;                       /* its settings: the profile of its shell (P_MSH ...) */
 	int mcol;                     /* this tab shows its own colours: 0, or SID(it) */
@@ -160,6 +161,16 @@ typedef struct session {
 	char cooked[256];
 	int cooked_len;
 	int raw_keys;                 /* pipe mode: the shell edits, send keys raw */
+
+	/* ASH: typing while a command runs holds its output back, as the
+	 * AmigaDOS console does (a key pauses; Backspace, Ctrl-X or Return
+	 * goes on).  The typed line is shown here and sent on Return. */
+	int held;                     /* output held back: the typed line below */
+	char hold[256];
+	int hold_len;
+	long hold_top;                /* where the typed line starts: abs_top, */
+	int hold_cx, hold_cy;         /* cursor */
+	int hold_esc;                 /* the escape state the output was in */
 
 	/* paste in progress */
 	char *paste_buf;
@@ -281,6 +292,8 @@ static int shell_kind = SH_MSH;
 static int ash_unix;                /* ASH: Unix commands on its path too */
 static win *pending_newtab;       /* a shell asked for a new tab (NEWSHELL) */
 static int newtab_pk = -1;        /* ... of its own kind: the next tab's profile */
+static session *pending_newwin;   /* a shell asked for a new window (NEWSHELL, NEWCLI) */
+static char newwin_spec[160];     /* ... placed so: x/y/width/height/title, as CON: */
 static char newtab_dir[200];      /* the next tab's start folder (opening a session) */
 static struct session *inv_sess;  /* a shell asked for inverse colours (the inverse command) */
 static int inv_val;                /* 0 off, 1 on, 2 toggle */
@@ -531,6 +544,7 @@ static void new_shell_popup(short mx, short my);
 
 static void set_title(session *s, const char *t)
 {
+	if (s->fixed_title[0] && t != s->fixed_title) return;
 	strncpy(s->title, t, sizeof s->title - 1);
 	s->title[sizeof s->title - 1] = 0;
 	if (s->win) { update_titles(s->win); draw_tabbar(s->win); }
@@ -551,7 +565,14 @@ static void do_escape(session *s, unsigned char c)
 			if ((s->osc[0] == '0' || s->osc[0] == '2') && s->osc[1] == ';') set_title(s, s->osc + 2);
 			else if (!strcmp(s->osc, "777;raw")) s->raw_keys = 1;       /* msh at its prompt */
 			else if (!strcmp(s->osc, "777;cooked")) s->raw_keys = 0;    /* msh running a command */
-			else if (!strcmp(s->osc, "777;newtab")) { pending_newtab = s->win; newtab_pk = s->pk; }  /* NEWSHELL */
+			else if (!strcmp(s->osc, "777;newtab")) {                     /* NEWSHELL TAB */
+				pending_newtab = s->win; newtab_pk = s->pk;
+				snprintf(newtab_dir, sizeof newtab_dir, "%s", s->cwd);
+			}
+			else if (!strncmp(s->osc, "777;newwin", 10) && (!s->osc[10] || s->osc[10] == ';')) {   /* NEWSHELL */
+				pending_newwin = s;
+				snprintf(newwin_spec, sizeof newwin_spec, "%s", s->osc[10] ? s->osc + 11 : "");
+			}
 			else if (!strcmp(s->osc, "777;clearsb")) clear_scrollback(s);    /* the shells' clear commands */
 			else if (!strncmp(s->osc, "777;status;", 11)) {                /* at its prompt: the last command's status */
 				s->last_status = atoi(s->osc + 11);
@@ -2089,6 +2110,10 @@ static long drain(session *s)
 	long fd = s->tty_mode ? s->master : s->from_child, n, total = 0;
 	int loops = 8;
 	if (fd < 0) return 0;
+	/* ASH: the user is typing while a command runs, so its output waits
+	 * (the command stops when the pipe fills, as on the Amiga) */
+	if (!s->child_gone && (s->held ||
+	    (s->pk == P_ASH && !s->tty_mode && !s->raw_keys && s->cooked_len > 0))) return 0;
 	while (loops-- > 0) {
 		n = Finstat(fd);
 		if (n <= 0) break;
@@ -2104,8 +2129,15 @@ static long drain(session *s)
 }
 
 /* fallback mode: we do the line editing and echo ourselves */
+static void ash_flag(session *s, int sig);
 static void cooked_key(session *s, int ascii)
 {
+	if (s->pk == P_ASH) {                               /* AmigaDOS keys */
+		if (ascii == 4) { ash_flag(s, SIGQUIT); return; }   /* ^D: stop the script */
+		if (ascii == 5) { ash_flag(s, SIGUSR1); return; }   /* ^E */
+		if (ascii == 6) { ash_flag(s, SIGUSR2); return; }   /* ^F */
+		if (ascii == 24) ascii = 21;                        /* ^X: cancel the line */
+	}
 	if (ascii == 3 || ascii == 26) {                    /* ^C ^Z */
 		int sig = ascii == 3 ? SIGINT : SIGTSTP;
 		if (s->child_pid > 0) { Pkill(-s->child_pid, sig); Pkill(s->child_pid, sig); }
@@ -2125,6 +2157,95 @@ static void cooked_key(session *s, int ascii)
 		s->cooked[s->cooked_len++] = c;
 		term_write(s, &c, 1);
 	}
+}
+
+/* ---------------------------------------------------------------- */
+/* ASH: the AmigaDOS console's pause                                 */
+/* ---------------------------------------------------------------- */
+/* As on the Amiga, typing anything while a command runs holds its output
+ * back; Backspace (to an empty line) or Ctrl-X lets it go on, and Return
+ * too, keeping the line for the shell to run next.  Ctrl-C breaks,
+ * Ctrl-D stops a script after its current command (the shell's SIGQUIT),
+ * Ctrl-E and Ctrl-F set the other two flags (SIGUSR1, SIGUSR2) and
+ * Ctrl-\ is end of file.  Not for programs that read keys one at a time
+ * (vi, less): they put the terminal into raw or cbreak mode. */
+static int ash_running(session *s)
+{
+	struct sgttyb sg;
+	if (s->pk != P_ASH || s->child_gone || s->at_prompt) return 0;
+	if (!s->tty_mode) return !s->raw_keys;
+	if (Fcntl(s->master, (long)&sg, TIOCGETP) < 0) return 0;
+	return !(sg.sg_flags & (0x0002 | 0x0010));          /* not CBREAK, RAW */
+}
+
+/* the flags go to the shell itself: it acts on them between commands */
+static void ash_flag(session *s, int sig)
+{
+	if (s->child_pid > 0 && !s->child_gone) Pkill(s->child_pid, sig);
+}
+
+static void hold_erase(session *s)
+{
+	int cy = s->hold_cy - (int)(s->abs_top - s->hold_top);
+	if (cy < 0) { cy = 0; s->cx = 0; }
+	else s->cx = s->hold_cx;
+	s->cy = cy;
+	term_puts(s, "\033J");
+}
+
+static void hold_end(session *s)
+{
+	hold_erase(s);
+	s->esc_state = s->hold_esc;
+	s->held = 0;
+	s->hold_len = 0;
+}
+
+/* a key for a running ASH command: 1 if it was dealt with here */
+static int ash_key(session *s, int ascii)
+{
+	if (!s->held && !ash_running(s)) return 0;
+	switch (ascii) {
+	case 4: ash_flag(s, SIGQUIT); return 1;
+	case 5: ash_flag(s, SIGUSR1); return 1;
+	case 6: ash_flag(s, SIGUSR2); return 1;
+	case 28: if (s->tty_mode) { send_bytes(s, "\004", 1); return 1; } return 0;
+	}
+	if (!s->tty_mode) return 0;                         /* pipes: cooked_key holds it */
+	if (!s->held) {
+		if (ascii < 32 || ascii == 127) return 0;       /* Return, ^C ...: the program's */
+		s->held = 1;
+		s->hold_len = 0;
+		s->hold_top = s->abs_top;
+		s->hold_cx = s->cx;
+		s->hold_cy = s->cy;
+		s->hold_esc = s->esc_state;                     /* the output may be in an escape */
+		s->esc_state = 0;
+	}
+	if (ascii == 3) { hold_end(s); return 0; }          /* ^C: go on, and break */
+	if (ascii == '\r' || ascii == '\n') {               /* go on; the line comes next */
+		char b[sizeof s->hold + 1];
+		int n = s->hold_len;
+		memcpy(b, s->hold, n);
+		b[n++] = '\r';
+		hold_end(s);
+		send_bytes(s, b, n);
+		return 1;
+	}
+	if (ascii == 8 || ascii == 127) {
+		if (s->hold_len > 0) s->hold_len--;
+		if (!s->hold_len) { hold_end(s); return 1; }
+		hold_erase(s);
+		term_write(s, s->hold, s->hold_len);
+		return 1;
+	}
+	if (ascii == 24 || ascii == 21) { hold_end(s); return 1; }   /* ^X: cancel, go on */
+	if (ascii >= 32 && s->hold_len < (int)sizeof s->hold - 1) {
+		char c = (char)ascii;
+		s->hold[s->hold_len++] = c;
+		term_write(s, &c, 1);
+	}
+	return 1;
 }
 
 /* ---------------------------------------------------------------- */
@@ -2273,6 +2394,7 @@ static void close_window(win *w)
 /* Open an empty window, sized for profile pk.  at: where its outer
  * rectangle goes (its size too, if g_w and g_h are set), or 0 for the
  * middle of the screen, a little lower and to the right of the others. */
+#define NO_POS (-32000)
 static win *open_win(int pk, const GRECT *at)
 {
 	win *w = 0;
@@ -2302,13 +2424,10 @@ static win *open_win(int pk, const GRECT *at)
 	if (at && at->g_w > 0 && at->g_h > 0) { r.g_w = at->g_w; r.g_h = at->g_h; }
 	if (r.g_w > desk_w) r.g_w = desk_w;
 	if (r.g_h > desk_h) r.g_h = desk_h;
-	if (at) {
-		r.g_x = at->g_x;
-		r.g_y = at->g_y;
-	} else {
-		r.g_x = desk_x + (desk_w - r.g_w) / 2 + n * 16;
-		r.g_y = desk_y + (desk_h - r.g_h) / 2 + n * 16;
-	}
+	r.g_x = desk_x + (desk_w - r.g_w) / 2 + n * 16;
+	r.g_y = desk_y + (desk_h - r.g_h) / 2 + n * 16;
+	if (at && at->g_x != NO_POS) r.g_x = at->g_x;     /* NO_POS: NEWSHELL left it out */
+	if (at && at->g_y != NO_POS) r.g_y = at->g_y;
 	if (r.g_x + r.g_w > desk_x + desk_w) r.g_x = desk_x + desk_w - r.g_w;
 	if (r.g_y + r.g_h > desk_y + desk_h) r.g_y = desk_y + desk_h - r.g_h;
 	if (r.g_x < desk_x) r.g_x = desk_x;
@@ -3414,6 +3533,46 @@ static void new_shell_popup(short mx, short my)
 	}
 }
 
+/* NEWSHELL, NEWCLI: a window of its own for a shell of the same kind,
+ * in the same folder.  spec is what follows CON: on the Amiga,
+ * x/y/width/height/title, any part left out (pixels, from the desktop's
+ * corner; the size is the whole window's) */
+static void newshell_window(session *from, const char *spec)
+{
+	GRECT at;
+	short *v[4];
+	char title[40];
+	const char *p = spec;
+	int i;
+	win *w;
+	at.g_x = at.g_y = NO_POS;
+	at.g_w = at.g_h = 0;
+	v[0] = &at.g_x; v[1] = &at.g_y; v[2] = &at.g_w; v[3] = &at.g_h;
+	title[0] = 0;
+	for (i = 0; i < 4 && *p; i++) {
+		if (isdigit((unsigned char)*p)) *v[i] = (short)atoi(p);
+		while (*p && *p != '/') p++;
+		if (*p == '/') p++;
+	}
+	if (i == 4) {                                  /* the title, up to a /qualifier */
+		int k = 0;
+		while (*p && *p != '/' && k < (int)sizeof title - 1) title[k++] = *p++;
+		title[k] = 0;
+	}
+	if (at.g_x != NO_POS) at.g_x += desk_x;
+	if (at.g_y != NO_POS) at.g_y += desk_y;
+	w = open_win(from->pk, &at);
+	if (!w) return;
+	newtab_pk = from->pk;
+	snprintf(newtab_dir, sizeof newtab_dir, "%s", from->cwd);
+	if (add_tab(w) < 0) { newtab_dir[0] = 0; close_window(w); return; }
+	if (title[0]) {
+		session *s = cur_sess(w);
+		strcpy(s->fixed_title, title);
+		set_title(s, s->fixed_title);
+	}
+}
+
 static void do_menu(short title, short item)
 {
 	win *w = top_win();
@@ -3497,6 +3656,10 @@ static void do_key(short key, short kstate)
 		if (ascii) cooked_key(s, ascii);
 		refresh(s);
 		return;
+	}
+	if (s->held || (ascii && ash_running(s))) {      /* ASH: the AmigaDOS pause */
+		if (!ascii) return;                           /* cursor keys while held */
+		if (ash_key(s, ascii == '\n' ? '\r' : ascii)) { refresh(s); return; }
 	}
 	switch (scan) {
 	case 0x48: send_bytes(s, "\033A", 2); return;
@@ -3611,6 +3774,8 @@ static int poll_all(void)
 		for (k = 0; k < MAXSESS; k++) {
 			session *s = &sess[k];
 			if (s->used && !s->child_gone && s->child_pid == pid) {
+				if (s->held) hold_end(s);
+				s->cooked_len = 0;
 				drain(s);
 				s->child_gone = 1;
 				term_puts(s, "\r\n\033p");
@@ -3829,6 +3994,12 @@ int main(int argc, char **argv)
 			win *w = pending_newtab;
 			pending_newtab = 0;
 			if (w->used) add_tab(w);
+			else newtab_dir[0] = 0;
+		}
+		if (pending_newwin) {
+			session *from = pending_newwin;
+			pending_newwin = 0;
+			if (from->used) newshell_window(from, newwin_spec);
 		}
 	}
 	return 0;
