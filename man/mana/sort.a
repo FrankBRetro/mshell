@@ -1,4 +1,4 @@
-.TH SORT A "December 2026" "ash 2.1" "MeagREDOS commands"
+.TH SORT A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 Sort \- sort the lines of a file
 .SH TEMPLATE

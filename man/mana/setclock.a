@@ -1,4 +1,4 @@
-.TH SETCLOCK A "December 2026" "ash 2.1" "MeagREDOS commands"
+.TH SETCLOCK A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 SetClock \- hardware clock
 .SH TEMPLATE

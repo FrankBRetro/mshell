@@ -1,4 +1,4 @@
-.TH SKIP A "December 2026" "ash 2.1" "MeagREDOS commands"
+.TH SKIP A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 Skip \- jump to a LAB in a script
 .SH TEMPLATE

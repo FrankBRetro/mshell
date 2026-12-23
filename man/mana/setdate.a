@@ -1,4 +1,4 @@
-.TH SETDATE A "December 2026" "ash 2.1" "MeagREDOS commands"
+.TH SETDATE A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 SetDate \- set a file's date
 .SH TEMPLATE

@@ -1,4 +1,4 @@
-.TH MD5SUM A "December 2026" "ash 2.1" "MeagREDOS commands"
+.TH MD5SUM A "December 2026" "ash 2.1.1" "MeagREDOS commands"
 .SH NAME
 MD5Sum \- MD5 checksums
 .SH TEMPLATE

@@ -8,5 +8,5 @@
  * STREX port), the resources (tools/mkrsc.py) and the manuals
  * (tools/mkmanuals.py) all take it from here. */
 #ifndef MSHELL_VERSION
-#define MSHELL_VERSION "2.1"
+#define MSHELL_VERSION "2.1.1"
 #endif
