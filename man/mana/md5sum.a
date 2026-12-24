@@ -7,10 +7,10 @@ FILE/M/A
 .SH DESCRIPTION
 Prints the MD5 checksum of each file.
 .PP
-MD5Sum is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBMD5Sum ?\fR shows the template and asks for the arguments.
+MD5Sum is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/MD5SUM.TTP), as on the Amiga; RESIDENT MD5Sum keeps it on the RAM disk. Like any MeagREDOS command, \fBMD5Sum ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 MD5Sum archive.tgz
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

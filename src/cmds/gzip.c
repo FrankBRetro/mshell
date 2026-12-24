@@ -15,6 +15,7 @@
  * x.c -> x.cz, x.txt -> x.txz, x.tar -> x.tgz.  The original name is kept
  * inside the file and restored by gunzip.
  */
+#define CMD_STACK 65536L         /* deep folders, big buffers on the stack */
 #include "common.h"
 #include "archutil.h"
 #include "zlite.h"

@@ -1,4 +1,5 @@
 host/
+.build/
 *.o
 .DS_Store
 _to_delete/

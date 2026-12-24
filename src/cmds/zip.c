@@ -16,6 +16,7 @@
  * every other zip tool use by default.  No encryption, no ZIP64 (files
  * up to 2 GB).  On TOS drives long names are shortened to 8.3.
  */
+#define CMD_STACK 65536L         /* deep folders, big buffers on the stack */
 #include "common.h"
 #include "archutil.h"
 #include "zlite.h"

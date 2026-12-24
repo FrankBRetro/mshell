@@ -7,10 +7,10 @@ LOAD/S,SAVE/S,RESET/S
 .SH DESCRIPTION
 LOAD sets the system time from the hardware clock; SAVE (or RESET) writes the system time to it.
 .PP
-SetClock is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBSetClock ?\fR shows the template and asks for the arguments.
+SetClock is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/SETCLOCK.TTP), as on the Amiga; RESIDENT SetClock keeps it on the RAM disk. Like any MeagREDOS command, \fBSetClock ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 SetClock SAVE
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

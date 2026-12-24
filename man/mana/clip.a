@@ -7,9 +7,9 @@ U=UNIT/N/K,W=WAIT/S,G=GET/S,P=PUT=S=SET/S,C=COUNT/S,TEXT
 .SH DESCRIPTION
 Reads or writes the GEM clipboard (SCRAP.TXT in the clipboard folder). With TEXT or PUT, stores TEXT (or the standard input); GET (the default) prints the clipboard; COUNT prints 1 if there is something in it. Only unit 0 exists.
 .PP
-Clip is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBClip ?\fR shows the template and asks for the arguments.
+Clip is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/CLIP.TTP), as on the Amiga; RESIDENT Clip keeps it on the RAM disk. Like any MeagREDOS command, \fBClip ?\fR shows the template and asks for the arguments.
 .SH ON MiNT
-MSTerm's Copy and Paste use the same clipboard.
+MShell's Copy and Paste use the same clipboard.
 .SH EXAMPLE
 .nf
 Clip "some text"
@@ -17,4 +17,4 @@ Clip GET
 List | Clip PUT
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

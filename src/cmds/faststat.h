@@ -31,7 +31,7 @@
 #ifndef MSH_FASTSTAT_H
 #define MSH_FASTSTAT_H
 
-#ifdef __MINT__
+#if defined(__MINT__) && !defined(LIBCMINI)    /* (libcmini: compat/posix.c's stat is already quick) */
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>

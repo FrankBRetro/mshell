@@ -17,6 +17,7 @@
  *
  * On case-insensitive (TOS) drives -name compares without regard to case.
  */
+#define CMD_STACK 65536L         /* deep folders, big buffers on the stack */
 #include "common.h"
 #include <ctype.h>
 #include <dirent.h>

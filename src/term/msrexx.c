@@ -5,13 +5,13 @@
  * SPDX-License-Identifier: MIT
  */
 /*
- * msrexx.c - MSTerm's STREX port, MSHELL.1 (STREX is the Atari's ARexx).
- * Included by msterm.c.  The port is there only while STREX's REXXD is
- * running; without it (or with STREX=OFF) MSTerm runs as before.
+ * msrexx.c - MShell's STREX port, MSHELL.1 (STREX is the Atari's ARexx).
+ * Included by mshell.c.  The port is there only while STREX's REXXD is
+ * running; without it (or with STREX=OFF) MShell runs as before.
  *
  * Tabs are numbered as in TABS (1, 2 ...); CURRENT (or *) is the tab in
  * front.  RUN and WAITFOR answer later (the SDK's deferred replies), so
- * MSTerm goes on working while a script waits.
+ * MShell goes on working while a script waits.
  *
  *   VERSION                          RESULT "MShell 2.0"
  *   TABS                             RESULT "tab window shell folder;..."
@@ -25,6 +25,11 @@
  *   WAITFOR tab text [TIMEOUT s]     waits for text in new output (60 s)
  *   GETTEXT tab [LINES n]            RESULT the screen, or the last n lines
  *   GETCWD tab                       RESULT the shell's folder
+ *   JOBS tab                         RESULT MSH's jobs, "id R|S command" a line each
+ *   TABAT tab                        RESULT "x y h": where to right-click the tab, menu line height
+ *   LASTMENU                         RESULT "x y first chosen cx cy": the last popup menu
+ *   BOOST [n]                        RESULT the priority boost (MiNT); n sets it (0 off)
+ *   STATS [RESET]                    RESULT MShell's own times (ms): see below
  *   STATUS tab                       RESULT "prompt n" or "busy"
  *   CLEAR tab                        the screen and the scroll-back
  *   INVERSE tab [ON|OFF|TOGGLE]
@@ -197,12 +202,12 @@ static void rx_prompt(session *s)
 /* is pat in what came after `start`? */
 static int rx_seen(session *s, long start, const char *pat)
 {
-	long have = s->rx_total < (long)sizeof s->rx_recent ? s->rx_total : (long)sizeof s->rx_recent;
+	long have = s->rx_total < (long)sizeof s->b->rx_recent ? s->rx_total : (long)sizeof s->b->rx_recent;
 	long from = s->rx_total - have, k;
-	char lin[sizeof s->rx_recent + 1];
+	char lin[sizeof s->b->rx_recent + 1];
 	int n = 0;
 	if (start > from) from = start;
-	for (k = from; k < s->rx_total; k++) lin[n++] = s->rx_recent[k % (long)sizeof s->rx_recent];
+	for (k = from; k < s->rx_total; k++) lin[n++] = s->b->rx_recent[k % (long)sizeof s->b->rx_recent];
 	lin[n] = 0;
 	return strstr(lin, pat) != 0;
 }
@@ -224,7 +229,7 @@ static void rx_feed(session *s, const char *p, long n)
 		}
 		if (c == 27) { s->rx_esc = 1; continue; }
 		if (c < 32 && c != '\n' && c != '\t') continue;
-		s->rx_recent[s->rx_total % (long)sizeof s->rx_recent] = (char)c;
+		s->b->rx_recent[s->rx_total % (long)sizeof s->b->rx_recent] = (char)c;
 		s->rx_total++;
 		any = 1;
 	}
@@ -458,11 +463,53 @@ static long rx_command(void *user, char *line, RxsResult *res)
 			for (i = 0; i < wins[k].ntabs; i++) {
 				session *t = wins[k].tab[i];
 				q += sprintf(q, "%s%d %d %s %s", q == o ? "" : ";", rx_tab_id(t), k + 1,
-				             pk_name[t->pk], t->cwd[0] ? t->cwd : "?");
+				             pk_name[t->pk], t->b->cwd[0] ? t->b->cwd : "?");
 			}
 		}
 		rxs_set_result(res, o, -1);
 		free(o);
+		return 0;
+	}
+	if (!strcmp(cmd, "STATS")) {
+		/* MShell's own share of the time, for STRESS.REX: averages and
+		 * worst cases in milliseconds since the last STATS RESET */
+		char b[300];
+		w = rx_word(&p);
+		if (w && rx_is(w, "RESET")) {
+			st_redraw_sum = st_redraw_n = st_redraw_max = 0;
+			st_pass_sum = st_pass_n = st_pass_max = st_bytes = 0;
+			st_sel_sum = st_sel_n = 0;
+			st_wait_sum = st_bar_sum = st_rects = st_rows = 0;
+			return 0;
+		}
+		sprintf(b, "select %ld redraw %ld redrawmax %ld redraws %ld pass %ld passmax %ld passes %ld bytes %ld",
+		        st_sel_n ? st_sel_sum * 5 / st_sel_n : 0L,
+		        st_redraw_n ? st_redraw_sum * 5 / st_redraw_n : 0L, st_redraw_max * 5, st_redraw_n,
+		        st_pass_n ? st_pass_sum * 5 / st_pass_n : 0L, st_pass_max * 5, st_pass_n, st_bytes);
+		/* inside a redraw (averages): waiting for the screen, the tab bar,
+		 * visible pieces of the window, rows drawn */
+		sprintf(b + strlen(b), " wait %ld tabbar %ld rects %ld rows %ld",
+		        st_redraw_n ? st_wait_sum * 5 / st_redraw_n : 0L, st_redraw_n ? st_bar_sum * 5 / st_redraw_n : 0L,
+		        st_redraw_n ? st_rects / st_redraw_n : 0L, st_redraw_n ? st_rows / st_redraw_n : 0L);
+		rxs_set_result(res, b, -1);
+		return 0;
+	}
+	if (!strcmp(cmd, "LASTMENU")) {              /* the last popup: opened at, first line, chosen, mouse at */
+		char b[64];
+		sprintf(b, "%d %d %d %d %d %d", lm_x, lm_y, lm_first, lm_choice, lm_cx, lm_cy);
+		rxs_set_result(res, b, -1);
+		return 0;
+	}
+	if (!strcmp(cmd, "BOOST")) {                 /* the priority boost: n to set it */
+		char b[12];
+		w = rx_word(&p);
+		if (w) {
+			if (!isdigit((unsigned char)*w)) return RXS_RC_ERROR;
+			set_boost(atoi(w));
+		}
+		if (!pri_ok) return RXS_RC_WARN;         /* no priorities here (MagiC, TOS) */
+		sprintf(b, "%d", pri_done);
+		rxs_set_result(res, b, -1);
 		return 0;
 	}
 	if (!strcmp(cmd, "FONTS")) return rx_fonts(res);
@@ -490,9 +537,11 @@ static long rx_command(void *user, char *line, RxsResult *res)
 	if (!strcmp(cmd, "SELECT")) {
 		win *wn = s->win;
 		if (!wn) return RXS_RC_ERROR;
+		long t0 = hz200();
 		switch_tab(wn, rx_tab_index(s));
 		wind_set(wn->wh, WF_TOP, 0, 0, 0, 0);
 		update_palette();
+		st_sel_sum += hz200() - t0; st_sel_n++;
 		return 0;
 	}
 	if (!strcmp(cmd, "CLOSE")) {
@@ -503,7 +552,40 @@ static long rx_command(void *user, char *line, RxsResult *res)
 	if (!strcmp(cmd, "FONT")) return rx_font(s, p, res);
 	if (!strcmp(cmd, "COLOURS") || !strcmp(cmd, "COLORS")) return rx_colours(s, p, res);
 	if (!strcmp(cmd, "PRESET")) return rx_preset(s, p, res);
-	if (!strcmp(cmd, "GETCWD")) { rxs_set_result(res, s->cwd, -1); return 0; }
+	if (!strcmp(cmd, "GETCWD")) { rxs_set_result(res, s->b->cwd, -1); return 0; }
+	if (!strcmp(cmd, "TABAT")) {                 /* for scripts that click: the tab's middle */
+		win *w = s->win;
+		GRECT text, work;
+		short cw, ch, d, x, y;
+		char b[40];
+		int i, tw;
+		if (!w) return RXS_RC_ERROR;
+		for (i = 0; i < w->ntabs && w->tab[i] != s; i++) ;
+		get_work(w, &work);
+		text_area(w, &text);
+		graf_handle(&cw, &ch, &d, &d);
+		if (w->ntabs > 1 && text.g_y > work.g_y) {
+			tw = work.g_w / w->ntabs;
+			if (tw > TAB_MAXC * tab_cw) tw = TAB_MAXC * tab_cw;
+			x = (short)(work.g_x + i * tw + tw / 2);
+			y = (short)(work.g_y + (text.g_y - work.g_y) / 2);
+		} else {                                 /* no tab bar: the text */
+			x = (short)(text.g_x + text.g_w / 2);
+			y = (short)(text.g_y + text.g_h / 2);
+		}
+		sprintf(b, "%d %d %d", x, y, ch);
+		rxs_set_result(res, b, -1);
+		return 0;
+	}
+	if (!strcmp(cmd, "JOBS")) {                  /* the job list the shell last reported */
+		char j[sizeof s->b->jobs];
+		int k;
+		if (!s->b->jobs_known) return RXS_RC_WARN;  /* a shell that doesn't report them */
+		for (k = 0; s->b->jobs[k]; k++) j[k] = s->b->jobs[k] == '\036' ? '\n' : s->b->jobs[k];
+		j[k] = 0;
+		rxs_set_result(res, j, -1);
+		return 0;
+	}
 	if (!strcmp(cmd, "STATUS")) {
 		char b[24];
 		if (s->child_gone) strcpy(b, "ended");
@@ -621,7 +703,7 @@ static long rx_command(void *user, char *line, RxsResult *res)
 	return RXS_RC_FATAL;
 }
 
-/* the port goes when MSTerm ends (scripts still waiting are answered) */
+/* the port goes when MShell ends (scripts still waiting are answered) */
 static void rx_close_port(void)
 {
 	int i;

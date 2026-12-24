@@ -5,7 +5,7 @@ Which \- where a command comes from
 .B Which
 FILE/A,NORES/S,RES/S,ALL/S
 .SH DESCRIPTION
-Shows where a command comes from: INTERNAL (part of the shell), RES (a built\-in resident command) or the program file. ALL shows every match; RES and NORES look only at resident commands or only at files.
+Shows where a command comes from: INTERNAL (part of the shell), RES (a built\-in resident command), the program in SYS:C or RAM:RESIDENT for the commands kept as programs, or the program file. ALL shows every match; RES and NORES look only at resident commands or only at files.
 .PP
 Which is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBWhich ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
@@ -14,4 +14,4 @@ Which List
 Which grep
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

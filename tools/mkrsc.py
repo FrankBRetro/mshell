@@ -3,12 +3,12 @@
 # Released under the MIT License; see the file LICENSE.
 # SPDX-License-Identifier: MIT
 """
-mkrsc.py - build MSTerm's GEM resource files, one per language (EFIGS)
+mkrsc.py - build MShell's GEM resource files, one per language (EFIGS)
 
     python3 tools/mkrsc.py OUTDIR [HEADERDIR]
 
-writes OUTDIR/MSTERM.RSC (English, the default) and MSTERMDE.RSC,
-MSTERMFR.RSC, MSTERMIT.RSC, MSTERMES.RSC, plus HEADERDIR/msterm_r.h with
+writes OUTDIR/MSHELL.RSC (English, the default) and MSHELLDE.RSC,
+MSHELLFR.RSC, MSHELLIT.RSC, MSHELLES.RSC, plus HEADERDIR/mshell_r.h with
 the tree, object and string numbers (the same in every language).
 
 The menus and dialogs are laid out here from each language's own texts,
@@ -67,7 +67,7 @@ EN = dict(
     t_desk=" MShell ", t_file=" File ", t_edit=" Edit ", t_view=" View ",
     about="About MultiShell...",
     newwin="New window", newtab="New tab", newpick="New shell...", closetab="Close tab", splittab="Tab to new window", opensess="Open session...", savesess="Save session...",
-    env="Environment...", restart="Restart shell", clear="Clear scrollback",
+    env="Environment...", boost="Boost MultiShell", restart="Restart shell", clear="Clear scrollback",
     quit="Quit",
     copy="Copy", paste="Paste", selall="Select all",
     fsys="System font", fsys8="System font 8x8", f6x8="6x8 font",
@@ -75,7 +75,7 @@ EN = dict(
     inverse="Inverse colours", mcol="Shell colours", medit="Custom colours...",
     nexttab="Next tab", prevtab="Previous tab",
     # Environment dialog
-    env_title="MSTerm - shell environment",
+    env_title="MShell - shell environment",
     lab_shell="Own shell:", lab_start="Start in:", lab_extra="Extra:",
     ashunix="Unix commands (ls, grep ...) in ASH, VSH, CP/M, DOS",
     lab_font="Font:", fn_sys="System",
@@ -84,10 +84,10 @@ EN = dict(
     ok="OK", save="Save", cancel="Cancel",
     # colour dialog
     col_shell="Shell:", col_r="R", col_g="G", col_b="B", col_amber="Amber", col_std="Standard", col_paper="Paper", col_midnight="Midnight", col_phosphor="Phosphor", col_ocean="Ocean",
-    col_title="MSTerm - colours",
+    col_title="MShell - colours",
     col_bg="Background:", col_text="Text:", col_cur="Cursor:",
     # font dialog
-    font_title="MSTerm - console font (GDOS)",
+    font_title="MShell - console font (GDOS)",
     font_font="Font:", font_size="Size:",
     font_note="Fixed-width fonts suit a console best.",
     pt="%d pt", fixed="fixed width", prop="proportional", fontof="(font %d of %d)",
@@ -104,26 +104,28 @@ EN = dict(
     close="Close",
     # alerts
     al_fontopen="[1][ Can't open the font file. ][ OK ]",
-    al_fontbad="[1][ That is not a font MSTerm | can read: a MeagRE diskfont | (FONTS:topaz/8 ...) or a raw | 8x8 / 8x16 font of 2048 or | 4096 bytes. ][ OK ]",
+    al_fontbad="[1][ That is not a font MShell | can read: a MeagRE diskfont | (FONTS:topaz/8 ...) or a raw | 8x8 / 8x16 font of 2048 or | 4096 bytes. ][ OK ]",
     al_needcol="[1][ The MeagRE colours need a | colour screen (4 or more | colours). ][ OK ]",
     al_hex="[1][ Each colour is three hex | digits, 0-9 and A-F, | e.g. 05A. ][ OK ]",
-    al_maxtabs="[1][ This window already has | the maximum number of tabs. ][ OK ]",
+    al_maxtabs="[1][ This window already has as | many tabs as fit across the | screen. Alt-N opens a new | window. ][ OK ]",
     al_nomemsh="[3][ Not enough memory for | another shell. ][ OK ]",
     al_nowin="[1][ No more windows available. ][ OK ]",
     al_aeswin="[3][ The AES has no more | windows. ][ OK ]",
     al_clip="[3][ Cannot write the clipboard | (SCRAP.TXT). ][ OK ]",
     al_ownshell="[1][ Own shell is chosen but no | program is set: MSH is | used until one is. ][ OK ]",
-    al_inf="[3][ Could not write | MSTERM.INF. ][ OK ]",
+    al_inf="[3][ Could not write | MSHELL.INF. ][ OK ]",
     al_nogdos="[1][ No GDOS is loaded. | Install NVDI, SpeedoGDOS, | FSMGDOS or AMCGDOS to use | other fonts. ][ OK ]",
     al_nofonts="[1][ GDOS has no fonts to offer. | Check your ASSIGN.SYS | or font folder. ][ OK ]",
-    al_quit="[2][ Quit MSTerm and end | all running shells? ][Quit|Cancel]",
+    al_quit="[2][ Quit MShell and end | all running shells? ][Quit|Cancel]",
     al_closewin="[2][ Close this window and | all the shells in its tabs? ][Close|Cancel]",
-    al_nomem="[3][ MSTerm: not enough memory. ][ Quit ]",
-    al_lowres="[3][ MSTerm needs a screen at | least 640 pixels wide. ][ Quit ]",
+    al_nomem="[3][ MShell: not enough memory. ][ Quit ]",
+    al_lowres="[3][ MShell needs a screen at | least 320 pixels wide. ][ Quit ]",
     al_sesread="[3][ Could not read that | session file. ][ OK ]",
     al_seswrite="[3][ Could not write the | session file. ][ OK ]",
-    tm_sesopen="Open an MSTerm session",
+    tm_sesopen="Open an MShell session",
     tm_sessave="Save the windows and tabs",
+    jb_head="Jobs", jb_none="No jobs", jb_run="Running", jb_stop="Stopped",
+    jb_fg="Bring to the foreground", jb_bg="Continue in the background", jb_kill="Kill",
     # terminal messages
     tm_startdir="[cannot change to start directory %s]",
     tm_nopty="[no pseudo-tty available: using pipes, local line editing]",
@@ -136,14 +138,14 @@ DE = dict(
     t_desk=" MShell ", t_file=" Datei ", t_edit=" Bearbeiten ", t_view=" Ansicht ",
     about="Über MultiShell...",
     newwin="Neues Fenster", newtab="Neuer Tab", newpick="Neue Shell...", closetab="Tab schließen", splittab="Tab in neues Fenster", opensess="Sitzung öffnen...", savesess="Sitzung speichern...",
-    env="Umgebung...", restart="Shell neu starten", clear="Puffer löschen",
+    env="Umgebung...", boost="MultiShell bevorzugen", restart="Shell neu starten", clear="Puffer löschen",
     quit="Beenden",
     copy="Kopieren", paste="Einfügen", selall="Alles auswählen",
     fsys="Systemschrift", fsys8="Systemschrift 8x8", f6x8="6x8-Schrift",
     fgdos="GDOS-Schrift...", ffile="MeagRE-Schrift...",
     inverse="Farben umkehren", mcol="Shell-Farben", medit="Eigene Farben...",
     nexttab="Nächster Tab", prevtab="Voriger Tab",
-    env_title="MSTerm - Shell-Umgebung",
+    env_title="MShell - Shell-Umgebung",
     lab_shell="Shell-Prg:", lab_start="Start in:", lab_extra="Extra:",
     ashunix="Unix-Befehle (ls, grep ...) in ASH, VSH, CP/M, DOS",
     lab_font="Schrift:", fn_sys="System",
@@ -151,9 +153,9 @@ DE = dict(
     env_note="Eigene: beliebiges Programm, startet bei Wahl. Extra: NAME=Wert ...",
     ok="OK", save="Sichern", cancel="Abbruch",
     col_shell="Shell:", col_r="R", col_g="G", col_b="B", col_amber="Bernstein", col_std="Standard", col_paper="Papier", col_midnight="Mitternacht", col_phosphor="Phosphor", col_ocean="Ozean",
-    col_title="MSTerm - Farben",
+    col_title="MShell - Farben",
     col_bg="Hintergrund:", col_text="Text:", col_cur="Cursor:",
-    font_title="MSTerm - Konsolenschrift (GDOS)",
+    font_title="MShell - Konsolenschrift (GDOS)",
     font_font="Schrift:", font_size="Größe:",
     font_note="Für eine Konsole passen feste Breiten am besten.",
     pt="%d Pt", fixed="feste Breite", prop="proportional", fontof="(Schrift %d von %d)",
@@ -168,26 +170,28 @@ DE = dict(
     apply="Anwenden",
     close="Schließen",
     al_fontopen="[1][ Die Zeichensatzdatei kann | nicht geöffnet werden. ][ OK ]",
-    al_fontbad="[1][ Diesen Zeichensatz kann | MSTerm nicht lesen: nur | MeagRE-Diskfonts oder rohe | 8x8-/8x16-Zeichensätze mit | 2048 oder 4096 Bytes. ][ OK ]",
+    al_fontbad="[1][ Diesen Zeichensatz kann | MShell nicht lesen: nur | MeagRE-Diskfonts oder rohe | 8x8-/8x16-Zeichensätze mit | 2048 oder 4096 Bytes. ][ OK ]",
     al_needcol="[1][ Die MeagRE-Farben brauchen | einen Farbbildschirm (4 oder | mehr Farben). ][ OK ]",
     al_hex="[1][ Jede Farbe besteht aus drei | Hex-Ziffern, 0-9 und A-F, | z.B. 05A. ][ OK ]",
-    al_maxtabs="[1][ Dieses Fenster hat schon | die größte Anzahl Tabs. ][ OK ]",
+    al_maxtabs="[1][ Dieses Fenster hat schon so | viele Tabs, wie auf den | Bildschirm passen. Alt-N | öffnet ein neues Fenster. ][ OK ]",
     al_nomemsh="[3][ Nicht genug Speicher für | eine weitere Shell. ][ OK ]",
     al_nowin="[1][ Keine weiteren Fenster | verfügbar. ][ OK ]",
     al_aeswin="[3][ Das AES hat keine Fenster | mehr frei. ][ OK ]",
     al_clip="[3][ Das Klemmbrett (SCRAP.TXT) | kann nicht geschrieben | werden. ][ OK ]",
     al_ownshell="[1][ Eigene Shell gewählt, aber | kein Programm angegeben: | bis dahin läuft MSH. ][ OK ]",
-    al_inf="[3][ MSTERM.INF kann nicht | geschrieben werden. ][ OK ]",
+    al_inf="[3][ MSHELL.INF kann nicht | geschrieben werden. ][ OK ]",
     al_nogdos="[1][ Kein GDOS geladen. | Für andere Schriften NVDI, | SpeedoGDOS, FSMGDOS oder | AMCGDOS installieren. ][ OK ]",
     al_nofonts="[1][ GDOS bietet keine | Schriften an. ASSIGN.SYS | oder Schriftordner prüfen. ][ OK ]",
-    al_quit="[2][ MSTerm beenden und alle | laufenden Shells beenden? ][Beenden|Abbruch]",
+    al_quit="[2][ MShell beenden und alle | laufenden Shells beenden? ][Beenden|Abbruch]",
     al_closewin="[2][ Dieses Fenster und alle | Shells in seinen Tabs | schließen? ][Schließen|Abbruch]",
-    al_nomem="[3][ MSTerm: nicht genug | Speicher. ][ Ende ]",
-    al_lowres="[3][ MSTerm braucht einen | Bildschirm mit mindestens | 640 Punkten Breite. ][ Ende ]",
+    al_nomem="[3][ MShell: nicht genug | Speicher. ][ Ende ]",
+    al_lowres="[3][ MShell braucht einen | Bildschirm mit mindestens | 320 Punkten Breite. ][ Ende ]",
     al_sesread="[3][ Die Sitzungsdatei ist | nicht lesbar. ][ OK ]",
     al_seswrite="[3][ Die Sitzungsdatei konnte | nicht geschrieben werden. ][ OK ]",
-    tm_sesopen="MSTerm-Sitzung öffnen",
+    tm_sesopen="MShell-Sitzung öffnen",
     tm_sessave="Fenster und Tabs speichern",
+    jb_head="Jobs", jb_none="Keine Jobs", jb_run="Läuft", jb_stop="Gestoppt",
+    jb_fg="In den Vordergrund holen", jb_bg="Im Hintergrund fortsetzen", jb_kill="Beenden",
     tm_startdir="[kann nicht in den Startordner %s wechseln]",
     tm_nopty="[kein Pseudo-TTY: Pipes, Zeilen werden lokal bearbeitet]",
     tm_restarted="[Shell neu gestartet]",
@@ -199,14 +203,14 @@ FR = dict(
     t_desk=" MShell ", t_file=" Fichier ", t_edit=" Edition ", t_view=" Affichage ",
     about="A propos de MultiShell...",
     newwin="Nouvelle fenêtre", newtab="Nouvel onglet", newpick="Nouveau shell...", closetab="Fermer l'onglet", splittab="Onglet en fenêtre", opensess="Ouvrir session...", savesess="Sauver session...",
-    env="Environnement...", restart="Relancer le shell", clear="Effacer l'historique",
+    env="Environnement...", boost="Priorité à MultiShell", restart="Relancer le shell", clear="Effacer l'historique",
     quit="Quitter",
     copy="Copier", paste="Coller", selall="Tout sélectionner",
     fsys="Police système", fsys8="Police système 8x8", f6x8="Police 6x8",
     fgdos="Police GDOS...", ffile="Police MeagRE...",
     inverse="Inverser les couleurs", mcol="Couleurs du shell", medit="Couleurs perso...",
     nexttab="Onglet suivant", prevtab="Onglet précédent",
-    env_title="MSTerm - environnement du shell",
+    env_title="MShell - environnement du shell",
     lab_shell="Programme:", lab_start="Dossier:", lab_extra="Extra:",
     ashunix="Commandes Unix (ls, grep ...) dans ASH, VSH, CP/M, DOS",
     lab_font="Police:", fn_sys="Système",
@@ -214,9 +218,9 @@ FR = dict(
     env_note="Autre: tout programme, lancé dès le choix. Extra: NOM=valeur ...",
     ok="OK", save="Sauver", cancel="Annuler",
     col_shell="Shell :", col_r="R", col_g="V", col_b="B", col_amber="Ambre", col_std="Standard", col_paper="Papier", col_midnight="Minuit", col_phosphor="Phosphore", col_ocean="Océan",
-    col_title="MSTerm - couleurs",
+    col_title="MShell - couleurs",
     col_bg="Fond:", col_text="Texte:", col_cur="Curseur:",
-    font_title="MSTerm - police de la console (GDOS)",
+    font_title="MShell - police de la console (GDOS)",
     font_font="Police:", font_size="Taille:",
     font_note="Une police à chasse fixe convient le mieux.",
     pt="%d pt", fixed="chasse fixe", prop="proportionnelle", fontof="(police %d sur %d)",
@@ -224,33 +228,35 @@ FR = dict(
     ab_line1="Shells et console GEM pour MiNT et MagiC",
     ab_line2="Fenêtres, onglets, VT52, historique,",
     ab_line3="copier-coller, polices GDOS.",
-    ab_pty="Les shells utilisent des pseudo-terminaux.",
-    ab_pipe="Les shells utilisent de simples pipes.",
+    ab_pty="Shells sur des pseudo-terminaux.",
+    ab_pipe="Shells sur de simples pipes.",
     ab_copy="Copyright (c) 2026 Francis C Bullen",
     al_hex6="[1][ Chaque couleur compte six | chiffres hexa RRGGBB, | p.ex. 1E1E2E. ][ OK ]",
     apply="Appliquer",
     close="Fermer",
     al_fontopen="[1][ Impossible d'ouvrir le | fichier de police. ][ OK ]",
-    al_fontbad="[1][ MSTerm ne sait pas lire | cette police: seulement les | diskfonts MeagRE ou les | polices brutes 8x8 / 8x16 | de 2048 ou 4096 octets. ][ OK ]",
+    al_fontbad="[1][ MShell ne sait pas lire | cette police: seulement les | diskfonts MeagRE ou les | polices brutes 8x8 / 8x16 | de 2048 ou 4096 octets. ][ OK ]",
     al_needcol="[1][ Les couleurs MeagRE exigent | un écran couleur (4 couleurs | ou plus). ][ OK ]",
     al_hex="[1][ Chaque couleur compte trois | chiffres hexa, 0-9 et A-F, | p.ex. 05A. ][ OK ]",
-    al_maxtabs="[1][ Cette fenêtre a déjà le | nombre maximal d'onglets. ][ OK ]",
+    al_maxtabs="[1][ Cette fenêtre a déjà autant | d'onglets que l'écran peut en | montrer. Alt-N ouvre une | nouvelle fenêtre. ][ OK ]",
     al_nomemsh="[3][ Pas assez de mémoire | pour un autre shell. ][ OK ]",
     al_nowin="[1][ Plus de fenêtre | disponible. ][ OK ]",
     al_aeswin="[3][ L'AES n'a plus de | fenêtre libre. ][ OK ]",
     al_clip="[3][ Impossible d'écrire le | presse-papiers (SCRAP.TXT). ][ OK ]",
     al_ownshell="[1][ Autre shell choisi mais | aucun programme indiqué: | MSH sert en attendant. ][ OK ]",
-    al_inf="[3][ Impossible d'écrire | MSTERM.INF. ][ OK ]",
+    al_inf="[3][ Impossible d'écrire | MSHELL.INF. ][ OK ]",
     al_nogdos="[1][ Aucun GDOS chargé. | Installez NVDI, SpeedoGDOS, | FSMGDOS ou AMCGDOS pour | d'autres polices. ][ OK ]",
     al_nofonts="[1][ GDOS n'offre aucune police. | Vérifiez ASSIGN.SYS ou | le dossier des polices. ][ OK ]",
-    al_quit="[2][ Quitter MSTerm et arrêter | tous les shells? ][Quitter|Annuler]",
+    al_quit="[2][ Quitter MShell et arrêter | tous les shells? ][Quitter|Annuler]",
     al_closewin="[2][ Fermer cette fenêtre et | tous les shells de ses | onglets? ][Fermer|Annuler]",
-    al_nomem="[3][ MSTerm: pas assez de | mémoire. ][ Quitter ]",
-    al_lowres="[3][ MSTerm exige un écran | d'au moins 640 points | de large. ][ Quitter ]",
+    al_nomem="[3][ MShell: pas assez de | mémoire. ][ Quitter ]",
+    al_lowres="[3][ MShell exige un écran | d'au moins 320 points | de large. ][ Quitter ]",
     al_sesread="[3][ Impossible de lire | ce fichier de session. ][ OK ]",
     al_seswrite="[3][ Impossible d'écrire | le fichier de session. ][ OK ]",
-    tm_sesopen="Ouvrir une session MSTerm",
+    tm_sesopen="Ouvrir une session MShell",
     tm_sessave="Enregistrer fenêtres et onglets",
+    jb_head="Tâches", jb_none="Aucune tâche", jb_run="En cours", jb_stop="Arrêtée",
+    jb_fg="Ramener au premier plan", jb_bg="Continuer en arrière-plan", jb_kill="Tuer",
     tm_startdir="[impossible d'aller au dossier de départ %s]",
     tm_nopty="[pas de pseudo-tty: pipes, édition de ligne locale]",
     tm_restarted="[shell relancé]",
@@ -262,14 +268,14 @@ IT = dict(
     t_desk=" MShell ", t_file=" File ", t_edit=" Modifica ", t_view=" Vista ",
     about="Informazioni su MultiShell...",
     newwin="Nuova finestra", newtab="Nuova scheda", newpick="Nuova shell...", closetab="Chiudi scheda", splittab="Scheda in finestra", opensess="Apri sessione...", savesess="Salva sessione...",
-    env="Ambiente...", restart="Riavvia la shell", clear="Cancella cronologia",
+    env="Ambiente...", boost="Priorità a MultiShell", restart="Riavvia la shell", clear="Cancella cronologia",
     quit="Esci",
     copy="Copia", paste="Incolla", selall="Seleziona tutto",
     fsys="Font di sistema", fsys8="Font di sistema 8x8", f6x8="Font 6x8",
     fgdos="Font GDOS...", ffile="Font MeagRE...",
     inverse="Inverti i colori", mcol="Colori della shell", medit="Colori personali...",
     nexttab="Scheda seguente", prevtab="Scheda precedente",
-    env_title="MSTerm - ambiente della shell",
+    env_title="MShell - ambiente della shell",
     lab_shell="Programma:", lab_start="Avvia in:", lab_extra="Extra:",
     ashunix="Comandi Unix (ls, grep ...) in ASH, VSH, CP/M, DOS",
     lab_font="Font:", fn_sys="Sistema",
@@ -277,9 +283,9 @@ IT = dict(
     env_note="Altra: qualsiasi programma, avviato se scelto. Extra: NOME=valore ...",
     ok="OK", save="Salva", cancel="Annulla",
     col_shell="Shell:", col_r="R", col_g="G", col_b="B", col_amber="Ambra", col_std="Standard", col_paper="Carta", col_midnight="Mezzanotte", col_phosphor="Fosforo", col_ocean="Oceano",
-    col_title="MSTerm - colori",
+    col_title="MShell - colori",
     col_bg="Sfondo:", col_text="Testo:", col_cur="Cursore:",
-    font_title="MSTerm - font della console (GDOS)",
+    font_title="MShell - font della console (GDOS)",
     font_font="Font:", font_size="Corpo:",
     font_note="Per una console i font a passo fisso sono i migliori.",
     pt="%d pt", fixed="passo fisso", prop="proporzionale", fontof="(font %d di %d)",
@@ -294,26 +300,28 @@ IT = dict(
     apply="Applica",
     close="Chiudi",
     al_fontopen="[1][ Impossibile aprire il | file del font. ][ OK ]",
-    al_fontbad="[1][ MSTerm non sa leggere | questo font: solo diskfont | MeagRE o font grezzi | 8x8 / 8x16 di 2048 o | 4096 byte. ][ OK ]",
+    al_fontbad="[1][ MShell non sa leggere | questo font: solo diskfont | MeagRE o font grezzi | 8x8 / 8x16 di 2048 o | 4096 byte. ][ OK ]",
     al_needcol="[1][ I colori MeagRE richiedono | uno schermo a colori (4 o | più colori). ][ OK ]",
     al_hex="[1][ Ogni colore ha tre cifre | esadecimali, 0-9 e A-F, | p.es. 05A. ][ OK ]",
-    al_maxtabs="[1][ Questa finestra ha già il | numero massimo di schede. ][ OK ]",
+    al_maxtabs="[1][ Questa finestra ha già | tutte le schede che entrano | nello schermo. Alt-N apre | una nuova finestra. ][ OK ]",
     al_nomemsh="[3][ Memoria insufficiente | per un'altra shell. ][ OK ]",
     al_nowin="[1][ Nessuna altra finestra | disponibile. ][ OK ]",
     al_aeswin="[3][ L'AES non ha più | finestre libere. ][ OK ]",
     al_clip="[3][ Impossibile scrivere gli | appunti (SCRAP.TXT). ][ OK ]",
     al_ownshell="[1][ Scelta un'altra shell ma | nessun programma indicato: | intanto si usa MSH. ][ OK ]",
-    al_inf="[3][ Impossibile scrivere | MSTERM.INF. ][ OK ]",
+    al_inf="[3][ Impossibile scrivere | MSHELL.INF. ][ OK ]",
     al_nogdos="[1][ Nessun GDOS caricato. | Installare NVDI, SpeedoGDOS, | FSMGDOS o AMCGDOS per | altri font. ][ OK ]",
     al_nofonts="[1][ GDOS non offre alcun font. | Controllare ASSIGN.SYS o | la cartella dei font. ][ OK ]",
-    al_quit="[2][ Uscire da MSTerm e | chiudere tutte le shell? ][Esci|Annulla]",
+    al_quit="[2][ Uscire da MShell e | chiudere tutte le shell? ][Esci|Annulla]",
     al_closewin="[2][ Chiudere questa finestra e | tutte le shell delle sue | schede? ][Chiudi|Annulla]",
-    al_nomem="[3][ MSTerm: memoria | insufficiente. ][ Esci ]",
-    al_lowres="[3][ MSTerm richiede uno | schermo largo almeno | 640 punti. ][ Esci ]",
+    al_nomem="[3][ MShell: memoria | insufficiente. ][ Esci ]",
+    al_lowres="[3][ MShell richiede uno | schermo largo almeno | 320 punti. ][ Esci ]",
     al_sesread="[3][ Impossibile leggere | il file di sessione. ][ OK ]",
     al_seswrite="[3][ Impossibile scrivere | il file di sessione. ][ OK ]",
-    tm_sesopen="Apri una sessione MSTerm",
+    tm_sesopen="Apri una sessione MShell",
     tm_sessave="Salva finestre e schede",
+    jb_head="Job", jb_none="Nessun job", jb_run="In esecuzione", jb_stop="Fermato",
+    jb_fg="Porta in primo piano", jb_bg="Continua in background", jb_kill="Termina",
     tm_startdir="[impossibile passare alla cartella iniziale %s]",
     tm_nopty="[nessun pseudo-tty: pipe, modifica della riga locale]",
     tm_restarted="[shell riavviata]",
@@ -325,14 +333,14 @@ ES = dict(
     t_desk=" MShell ", t_file=" Archivo ", t_edit=" Edición ", t_view=" Ver ",
     about="Acerca de MultiShell...",
     newwin="Nueva ventana", newtab="Nueva pestaña", newpick="Nuevo shell...", closetab="Cerrar pestaña", splittab="Pestaña a ventana", opensess="Abrir sesión...", savesess="Guardar sesión...",
-    env="Entorno...", restart="Reiniciar el shell", clear="Borrar el historial",
+    env="Entorno...", boost="Prioridad a MultiShell", restart="Reiniciar el shell", clear="Borrar el historial",
     quit="Salir",
     copy="Copiar", paste="Pegar", selall="Seleccionar todo",
     fsys="Fuente del sistema", fsys8="Fuente sistema 8x8", f6x8="Fuente 6x8",
     fgdos="Fuente GDOS...", ffile="Fuente MeagRE...",
     inverse="Invertir colores", mcol="Colores del shell", medit="Colores propios...",
     nexttab="Pestaña siguiente", prevtab="Pestaña anterior",
-    env_title="MSTerm - entorno del shell",
+    env_title="MShell - entorno del shell",
     lab_shell="Programa:", lab_start="Iniciar en", lab_extra="Extra:",
     ashunix="Comandos Unix (ls, grep ...) en ASH, VSH, CP/M, DOS",
     lab_font="Fuente:", fn_sys="Sistema",
@@ -340,9 +348,9 @@ ES = dict(
     env_note="Otro: cualquier programa, se inicia al elegirlo. Extra: NOMBRE=valor ...",
     ok="OK", save="Guardar", cancel="Cancelar",
     col_shell="Shell:", col_r="R", col_g="V", col_b="A", col_amber="Ambar", col_std="Estándar", col_paper="Papel", col_midnight="Medianoche", col_phosphor="Fósforo", col_ocean="Océano",
-    col_title="MSTerm - colores",
+    col_title="MShell - colores",
     col_bg="Fondo:", col_text="Texto:", col_cur="Cursor:",
-    font_title="MSTerm - fuente de la consola (GDOS)",
+    font_title="MShell - fuente de la consola (GDOS)",
     font_font="Fuente:", font_size="Tamaño:",
     font_note="Para una consola, mejor una fuente de ancho fijo.",
     pt="%d pt", fixed="ancho fijo", prop="proporcional", fontof="(fuente %d de %d)",
@@ -357,26 +365,28 @@ ES = dict(
     apply="Aplicar",
     close="Cerrar",
     al_fontopen="[1][ No se puede abrir el | archivo de la fuente. ][ OK ]",
-    al_fontbad="[1][ MSTerm no sabe leer esta | fuente: solo diskfonts | MeagRE o fuentes simples | 8x8 / 8x16 de 2048 o | 4096 bytes. ][ OK ]",
+    al_fontbad="[1][ MShell no sabe leer esta | fuente: solo diskfonts | MeagRE o fuentes simples | 8x8 / 8x16 de 2048 o | 4096 bytes. ][ OK ]",
     al_needcol="[1][ Los colores MeagRE exigen | una pantalla en color (4 o | más colores). ][ OK ]",
     al_hex="[1][ Cada color son tres | cifras hexadecimales, 0-9 | y A-F, p.ej. 05A. ][ OK ]",
-    al_maxtabs="[1][ Esta ventana ya tiene el | máximo de pestañas. ][ OK ]",
+    al_maxtabs="[1][ Esta ventana ya tiene las | pestañas que caben en la | pantalla. Alt-N abre una | ventana nueva. ][ OK ]",
     al_nomemsh="[3][ No hay memoria para | otro shell. ][ OK ]",
     al_nowin="[1][ No quedan ventanas | disponibles. ][ OK ]",
     al_aeswin="[3][ El AES no tiene más | ventanas libres. ][ OK ]",
     al_clip="[3][ No se puede escribir el | portapapeles (SCRAP.TXT). ][ OK ]",
     al_ownshell="[1][ Se eligió otro shell pero | no hay programa indicado: | mientras tanto se usa MSH. ][ OK ]",
-    al_inf="[3][ No se puede escribir | MSTERM.INF. ][ OK ]",
+    al_inf="[3][ No se puede escribir | MSHELL.INF. ][ OK ]",
     al_nogdos="[1][ No hay ningún GDOS. | Instale NVDI, SpeedoGDOS, | FSMGDOS o AMCGDOS para | usar otras fuentes. ][ OK ]",
     al_nofonts="[1][ GDOS no ofrece fuentes. | Revise ASSIGN.SYS o la | carpeta de fuentes. ][ OK ]",
-    al_quit="[2][ ¿Salir de MSTerm y cerrar | todos los shells? ][Salir|Cancelar]",
+    al_quit="[2][ ¿Salir de MShell y cerrar | todos los shells? ][Salir|Cancelar]",
     al_closewin="[2][ ¿Cerrar esta ventana y | todos los shells de sus | pestañas? ][Cerrar|Cancelar]",
-    al_nomem="[3][ MSTerm: no hay memoria | suficiente. ][ Salir ]",
-    al_lowres="[3][ MSTerm necesita una | pantalla de al menos | 640 puntos de ancho. ][ Salir ]",
+    al_nomem="[3][ MShell: no hay memoria | suficiente. ][ Salir ]",
+    al_lowres="[3][ MShell necesita una | pantalla de al menos | 320 puntos de ancho. ][ Salir ]",
     al_sesread="[3][ No se puede leer | el archivo de sesión. ][ OK ]",
     al_seswrite="[3][ No se puede escribir | el archivo de sesión. ][ OK ]",
-    tm_sesopen="Abrir una sesión de MSTerm",
+    tm_sesopen="Abrir una sesión de MShell",
     tm_sessave="Guardar ventanas y pestañas",
+    jb_head="Trabajos", jb_none="Ningún trabajo", jb_run="En marcha", jb_stop="Detenido",
+    jb_fg="Traer al primer plano", jb_bg="Seguir en segundo plano", jb_kill="Terminar",
     tm_startdir="[no se puede ir a la carpeta inicial %s]",
     tm_nopty="[sin pseudo-tty: pipes, edición de línea local]",
     tm_restarted="[shell reiniciado]",
@@ -397,7 +407,8 @@ FREE = ["al_fontopen", "al_fontbad", "al_needcol", "al_hex", "al_maxtabs", "al_n
         "al_hex6", "al_sesread", "al_seswrite",
         "tm_startdir", "tm_nopty", "tm_restarted", "tm_finished", "tm_cantstart",
         "pt", "fixed", "prop", "fontof", "ab_pty", "ab_pipe", "tm_sesopen", "tm_sessave",
-        "pp_tab", "pp_win"]
+        "pp_tab", "pp_win",
+        "jb_head", "jb_none", "jb_run", "jb_stop", "jb_fg", "jb_bg", "jb_kill"]
 
 # the New shell... popup's headings: the menu's own words
 for _code, _L in LANGS:
@@ -445,6 +456,7 @@ def menu_tree(L, problems):
                               ("inverse", ALT + "I", "I_INVERSE"), ("mcol", ALT + "P", "I_MEAGRECOL"),
                               ("medit", "", "I_MEAGREEDIT"),
                               (None, "", "I_VSEP2"),
+                              ("boost", "", "I_BOOST"),
                               ("nexttab", "^Tab", "I_NEXTTAB"),
                               ("prevtab", "^" + SHIFT + "Tab", "I_PREVTAB")]),
     ]
@@ -521,10 +533,41 @@ def dialog(name, w, h, kids):
 
 
 WORST = [0]
-SLEN = 64                                  # length of a setting (msterm.c)
+SLEN = 64                                  # length of a setting (mshell.c)
 
 
-def env_tree(L):
+def wrap(text, width):
+    """text in lines of at most width characters, broken at spaces"""
+    lines, cur = [], ""
+    for word in text.split():
+        if cur and len(cur) + 1 + len(word) > width:
+            lines.append(cur)
+            cur = word
+        else:
+            cur = (cur + " " + word) if cur else word
+    lines.append(cur)
+    return lines
+
+
+def extra_lines(prefix, lines, x, y, kids):
+    """the 2nd... lines of a wrapped text, as plain strings added at the end
+    of the dialog (after every object the program uses, so the numbers of
+    those stay the same as in the wide dialog)"""
+    for i, ln in enumerate(lines[1:]):
+        kids.append(Ob("%s_X%d" % (prefix, i + 1), G_STRING, x, y + 1 + i, len(ln), 1, text=ln))
+
+
+# Narrow screens (ST low resolution, 320 pixels: 40 characters of the
+# system font) get their own dialogs, laid out for 40 columns: the same
+# objects in the same order (so mshell_r.h serves both), long texts
+# wrapped onto lines of their own added at the end.
+NCOLS = 40
+NVIS = 26                                  # an editable setting's visible part when narrow
+
+
+def env_tree(L, narrow=False):
+    if narrow:
+        return env_tree_narrow(L)
     w = SLEN + 14
     kids = [Ob("DL_TITLE", G_STRING, 2, 1, len(L["env_title"]), 1, text=L["env_title"])]
     labels = ["PATH:", "HOME:", "MANPATH:", "PAGER:", L["lab_shell"], L["lab_start"], L["lab_extra"]]
@@ -574,7 +617,59 @@ def env_tree(L):
     return dialog("DL_BOX", w, y3 + 6, kids)
 
 
-def colour_tree(L):
+def env_tree_narrow(L):
+    w = NCOLS
+    extra = []
+    kids = [Ob("DL_TITLE", G_STRING, 1, 1, len(L["env_title"]), 1, text=L["env_title"])]
+    labels = ["PATH:", "HOME:", "MANPATH:", "PAGER:", L["lab_shell"], L["lab_start"], L["lab_extra"]]
+    fx = 12
+    for i in range(len(labels)):
+        # the whole setting fits (txtlen); NVIS characters show, and an AES
+        # with scrolling text fields (MagiC, XaAES, N.AES) scrolls the rest
+        kids.append(Ob("DL_F%d" % i, G_FTEXT, fx, 2 + i, NVIS, 1, flags=EDITABLE,
+                       ted=ted("", "_" * NVIS, "X" * NVIS, txtlen=SLEN + 1)))
+    for i, lab in enumerate(labels):
+        kids.append(Ob("DL_L%d" % i, G_STRING, 1, 2 + i, len(lab), 1, text=lab))
+    shells = (("DL_PMINT", "sh_msh"), ("DL_PMEAGRE", "sh_ash"), ("DL_PVMS", "sh_vsh"), ("DL_PCPM", "sh_cpm"),
+              ("DL_PDOS", "sh_dos"), ("DL_POWN", "sh_own"))
+    fonts = (("DL_FSYS", L["fn_sys"]), ("DL_FSYS8", "8x8"), ("DL_F6X8", "6x8"))
+    lab_w = max(len(L["shell"]), len(L["lab_font"])) + 2
+    x0 = 1 + lab_w
+    # three to a row, 2 apart: as wide as the longest name allows
+    bw = min(max([len(L[k]) for _, k in shells] + [len(t) for _, t in fonts]) + 2,
+             (w - 1 - x0 - 4) // 3)
+    y = 10
+    kids.append(Ob("DL_PLABEL", G_STRING, 1, y, len(L["shell"]), 1, text=L["shell"]))
+    for k, (name, key) in enumerate(shells):
+        kids.append(button(name, L[key], x0 + (k % 3) * (bw + 2), y + 2 * (k // 3), w=bw,
+                           flags=SELECTABLE | RBUTTON | TOUCHEXIT, look=FL3DIND))
+    y2 = y + 4
+    kids.append(Ob("DL_FLABEL", G_STRING, 1, y2, len(L["lab_font"]), 1, text=L["lab_font"]))
+    fk, fxx = [], 0
+    for name, text in fonts:
+        fk.append(button(name, text, fxx, 0, w=bw, flags=SELECTABLE | RBUTTON, look=FL3DIND))
+        fxx += bw + 2
+    kids.append(Ob("DL_FONTS", G_IBOX, x0, y2, fxx - 2, 1, kids=fk))
+    # the ASH checkbox: just its words up to the "(" (no room for the rest
+    # on 25 rows of 8 pixels; the manual says which shells)
+    au = L["ashunix"]
+    head = au.split(" (")[0] if " (" in au else au
+    y3 = y2 + 2
+    kids.append(button("DL_ASHUNIX", wrap(head, NCOLS - 8)[0], 2, y3, flags=SELECTABLE, look=FL3DIND))
+    yn = y3 + 2
+    nl = wrap(L["env_note"], NCOLS - 2)
+    kids.append(Ob("DL_NOTE", G_STRING, 1, yn, len(nl[0]), 1, text=nl[0]))
+    extra_lines("DL_NOTE", nl, 1, yn, extra)
+    yb = yn + len(nl) + 1
+    kids += right_buttons([("DL_OK", L["ok"], SELECTABLE | DEFAULT | EXIT),
+                           ("DL_SAVE", L["save"], SELECTABLE | EXIT),
+                           ("DL_CANCEL", L["cancel"], SELECTABLE | EXIT)], w - 1, yb)
+    return dialog("DL_BOX", w, yb + 2, kids + extra)
+
+
+def colour_tree(L, narrow=False):
+    if narrow:
+        return colour_tree_narrow(L)
     """the colours of a shell: red, green and blue sliders (0-15) for the
     background, the text and the cursor, and a few ready-made sets"""
     labs = [L["col_bg"], L["col_text"], L["col_cur"]]
@@ -613,7 +708,43 @@ def colour_tree(L):
     return dialog("CD_BOX", w, 19, kids)
 
 
-def font_tree(L):
+def colour_tree_narrow(L):
+    labs = [L["col_bg"], L["col_text"], L["col_cur"]]
+    w = NCOLS
+    TW = 8
+    extra = []
+    tl = wrap(L["col_title"], NCOLS - 2)
+    kids = [Ob("CD_TITLE", G_STRING, 1, 1, len(tl[0]), 1, text=tl[0]),
+            Ob("CD_LSHELL", G_STRING, 1, 2, len(L["col_shell"]), 1, text=L["col_shell"]),
+            Ob("CD_SHELL", G_STRING, len(L["col_shell"]) + 2, 2, 12, 1, text="MSH" + " " * 9)]
+    xs = [2 + j * (TW + 4) for j in range(3)]
+    for j, g in enumerate((L["col_r"], L["col_g"], L["col_b"])):
+        kids.append(Ob("CD_H%d" % j, G_STRING, xs[j] + TW // 2, 3, len(g), 1, text=g))
+    for i, lab in enumerate(labs):
+        y = 4 + 3 * i
+        kids.append(Ob("CD_L%d" % i, G_STRING, 1, y, len(lab), 1, text=lab))
+        for j in range(3):
+            knob = Ob("CD_K%d%d" % (i, j), G_BOX, 0, 0, 1, 1, flags=TOUCHEXIT, spec=0x00011171)
+            kids.append(Ob("CD_T%d%d" % (i, j), G_BOX, xs[j], y + 1, TW, 1, flags=TOUCHEXIT, spec=0x00011111, kids=[knob]))
+            kids.append(Ob("CD_V%d%d" % (i, j), G_STRING, xs[j] + TW + 1, y + 1, 2, 1, text="15"))
+    names = [("CD_STD", L["col_std"]), ("CD_WB13", "WB 1.3"), ("CD_WB20", "WB 2.0"),
+             ("CD_VMS", "VMS"), ("CD_AMBER", L["col_amber"]),
+             ("CD_PAPER", L["col_paper"]), ("CD_SOLAR", "Solarized"), ("CD_MIDNIGHT", L["col_midnight"]),
+             ("CD_PHOSPHOR", L["col_phosphor"]), ("CD_OCEAN", L["col_ocean"])]
+    bw = max(len(t) for _, t in names) + 1
+    per = 3
+    gap = (w - 2 - per * bw) // (per - 1)
+    for k, (name, text) in enumerate(names):
+        kids.append(button(name, text, 1 + (k % per) * (bw + gap), 13 + 2 * (k // per), w=bw))
+    yb = 13 + 2 * ((len(names) + per - 1) // per)
+    kids += right_buttons([("CD_OK", L["ok"], SELECTABLE | DEFAULT | EXIT),
+                           ("CD_CANCEL", L["cancel"], SELECTABLE | EXIT)], w - 1, yb)
+    return dialog("CD_BOX", w, yb + 2, kids + extra)
+
+
+def font_tree(L, narrow=False):
+    if narrow:
+        return font_tree_narrow(L)
     lw = max(len(L["font_font"]), len(L["font_size"])) + 1
     x0 = 2 + lw + 1
     w = max(48, x0 + 38, len(L["font_title"]) + 4, len(L["font_note"]) + 4)
@@ -633,7 +764,34 @@ def font_tree(L):
     return dialog("FD_BOX", w, 12, kids)
 
 
-def about_tree(L):
+def font_tree_narrow(L):
+    w = NCOLS
+    extra = []
+    tl = wrap(L["font_title"], NCOLS - 2)
+    kids = [Ob("FD_TITLE", G_STRING, 1, 1, len(tl[0]), 1, text=tl[0]),
+            Ob("FD_FLABEL", G_STRING, 1, 2 + len(tl), len(L["font_font"]), 1, text=L["font_font"]),
+            button("FD_PREV", "\x04", 1, 3 + len(tl), 3, flags=TOUCHEXIT),
+            Ob("FD_NAME", G_BUTTON, 5, 3 + len(tl), 30, 1, flags=FL3DBAK, text=" " * 29),
+            button("FD_NEXT", "\x03", 36, 3 + len(tl), 3, flags=TOUCHEXIT)]
+    y = 5 + len(tl)
+    kids += [Ob("FD_SLABEL", G_STRING, 1, y, len(L["font_size"]), 1, text=L["font_size"]),
+             button("FD_MINUS", "-", 1, y + 1, 3, flags=TOUCHEXIT),
+             Ob("FD_SIZE", G_BUTTON, 5, y + 1, 10, 1, flags=FL3DBAK, text=" " * 11),
+             button("FD_PLUS", "+", 16, y + 1, 3, flags=TOUCHEXIT),
+             Ob("FD_KIND", G_STRING, 1, y + 3, 38, 1, text=" " * 38)]
+    nl = wrap(L["font_note"], NCOLS - 2)
+    kids.append(Ob("FD_NOTE", G_STRING, 1, y + 4, len(nl[0]), 1, text=nl[0]))
+    extra_lines("FD_NOTE", nl, 1, y + 4, extra)
+    yb = y + 5 + len(nl)
+    kids += right_buttons([("FD_OK", L["ok"], SELECTABLE | DEFAULT | EXIT),
+                           ("FD_CANCEL", L["cancel"], SELECTABLE | EXIT)], w - 1, yb)
+    extra_lines("FD_TITLE", tl, 1, 1, extra)
+    return dialog("FD_BOX", w, yb + 2, kids + extra)
+
+
+def about_tree(L, narrow=False):
+    if narrow:
+        return about_tree_narrow(L)
     lines = [L["ab_line1"], L["ab_line2"], L["ab_line3"], L["ab_pty"], L["ab_pipe"], L["ab_copy"]]
     w = max(40, max(len(s) for s in lines) + 6)
 
@@ -654,8 +812,38 @@ def about_tree(L):
     return dialog("AB_BOX", w, 15, kids)
 
 
+def about_tree_narrow(L):
+    w = NCOLS
+    extra = []
+    y = [1]
+
+    def centred(name, text, font=3, gap=0):
+        lines = wrap(text, w - 4) if text.strip() else [text]
+        o = Ob(name, G_TEXT, 1, y[0], w - 2, 1, ted=ted(lines[0], "", "", font=font, just=2, color=0x1100))
+        for i, ln in enumerate(lines[1:]):
+            extra.append(Ob("%s_X%d" % (name, i + 1), G_TEXT, 1, y[0] + 1 + i, w - 2, 1,
+                            ted=ted(ln, "", "", font=font, just=2, color=0x1100)))
+        y[0] += len(lines) + gap
+        return o
+    kids = [centred("AB_TITLE", L["ab_title"]),
+            centred("AB_VERSION", L["ab_ver"] % VERSION, font=5, gap=1),
+            centred("AB_LINE1", L["ab_line1"], gap=1),
+            centred("AB_LINE2", L["ab_line2"]),
+            centred("AB_LINE3", L["ab_line3"], gap=1),
+            centred("AB_MODE", " " * (w - 4), gap=1),
+            centred("AB_COPY", L["ab_copy"], gap=1)]
+    kids[0].state = 0
+    b = button("AB_OK", L["ok"], 0, y[0], flags=SELECTABLE | DEFAULT | EXIT)
+    b.x = (w - b.w) // 2
+    kids.append(b)
+    return dialog("AB_BOX", w, y[0] + 2, kids + extra)
+
+
 TREES = [("TR_MENU", menu_tree), ("TR_ENV", env_tree), ("TR_COLOUR", colour_tree),
          ("TR_FONT", font_tree), ("TR_ABOUT", about_tree)]
+# the narrow ones (ST low resolution), after them: same objects, 40 columns
+NARROW = [("TR_ENVN", env_tree), ("TR_COLOURN", colour_tree), ("TR_FONTN", font_tree),
+          ("TR_ABOUTN", about_tree)]
 
 
 def check_alert(key, s, problems):
@@ -681,11 +869,13 @@ def check_alert(key, s, problems):
             problems.append("%s: button '%s' is %d characters (10)" % (key, b, len(b)))
 
 
-def check_tree(root, problems):
+def check_tree(root, problems, narrow=False):
     if root.name == "M_ROOT":
         return
-    if root.w > 78 or root.h > 23:
-        problems.append("%s is %dx%d characters (78x23 at most)" % (root.name, root.w, root.h))
+    mw, mh = (NCOLS, 23) if narrow else (78, 23)
+    if root.w > mw or root.h > mh:
+        problems.append("%s%s is %dx%d characters (%dx%d at most)"
+                        % (root.name, " (narrow)" if narrow else "", root.w, root.h, mw, mh))
     for k in root.kids:
         if k.x + k.w > root.w or k.y + (k.h & 0xff) > root.h:
             problems.append("%s.%s sticks out of the dialog (%d+%d > %d)"
@@ -757,6 +947,20 @@ def build(L):
         root = fn(L, problems) if fn is menu_tree else fn(L)
         check_tree(root, problems)
         trees.append((tname, flatten(root)))
+    wide = dict(trees)
+    for tname, fn in NARROW:
+        root = fn(L, narrow=True)
+        check_tree(root, problems, narrow=True)
+        obs = flatten(root)
+        # the program's objects: the same, in the same places in the list
+        want = [o.name for o, a, b, c in wide[tname[:-1]]]
+        got = [o.name for o, a, b, c in obs][:len(want)]
+        if got != want:
+            problems.append("%s: objects differ from %s" % (tname, tname[:-1]))
+        trees.append((tname, obs))
+    for k in ("ab_pty", "ab_pipe"):
+        if len(L[k]) > NCOLS - 4:
+            problems.append("%s is %d characters (%d: the narrow About box)" % (k, len(L[k]), NCOLS - 4))
     return trees, problems
 
 
@@ -838,12 +1042,14 @@ def write_rsc(path, L, trees):
 
 
 def write_header(path, trees):
-    lines = ["/* msterm_r.h - MSTerm's resource numbers, made by tools/mkrsc.py:",
+    lines = ["/* mshell_r.h - MShell's resource numbers, made by tools/mkrsc.py:",
              " * don't edit; change the script and run it again. */",
-             "#ifndef MSTERM_R_H", "#define MSTERM_R_H", ""]
+             "#ifndef MSHELL_R_H", "#define MSHELL_R_H", ""]
     for i, (tname, obs) in enumerate(trees):
         lines.append("#define %-14s %d" % (tname, i))
     for tname, obs in trees:
+        if tname.endswith("N"):
+            continue                          # (a narrow one: the wide one's numbers)
         lines.append("")
         lines.append("/* %s */" % tname)
         for i, (o, nxt, head, tail) in enumerate(obs):
@@ -872,7 +1078,8 @@ def main():
     built = []
     for suffix, L in LANGS:
         trees, problems = build(L)
-        sig = [[o.name for o, a, b, c in obs] for t, obs in trees]
+        # (the narrow dialogs' wrapped lines differ in number by language)
+        sig = [[o.name for o, a, b, c in obs] for t, obs in trees if not t.endswith("N")]
         if names is None:
             names = sig
         elif sig != names:
@@ -885,9 +1092,9 @@ def main():
     if bad:
         raise SystemExit(1)
     for suffix, L, trees in built:
-        write_rsc(os.path.join(outdir, "MSTERM%s.RSC" % suffix), L, trees)
+        write_rsc(os.path.join(outdir, "MSHELL%s.RSC" % suffix), L, trees)
     if hdir:
-        write_header(os.path.join(hdir, "msterm_r.h"), built[0][2])
+        write_header(os.path.join(hdir, "mshell_r.h"), built[0][2])
 
 
 if __name__ == "__main__":

@@ -7,10 +7,10 @@ FROM/M/A,TO/A,QUIET/S
 .SH DESCRIPTION
 Moves files or directories into TO \- also to another drive (copying and deleting).
 .PP
-Move is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBMove ?\fR shows the template and asks for the arguments.
+Move is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/MOVE.TTP), as on the Amiga; RESIDENT Move keeps it on the RAM disk. Like any MeagREDOS command, \fBMove ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 Move #?.txt TO WORK:docs
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

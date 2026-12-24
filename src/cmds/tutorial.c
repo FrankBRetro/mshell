@@ -177,7 +177,7 @@ static const step ash_steps[] = {
 	  "(where ASH lives) and UNIX: (the Unix commands).", "Assign", 0 },
 	{ "Unix commands",
 	  "The Unix commands (ls, grep, top ...) are kept out of the way; UNIX:ls\n"
-	  "runs one.  (MSTerm's Environment dialog can put them on the path.)", "UNIX:ls", 0 },
+	  "runs one.  (MShell's Environment dialog can put them on the path.)", "UNIX:ls", 0 },
 	{ "Typing less",
 	  "Up and Down bring back earlier commands, Tab completes names and ^C\n"
 	  "stops a command.  Run starts one in the background, Status lists them.\n"

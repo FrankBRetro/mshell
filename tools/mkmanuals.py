@@ -272,9 +272,52 @@ def c_str(s):
     return (s.replace('\\\\', '\x02').replace('\\"', '"').replace('\\n', '\n').replace('\\t', '\t')
              .replace("\\'", "'").replace('\x02', '\\'))
 
-def c_table(path, marker):
-    """the entries of a { {...}, {...} } table: lists of fields (str, int, name or None)"""
+def macro_src(path, extra=None):
+    """a table header of KIND(field, ...) lines (cmdtab.h, verbs.h) as a C
+    table "TABLE[] = { {field, ...}, ... }"; extra maps a KIND to a field
+    put after the first three (ASH's internal flag)"""
     src = open(path).read()
+    out, i = [], 0
+    for m in re.finditer(r'^([A-Z]+)\(', src, re.M):
+        kind = m.group(1)
+        if kind in ('define',): continue
+        j, depth, inq = m.end(), 1, False
+        while depth:
+            c = src[j]
+            if inq:
+                if c == '\\': j += 1
+                elif c == '"': inq = False
+            elif c == '"': inq = True
+            elif c == '(': depth += 1
+            elif c == ')': depth -= 1
+            j += 1
+        fields = src[m.end():j - 1]
+        if extra and kind in extra:
+            parts = split_top(fields)
+            fields = ', '.join(parts[:3] + [extra[kind]] + parts[3:])
+        out.append('{ ' + fields + ' },')
+    defines = '\n'.join(re.findall(r'^#define\s+\w+\s+"[^\n]*$', src, re.M))
+    return defines + '\nTABLE[] = {\n' + '\n'.join(out) + '\n{ 0 }\n};\n'
+
+def split_top(s):
+    parts, cur, depth, inq, k = [], '', 0, False, 0
+    while k < len(s):
+        c = s[k]
+        if inq:
+            cur += c
+            if c == '\\': cur += s[k + 1]; k += 1
+            elif c == '"': inq = False
+        elif c == '"': inq = True; cur += c
+        elif c == ',' and depth == 0: parts.append(cur.strip()); cur = ''
+        else:
+            depth += {'(': 1, ')': -1}.get(c, 0); cur += c
+        k += 1
+    parts.append(cur.strip())
+    return parts
+
+def c_table(path, marker, src=None):
+    """the entries of a { {...}, {...} } table: lists of fields (str, int, name or None)"""
+    if src is None: src = open(path).read()
     defs = c_defines(src)
     i = src.index(marker)
     i = src.index('{', i + len(marker) - 1 if marker.endswith('{') else i) + 1
@@ -347,8 +390,8 @@ Tab :: complete a command or file name; press it twice to see the choices
 The history is saved when the shell ends and is there again next time.
 """
 
-MSTERM_START = """
-The shells run in MSTerm, the MShell terminal (MSHELL.PRG), in windows
+MSHELL_START = """
+The shells run in MShell, the MShell terminal (MSHELL.PRG), in windows
 and tabs. File > Environment... (Alt-E) chooses the shell a new tab runs:
 MSH, ASH, VSH, CP/M, DOS or a program of your own, and its settings:
 PATH, HOME, the start folder and any other variables. View > Custom colours...
@@ -361,7 +404,7 @@ INTRO = {
 'msh': """
 MSH is the bash-like shell of MSHELL: the Unix way of working, with
 pipes, redirection, job control and the Unix commands in the BIN folder
-(ls, cp, grep, less, vi, tar ...). It is the default shell of MSTerm.
+(ls, cp, grep, less, vi, tar ...). It is the default shell of MShell.
 
 = A first session
 
@@ -449,7 +492,7 @@ anything but x, [a-z] a class. Case never matters.
 = The Unix commands
 
 The Unix commands of MSHELL are kept apart, under UNIX:. UNIX:ls runs
-ls; Path UNIX: ADD puts them all on the path; MSTerm's "Unix commands in
+ls; Path UNIX: ADD puts them all on the path; MShell's "Unix commands in
 ..." setting does that from the start. Tar, Zip, UnZip, GZip and GUnZip
 are MeagREDOS commands that run them with templates.
 """,
@@ -702,7 +745,7 @@ MSH_B = {
 'cd': ("Changes the current directory. Without an argument goes to $HOME; - goes back to the previous directory (and prints it). Paths may be Unix-style (/dev/c/apps) or TOS-style (C:\\APPS); ~ is $HOME. On TOS drives case doesn't matter.",
        ['cd /dev/c/apps/mshell', 'cd ..', 'cd -', 'cd ~/work']),
 'pwd': ("Prints the current directory, Unix-style.", ['pwd']),
-'echo': ("Prints its arguments separated by spaces, then a newline. -n leaves out the newline; -e understands \\n (newline), \\t (tab) and \\e (ESC), so it can send VT52 sequences to MSTerm.",
+'echo': ("Prints its arguments separated by spaces, then a newline. -n leaves out the newline; -e understands \\n (newline), \\t (tab) and \\e (ESC), so it can send VT52 sequences to MShell.",
          ['echo Hello $USER', 'echo -n "no newline"', 'echo -e "one\\ntwo"']),
 'export': ("Sets variables for the shell and every program it starts (NAME=value alone does the same). Without arguments lists them all.",
            ['export PATH=$PATH:/dev/d/tools', 'export PAGER=less', 'export']),
@@ -727,8 +770,8 @@ MSH_B = {
 'kill': ("Sends a signal to processes or jobs: TERM by default, or -sig given by name or number (-9, -KILL, -INT, -STOP, -CONT ...). kill -l lists the signal names.",
          ['kill %1', 'kill -KILL 42', 'kill -l']),
 'wait': ("Waits until background jobs have finished: all of them, or the job or process given.", ['make all & wait', 'wait %1']),
-'clear': ("Clears the screen and, in MSTerm, the scroll-back too. -x keeps the scroll-back. ^L clears the screen while typing.", ['clear', 'clear -x']),
-'open': ("Lets the AES start a program on its own, as the Desktop does, and returns at once. Useful for GEM programs that should keep running after the shell (or MSTerm) ends.",
+'clear': ("Clears the screen and, in MShell, the scroll-back too. -x keeps the scroll-back. ^L clears the screen while typing.", ['clear', 'clear -x']),
+'open': ("Lets the AES start a program on its own, as the Desktop does, and returns at once. Useful for GEM programs that should keep running after the shell (or MShell) ends.",
          ['open /dev/c/apps/edword/edword.prg letter.rtf']),
 'help': ("Lists the builtins, the operators and the keys.", ['help']),
 'true': ("Does nothing, successfully (exit status 0).", ['while true; do ...']),
@@ -776,7 +819,7 @@ def ash_template_words(t):
     return o
 
 def ref_ash():
-    tab = c_table('src/shell/meagre/system.c', 'a_cmds[] = {')
+    tab = c_table(None, 'TABLE[] = {', macro_src('src/shell/meagre/cmdtab.h', {'CMDI': '1', 'CMDB': '0', 'CMDX': '2'}))
     o = fmt("""
 Every command below is built into ASH. The template shows its arguments
 (see "Templates" in chapter 1); typing the command followed by ? shows
@@ -803,7 +846,7 @@ it in the shell too. man a <command> gives the same page in the shell.
     return o
 
 def ref_vsh():
-    tab = c_table('src/shell/vms/proc.c', 'v_verbs[] = {')
+    tab = c_table(None, 'TABLE[] = {', macro_src('src/shell/vms/verbs.h'))
     o = fmt("""
 Each verb with its format, what it does, its parameters (asked for when
 missing) and its qualifiers. Verbs and qualifiers can be shortened to
@@ -840,7 +883,7 @@ HELP LEXICALS, SYMBOLS, LOGICALS, SPECIFY and FOREIGN cover the rest
     return o
 
 def ref_table(path, marker, note):
-    tab = c_table(path, marker)
+    tab = c_table(None, marker, macro_src(path))
     o = fmt(note)
     seen = {}
     for e in tab:
@@ -855,7 +898,7 @@ def ref_table(path, marker, note):
     return o
 
 def ref_cpm():
-    return ref_table('src/shell/cpm/cmds.c', 'c_cmds[] = {', """
+    return ref_table('src/shell/cpm/cmdtab.h', 'TABLE[] = {', """
 The commands built into CPM. [options] go in square brackets; d: is a
 drive, afn an ambiguous (wildcard) file name. HELP command shows the
 same in the shell. A name that is not a command runs a .SUB file or an
@@ -863,7 +906,7 @@ Atari program of that name.
 """)
 
 def ref_dos():
-    return ref_table('src/shell/dos/cmds.c', 'd_cmds[] = {', """
+    return ref_table('src/shell/dos/cmdtab.h', 'TABLE[] = {', """
 The commands built into DOS. HELP command shows the same in the shell.
 A name that is not a command runs a batch file or an Atari program of
 that name, from the current folder or the PATH.
@@ -873,7 +916,7 @@ that name, from the current folder or the PATH.
 # ------------------------------------------------------------------ #
 # the Unix commands                                                    #
 # ------------------------------------------------------------------ #
-NOT_BIN = {'msh', 'ash', 'vsh', 'cpm', 'dos', 'msterm', 'ramfs', 'mcpu'}
+NOT_BIN = {'msh', 'ash', 'vsh', 'cpm', 'dos', 'mshell', 'ramfs', 'mcpu'}
 
 def unix_pages():
     return sorted(f[:-2] for f in os.listdir(MAN) if f.endswith('.1') and f[:-2] not in NOT_BIN)
@@ -893,7 +936,7 @@ def unix_manual():
 These commands are programs in the BIN folder of MSHELL (C:\\APPS\\MSHELL\\BIN
 when installed as the README says). MSH runs them by name. In ASH they are
 UNIX:ls and so on (Path UNIX: ADD puts them on the path), in VSH with
-DEFINE DCL$PATH UNIX:, and in CPM and DOS when MSTerm's "Unix commands
+DEFINE DCL$PATH UNIX:, and in CPM and DOS when MShell's "Unix commands
 in ..." setting is on. man <command> shows each page in the shell.
 """)
     o += ['', 'CONTENTS', '']
@@ -938,7 +981,7 @@ def manual(key):
     o += heading('1', chapters[0])
     o += fmt(INTRO[key])
     o += subheading('Starting %s' % short)
-    o += fmt(MSTERM_START + """
+    o += fmt(MSHELL_START + """
 %s is the program %s next to MSHELL.PRG. Started with -c "command" it
 runs that one command and ends; with a script's name it runs the script.
 """ % (short, prog))
@@ -970,9 +1013,9 @@ shell; UNIX.TXT has them all.
 
 STREX_DOC = """
 STREX is the Atari's ARexx: a scripting language whose scripts can drive
-programs that have a "port". MSTerm has one, MSHELL.1, whenever STREX's
+programs that have a "port". MShell has one, MSHELL.1, whenever STREX's
 REXXD is running; without REXXD (or with STREX=OFF in the environment)
-MSTerm works as before. A second copy of MSTerm is MSHELL.2.
+MShell works as before. A second copy of MShell is MSHELL.2.
 
 Scripts can open windows and tabs with any shell in any folder, type
 into them, run commands and wait for them to finish, wait for text to
@@ -985,7 +1028,7 @@ Fbench or any other program with a port.
 Every shell has a command for it, as the Amiga's shell had: RX script
 [arguments] in ASH, VSH, CPM and DOS, and rx in MSH (STREX's RX on the
 PATH). RX must be on the PATH, or in the folder the variable STREX names
-(set it in MSTerm's Environment dialog, Extra: STREX=C:\\STREX). The
+(set it in MShell's Environment dialog, Extra: STREX=C:\\STREX). The
 script's return code becomes the shell's: RC in ASH, $STATUS in VSH,
 ERRORLEVEL in DOS, $? in MSH.
 
@@ -1012,10 +1055,10 @@ again later.
 RUN types a command at the shell's prompt and answers when the shell
 shows its prompt again, with the command's exit status as RC. WAITFOR
 answers when a piece of text appears in the tab's output. Both wait
-without stopping MSTerm: you can go on typing in other tabs, and other
+without stopping MShell: you can go on typing in other tabs, and other
 scripts can use the port meanwhile. RUN needs the shell to be at its
 prompt (STATUS says whether it is); it works with MSHELL's own shells,
-which tell MSTerm when they show their prompt.
+which tell MShell when they show their prompt.
 
 = Commands
 
@@ -1030,7 +1073,11 @@ SENDKEY tab key :: presses one key: RETURN, TAB, ESC, BACKSPACE, DELETE, UP, DOW
 RUN tab command [TIMEOUT s] :: types the command and Return, and waits until the shell's prompt is back. RC is the command's exit status. RC 5 if the shell is busy, or the time ran out.
 WAITFOR tab text [TIMEOUT s] :: waits until the text appears in output that comes after this command (60 seconds at most unless TIMEOUT says otherwise; TIMEOUT 0 waits for ever). RC 5 if the time ran out.
 GETTEXT tab [LINES n] :: RESULT the screen up to the cursor's line, or the last n lines (the scroll-back too), separated by line feeds ('0A'x).
-GETCWD tab :: RESULT the folder the shell is in (as it last told MSTerm).
+GETCWD tab :: RESULT the folder the shell is in (as it last told MShell).
+TABAT tab :: RESULT "x y h": a point on the tab (in the tab bar, or the text when the window has one tab) and the height of a menu line, for a script that clicks with MOUSECLICK, e.g. a right-click for the tab's job menu.
+LASTMENU :: RESULT "x y first chosen cx cy": the last popup menu MShell showed (the job menu, New shell): where it was opened, its first line, the line chosen (0 for none) and where the mouse was when it closed. For finding out why a script's click missed.
+BOOST [n] :: RESULT MultiShell's priority boost over the shells (MiNT): how much higher it runs, 0 when off. With n (0 to 10) it sets it first, as View > Boost MultiShell does; RC 5 where there are no priorities (MagiC).
+JOBS tab :: RESULT MSH's background and stopped jobs as it last told MShell (at its prompt), a line each: "id R command" (running) or "id S command" (stopped); nothing when there are none. RC 5 for a shell that doesn't report jobs (the other shells, or MSH under MagiC). The same list is in the tab's right-click menu.
 STATUS tab :: RESULT "prompt n" (at its prompt, the last command's status n), "busy" or "ended".
 CLEAR tab :: clears the screen and the scroll-back.
 INVERSE tab [ON|OFF|TOGGLE] :: inverse colours for the tab's shell, as the inverse command.
@@ -1041,7 +1088,7 @@ PRESET tab name :: one of the Colours dialog's sets: STANDARD (the shell's own),
 PRESETS :: RESULT the names of the sets.
 OPENSESSION name :: opens a saved session (a .MSS file; a plain name is looked for next to MSHELL.PRG).
 SAVESESSION name :: saves the open windows and tabs as a session.
-QUIT :: closes MSTerm.
+QUIT :: closes MShell.
 
 Errors: RC 10 for a tab that isn't there or a command that failed, 20
 for an unknown command.
@@ -1055,12 +1102,29 @@ In the STREX folder next to MSHELL.PRG:
 | RX STREX\\RUNTEST dos
 |     runs selftest dos in a tab of its own and says how it went
 | RX STREX\\TERMTEST [SLOW]
-|     unit tests for MSTerm itself, through this port: tabs, windows,
+|     unit tests for MShell itself, through this port: tabs, windows,
 |     every shell, typing, waiting, fonts, colours and the errors
+|     (MultiShell is started if it isn't running, and quit after)
+| RX STREX\\JOBTEST
+|     unit tests for MSH's job control (MiNT): ^Z, fg, bg, jobs,
+|     kill %n, ^C, wait and stopped pipelines, typed into an MSH tab
+|     (MultiShell started if need be, as for TERMTEST)
+| RX STREX\\STRESS [n] [LIMIT s] [BOOST b] [COMPARE]
+|     how quick MultiShell stays under load: times tab switches, window
+|     switches and a command in an idle tab, then again with n busy tabs
+|     (find, gzip, du, an ASH List ALL; 4 unless given) and says how much
+|     slower each got; FAILED past s seconds (2). For trying a kernel
+|     (SpriNT's re-entrancy, say) or the BOOST setting: BOOST n times it
+|     with the boost at n, COMPARE [BOOST n] with it off and at n (2)
+|     under the same load
+| RX STREX\\STRESALL [BOOST n] [LIMIT s] [FULL]
+|     every stress test: starts MultiShell if it isn't running, runs
+|     STRESS with 2 and 4 busy tabs (FULL: 8 too), each COMPAREd with the boost off
+|     and at n (2) on MiNT, and puts the times side by side
 | RX STREX\\RUNALL [SLOW]
 |     every test at once: starts MultiShell if it isn't running, runs
-|     TERMTEST, then selftest all in a tab of its own, and says how
-|     both went (RC 0 when everything passed)
+|     TERMTEST, JOBTEST, then selftest all in a tab of its own, and
+|     says how they went (RC 0 when everything passed)
 """
 
 def strex_manual():
@@ -1085,7 +1149,7 @@ UNIX.TXT :: the Unix commands in BIN (ls, grep, less, vi, tar ...)
 STREX.TXT :: scripting MShell with STREX (the Atari's ARexx)
 
 Read them with less (less DOC/ASH.TXT), TYPE, MORE or any text editor.
-MSTerm itself, the terminal, is described in man msterm.
+MShell itself, the terminal, is described in man mshell.
 """)
     return o
 

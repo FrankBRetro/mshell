@@ -6,13 +6,13 @@
 mkmeagreman.py - write man/mana/<command>.a, one manual page per
 MeagREDOS command of ash, the MeagREDOS shell.
 
-The templates come from the command table in src/shell/meagre/system.c,
+The templates come from the command table in src/shell/meagre/cmdtab.h,
 so the pages always show the templates the shell really uses.
 Run from the top directory:  python3 tools/mkmeagreman.py
 """
 import os, re
 
-SRC = 'src/shell/meagre/system.c'
+SRC = 'src/shell/meagre/cmdtab.h'
 # MShell's version, from src/version.h
 VERSION = re.search(r'MSHELL_VERSION\s+"([^"]+)"', open('src/version.h').read()).group(1)
 OUT = 'man/mana'
@@ -35,8 +35,8 @@ D = {
 'CD': ("Without arguments, shows the current directory. Otherwise changes to DIR. / is the parent directory (// its parent), : the root of the current drive. A pattern must match exactly one directory. Typing a directory name alone (an \"implied CD\") also works, as do / and : on their own.",
        ['CD WORK:src', 'CD /', 'CD :', 'CD C:APPS/MSHELL', 'src'], ""),
 'ChangeTaskPri': ("Changes the priority of a process (the shell itself, or PROCESS from STATUS). MeagREDOS priorities go from -128 to 127 with 0 normal; they are turned into MiNT nice values from 20 to -20.", ['ChangeTaskPri -5 PROCESS 23'], ""),
-'Clip': ("Reads or writes the GEM clipboard (SCRAP.TXT in the clipboard folder). With TEXT or PUT, stores TEXT (or the standard input); GET (the default) prints the clipboard; COUNT prints 1 if there is something in it. Only unit 0 exists.", ['Clip "some text"', 'Clip GET', 'List | Clip PUT'], "MSTerm's Copy and Paste use the same clipboard."),
-'ConClip': ("Accepted so that MeagRE start-up scripts run; MSTerm already copies and pastes through the GEM clipboard.", [], ""),
+'Clip': ("Reads or writes the GEM clipboard (SCRAP.TXT in the clipboard folder). With TEXT or PUT, stores TEXT (or the standard input); GET (the default) prints the clipboard; COUNT prints 1 if there is something in it. Only unit 0 exists.", ['Clip "some text"', 'Clip GET', 'List | Clip PUT'], "MShell's Copy and Paste use the same clipboard."),
+'ConClip': ("Accepted so that MeagRE start-up scripts run; MShell already copies and pastes through the GEM clipboard.", [], ""),
 'Copy': ("Copies FROM (files, directories or patterns) to TO. With several sources, or a directory, TO is a directory (created if needed). ALL copies directories with everything in them. CLONE keeps dates and file notes, DATES keeps dates, NOPRO doesn't copy the protection bits, COM copies file notes, QUIET lists nothing, BUF sets the buffer size in 512-byte blocks.",
          ['Copy readme.txt TO RAM:', 'Copy #?.c TO WORK:backup', 'Copy WORK:src TO A:src ALL CLONE'], ""),
 'CountLines': ("Prints the number of lines in each file.", ['CountLines main.c'], ""),
@@ -55,9 +55,10 @@ D = {
 'Ed': ("Edits a file with the editor in $EDITOR, or UNIX:vi.", ['Ed S:Shell-Startup'], "The MeagRE's own Ed screen editor is not provided."),
 'Edit': ("The same as ED.", [], ""),
 'Else': ("Starts the part of an IF block that runs when the condition was false. See IF.", [], ""),
-'EndCLI': ("Closes this shell (and its MSTerm tab).", [], ""),
+'EndCLI': ("Closes this shell (and its MShell tab).", [], ""),
 'EndIf': ("Ends an IF block. See IF.", [], ""),
-'EndShell': ("Closes this shell (and its MSTerm tab).", [], ""),
+'EndShell': ("Closes this shell (and its MShell tab).", [], ""),
+'Exit': ("Closes this shell, as EndCLI does: not an AmigaDOS command, but there for anyone who types exit out of habit.", [], ""),
 'EndSkip': ("SKIP without a label continues after the next ENDSKIP.", [], ""),
 'Eval': ("Integer arithmetic. Operators: + - * / mod & | xor eqv << >> lsh rsh and the prefixes - ~ not; parentheses group. Numbers may be decimal, hex (0x1F or #x1F), octal (#17) or a character ('a). LFORMAT formats the result: %N decimal, %X hex, %O octal, %C character, *N newline. TO writes to a file.",
          ['Eval 3 + 4 * 2', 'Eval 0x1F LFORMAT="%N*N"', 'Set n `Eval $n + 1`'], ""),
@@ -73,7 +74,7 @@ D = {
            ['Format DRIVE DF0: NAME Backup', 'Format DRIVE A: NAME Work QUICK'], "Hard disk partitions can't be formatted with it. OFS, FFS, INTL and NOICONS are accepted and ignored."),
 'Get': ("Prints the value of a local variable (SET). Return code 5 if there is none.", ['Get count'], ""),
 'GetEnv': ("Prints the value of a global variable (SETENV, or any environment variable).", ['GetEnv PATH'], ""),
-'Help': ("Lists the built-in commands. Any command followed by ? shows its template and asks for the arguments.", ['Help', 'List ?'], ""),
+'Help': ("Lists the commands: the ones in the shell and the ones kept as programs in SYS:C. Any command followed by ? shows its template and asks for the arguments.", ['Help', 'List ?'], ""),
 'History': ("Lists the command history (NUM: the last NUM lines). CLEAR empties it. The history is kept in AMSH.HIS in your HOME folder. Up and down arrows and ^R search it while typing.", ['History 20'], ""),
 'IconX': ("Runs a script, as IconX did for Workbench icons.", ['IconX S:Start-Work'], ""),
 'If': ("Runs the following lines only if the condition holds, up to ELSE or ENDIF. Conditions: WARN, ERROR, FAIL (the last return code was at least 5, 10, 20), a EQ b, a GT b, a GE b (text, or numbers with VAL), EXISTS name. NOT turns the condition round. IF blocks can be nested and also work typed in at the prompt.",
@@ -93,9 +94,9 @@ D = {
 'MD5Sum': ("Prints the MD5 checksum of each file.", ['MD5Sum archive.tgz'], ""),
 'Mount': ("Without arguments, lists the drives. Mounting devices is done by MiNT itself, so MOUNT can't add any.", ['Mount'], ""),
 'Move': ("Moves files or directories into TO - also to another drive (copying and deleting).", ['Move #?.txt TO WORK:docs'], ""),
-'NewCLI': ("Opens a new shell in a new MSTerm window, as on the Amiga. WINDOW places it: \"CON:x/y/width/height/title\" gives its position and size in pixels (any of them may be left out) and its title. With TAB the new shell opens in a new tab of this window instead.", ['NewCLI', 'NewCLI TAB', 'NewCLI \"CON:0/20/640/200/Work\"'], ""),
-'NewShell': ("Opens a new shell in a new MSTerm window, as on the Amiga. WINDOW places it: \"CON:x/y/width/height/title\" gives its position and size in pixels (any of them may be left out) and its title. With TAB the new shell opens in a new tab of this window instead.", ['NewShell', 'NewShell TAB', 'NewShell \"CON:0/20/640/200/Work\"'], ""),
-'Path': ("Shows or changes the command search path ($PATH). Directories given are added (ADD is optional; HEAD puts them first); REMOVE takes them away; RESET starts again with the given ones, or with the path the shell started with. SHOW lists the path.", ['Path', 'Path WORK:bin ADD', 'Path UNIX: ADD', 'Path WORK:bin REMOVE'], "The Unix commands (ls, grep, top ...) are not on ASH's path: run them as UNIX:ls, or add them all with PATH UNIX: ADD. ASHUNIX=1 in MSTERM.INF (Unix commands in ASH, in MSTerm's Environment dialog) keeps them on the path from the start."),
+'NewCLI': ("Opens a new shell in a new MShell window, as on the Amiga. WINDOW places it: \"CON:x/y/width/height/title\" gives its position and size in pixels (any of them may be left out) and its title. With TAB the new shell opens in a new tab of this window instead.", ['NewCLI', 'NewCLI TAB', 'NewCLI \"CON:0/20/640/200/Work\"'], ""),
+'NewShell': ("Opens a new shell in a new MShell window, as on the Amiga. WINDOW places it: \"CON:x/y/width/height/title\" gives its position and size in pixels (any of them may be left out) and its title. With TAB the new shell opens in a new tab of this window instead.", ['NewShell', 'NewShell TAB', 'NewShell \"CON:0/20/640/200/Work\"'], ""),
+'Path': ("Shows or changes the command search path ($PATH). Directories given are added (ADD is optional; HEAD puts them first); REMOVE takes them away; RESET starts again with the given ones, or with the path the shell started with. SHOW lists the path.", ['Path', 'Path WORK:bin ADD', 'Path UNIX: ADD', 'Path WORK:bin REMOVE'], "The Unix commands (ls, grep, top ...) are not on ASH's path: run them as UNIX:ls, or add them all with PATH UNIX: ADD. ASHUNIX=1 in MSHELL.INF (Unix commands in ASH, in MShell's Environment dialog) keeps them on the path from the start."),
 'PathPart': ("DIR prints the directory part of PATH, FILE the last part; ADD joins the PATH parts into one path.", ['PathPart DIR WORK:src/main.c', 'PathPart FILE WORK:src/main.c', 'PathPart ADD WORK:src main.c'], ""),
 'PopCD': ("Goes back to the directory saved by PUSHCD.", [], ""),
 'Prompt': ("Sets the prompt. %N is the CLI number, %S the current directory, %R the last return code. Without an argument, the default \"%N.%S> \".", ['Prompt "%N.%S> "', 'Prompt "%R %S> "'], ""),
@@ -110,7 +111,7 @@ D = {
                   ['RequestChoice "Backup" "Copy everything now?" Yes No', 'Set r `RequestChoice "Q" "Go on?" "Yes|No"`'], "GEM alerts hold five lines of about 30 characters and buttons of 10."),
 'RequestFile': ("Shows the GEM file selector and prints the chosen file (in quotes). DRAWER is the starting directory, FILE the starting name, PATTERN the files shown, TITLE the title. DRAWERSONLY prints only the directory. Return code 5 if cancelled.", ['RequestFile DRAWER WORK: PATTERN #?.txt TITLE "Pick a file"'], "MULTISELECT is not possible with the GEM file selector."),
 'RequestString': ("Asks for a line of text in a GEM dialog and prints it. TITLE is the title, TEXT the starting text. Return code 5 if cancelled.", ['Set name `RequestString "Your name?"`'], ""),
-'Resident': ("Without arguments, lists the resident (built-in) commands. NAME FILE ADD makes NAME run FILE without a path search; REMOVE takes it away again.", ['Resident', 'Resident gcc C:GNU/BIN/GCC.TTP ADD'], "All MeagREDOS commands are built into msh, so they are always \"resident\"."),
+'Resident': ("Without arguments, lists the resident commands: the ones copied to RAM:RESIDENT, and the programs named for this shell. NAME alone, for a command kept in SYS:C (List, Copy, Delete ...), copies its program to the RAM disk (RAM:RESIDENT), where every ASH finds it first, so it loads from memory; the copy is made only once, so a line in S:Shell-Startup is enough (REPLACE copies it again). For any other program, NAME FILE makes NAME run FILE without a path search. REMOVE takes a resident command away again.", ['Resident', 'Resident List', 'Resident Copy REMOVE', 'Resident gcc C:GNU/BIN/GCC.TTP'], "TOS can't share one loaded copy of a program between shells as the Amiga does with PURE commands (a program is fixed up for where it is loaded and writes to its own data), so RESIDENT keeps a copy of the file in memory on the RAM disk instead. Without a RAM disk (MagiC), it only remembers where the command is."),
 'Run': ("Runs a command in the background and prints [CLI n] with its process number. Built-in commands run in a new msh.", ['Run Copy WORK: TO A: ALL', 'Run xload.prg'], "GEM programs started with RUN are protected from job control so they can't freeze GEM."),
 'Search': ("Searches files (default: the current directory) for a text and prints the matching lines with their numbers. ALL searches sub-directories, NONUM leaves out the line numbers, QUIET prints only the names of matching files, FILE searches the file names instead, PATTERN treats SEARCH as a pattern. Return code 5 if nothing was found.",
            ['Search #?.c printf', 'Search WORK: "TODO" ALL', 'Search WORK: #?.txt FILE PATTERN ALL'], ""),
@@ -118,7 +119,7 @@ D = {
 'SetClock': ("LOAD sets the system time from the hardware clock; SAVE (or RESET) writes the system time to it.", ['SetClock SAVE'], ""),
 'SetDate': ("Sets the date of files (default: now). ALL works through directories.", ['SetDate #?.c', 'SetDate notes.txt 01-Jan-26 12:00'], ""),
 'SetEnv': ("Sets a global variable: it goes into the environment of programs started from now on and into ENV:, so other shells see it. Without arguments, lists the environment. SAVE is accepted (ENV: is already kept on disk).", ['SetEnv EDITOR vi', 'SetEnv'], ""),
-'SetFont': ("Not available: choose the font in MSTerm's View menu.", [], ""),
+'SetFont': ("Not available: choose the font in MShell's View menu.", [], ""),
 'SetKeyboard': ("Not available: the keyboard layout comes from TOS or the desktop.", [], ""),
 'SetPatch': ("Accepted so that MeagRE start-up scripts run; does nothing on MiNT.", [], ""),
 'Skip': ("In a script, continues after LAB LABEL further down (or from the start with BACK). Without a label, continues after the next ENDSKIP. Open IF blocks are left.", ['Skip done', 'Echo "not shown"', 'Lab done'], ""),
@@ -135,7 +136,7 @@ D = {
 'Version': ("Without arguments, shows the MiNT and TOS versions. With NAME, shows the version of a command or program (from its $VER: string). VERSION and REVISION make it a test: return code 5 if the program is older.", ['Version', 'Version List', 'Version C:APPS/MSHELL/BIN/LESS.TTP'], ""),
 'Wait': ("Waits TIME seconds (or minutes with MIN), or UNTIL a time of day (HH:MM). ^C stops it.", ['Wait 5', 'Wait 2 MIN', 'Wait UNTIL 18:00'], ""),
 'WBRun': ("Hands a program to the AES to start on its own, as a double click on the desktop would.", ['WBRun C:GAMES/TETRIS.PRG'], "The same as msh's open."),
-'Which': ("Shows where a command comes from: INTERNAL (part of the shell), RES (a built-in resident command) or the program file. ALL shows every match; RES and NORES look only at resident commands or only at files.", ['Which List', 'Which grep'], ""),
+'Which': ("Shows where a command comes from: INTERNAL (part of the shell), RES (a built-in resident command), the program in SYS:C or RAM:RESIDENT for the commands kept as programs, or the program file. ALL shows every match; RES and NORES look only at resident commands or only at files.", ['Which List', 'Which grep'], ""),
 'Why': ("Explains why the last command failed.", ['Why'], ""),
 'MD5Sum': ("Prints the MD5 checksum of each file.", ['MD5Sum archive.tgz'], ""),
 'GUnZip': ("Unpacks .gz files (the same as GZIP DECOMPRESS). KEEP keeps the packed file, FORCE overwrites, TEST checks the files, LIST shows their sizes. TO writes the unpacked data to that file instead.", ['GUnZip notes.txt.gz', 'GUnZip data.gz TO RAM:data KEEP'], "Runs UNIX:gzip, the Unix gzip command."),
@@ -143,8 +144,8 @@ D = {
          ['GZip #?.txt', 'GZip big.log BEST KEEP', 'GZip report.txt TO RAM:report.gz'], "Runs UNIX:gzip, the Unix gzip command."),
 'Tar': ("Works with tar archives. CREATE packs FILES (files, directories with everything in them, or patterns) into ARCHIVE; LIST (the default) shows what is in it; EXTRACT unpacks it, into the directory TO if given, or only the members named in FILES. GZIP (Z) packs or unpacks with gzip as well, which is automatic for names ending .gz or .tgz. VERBOSE lists more, QUIET less; KEEP doesn't overwrite files when unpacking; EXCLUDE leaves out names matching a pattern when packing.",
         ['Tar WORK:backup.tar #?.c src CREATE', 'Tar backup.tgz LIST', 'Tar backup.tgz EXTRACT TO RAM:'], "Runs UNIX:tar, the Unix tar command."),
-'RX': ("Runs a STREX script: STREX is the Atari's ARexx, and RX its command for running scripts, as on the Amiga. NAME is the script (.REX is added if needed), ARGS the rest of the line, passed to it. The return code is the script's. RX must be on the path, or in the folder named by the variable STREX. Scripts can drive MSTerm through its port, MSHELL.1: open tabs and windows, type into them, run commands and read the screen.",
-       ['RX hello', 'RX WORK:build.rex all', 'SetEnv STREX C:\\STREX'], "Runs STREX's RX.TTP; MSTerm's STREX commands are listed in DOC/STREX.TXT."),
+'RX': ("Runs a STREX script: STREX is the Atari's ARexx, and RX its command for running scripts, as on the Amiga. NAME is the script (.REX is added if needed), ARGS the rest of the line, passed to it. The return code is the script's. RX must be on the path, or in the folder named by the variable STREX. Scripts can drive MShell through its port, MSHELL.1: open tabs and windows, type into them, run commands and read the screen.",
+       ['RX hello', 'RX WORK:build.rex all', 'SetEnv STREX C:\\STREX'], "Runs STREX's RX.TTP; MShell's STREX commands are listed in DOC/STREX.TXT."),
 'SelfTest': ("Checks that ASH works: runs MSHELL's selftest with ASH's own tests, in a scratch folder of its own, and shows ok or FAIL for each; the results also go to SELFTEST.LOG in the current directory. ALL runs the tests of every shell and command, PERF times how fast things start instead.",
              ['SelfTest', 'SelfTest ALL', 'SelfTest PERF'], "Runs UNIX:selftest; VSH, CPM and DOS have a SELFTEST command too."),
 'Tutorial': ("A step-by-step tour of ASH that is safe to try. Each step explains something and asks for one command, which is run in a practice folder of its own (made for the tutorial, with a few small files, and removed at the end); anything else typed is not run, so nothing of yours can be changed. Type skip to leave a step out, back to go back, quit to stop. STEP starts at that step.",
@@ -172,9 +173,15 @@ def page(name, tmpl, internal, short):
     o.append('.SH DESCRIPTION')
     o.append(esc(desc))
     o.append('.PP')
-    o.append('%s is %s of ash, the MeagREDOS shell (see \\fBash\\fR(1)). '
-             'Like any MeagREDOS command, \\fB%s ?\\fR shows the template and asks for the arguments.'
-             % (name, 'part of the shell itself' if internal == '1' else 'a built-in (resident) command', name))
+    if internal == '2':
+        o.append('%s is a command of ash, the MeagREDOS shell (see \\fBash\\fR(1)), kept as a program of its own '
+                 'in SYS:C (C/%s.TTP), as on the Amiga; RESIDENT %s keeps it on the RAM disk. '
+                 'Like any MeagREDOS command, \\fB%s ?\\fR shows the template and asks for the arguments.'
+                 % (name, name.upper()[:8], name, name))
+    else:
+        o.append('%s is %s of ash, the MeagREDOS shell (see \\fBash\\fR(1)). '
+                 'Like any MeagREDOS command, \\fB%s ?\\fR shows the template and asks for the arguments.'
+                 % (name, 'part of the shell itself' if internal == '1' else 'a built-in (resident) command', name))
     if notes:
         o.append('.SH ON MiNT')
         o.append(esc(notes))
@@ -184,12 +191,14 @@ def page(name, tmpl, internal, short):
         for e in ex: o.append(esc(e))
         o.append('.fi')
     o.append('.SH SEE ALSO')
-    o.append('\\fBash\\fR(1), \\fBmsh\\fR(1), \\fBmsterm\\fR(1)')
+    o.append('\\fBash\\fR(1), \\fBmsh\\fR(1), \\fBmshell\\fR(1)')
     return '\n'.join(o) + '\n'
 
 def main():
     src = open(SRC).read()
-    tab = re.findall(r'\{ "([A-Za-z0-9]+)",\s*"([^"]*)",\s*(\w+),\s*(\d),\s*"([^"]*)" \}', src)
+    kinds = {'CMDI': '1', 'CMDB': '0', 'CMDX': '2'}
+    tab = [(n, t, f, kinds[k], h) for k, n, t, f, h in
+           re.findall(r'^(CMD[IBX])\("([A-Za-z0-9]+)",\s*"([^"]*)",\s*(\w+),\s*"([^"]*)"\)', src, re.M)]
     os.makedirs(OUT, exist_ok=True)
     keep = set(t[0].lower() + '.a' for t in tab)
     for f in os.listdir(OUT):

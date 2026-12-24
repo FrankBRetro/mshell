@@ -7,10 +7,10 @@ FILE/M/A,AS=TO/K/A
 .SH DESCRIPTION
 Joins files into one file AS. Patterns are allowed.
 .PP
-Join is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBJoin ?\fR shows the template and asks for the arguments.
+Join is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/JOIN.TTP), as on the Amiga; RESIDENT Join keeps it on the RAM disk. Like any MeagREDOS command, \fBJoin ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 Join part1 part2 part3 AS whole
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

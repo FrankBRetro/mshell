@@ -6,7 +6,7 @@
 lineedit.py - the shells' line editor on lines longer than the window.
 
 Each shell (host builds in host/: make host) runs on a pty 20 columns
-wide, with a VT52 screen kept here as MSTerm keeps it (a filled row
+wide, with a VT52 screen kept here as MShell keeps it (a filled row
 leaves the cursor waiting at its end) and as the TOS console does (the
 cursor goes to the next row at once).  After each key the edited line on
 the screen, and the cursor, must be what the shell holds: typing past row
@@ -136,7 +136,7 @@ for f in ('file_one.txt', 'file_two.txt'): open(os.path.join(WORK, f), 'w').clos
 total = 0
 for shell, pr in [(os.path.join(HOST, n), '') for n in ('msh', 'ash', 'vsh', 'cpm', 'dos')]:
     for deferred in (True, False):
-        print('%s, %s wrap:' % (shell, 'MSTerm (deferred)' if deferred else 'TOS (immediate)'))
+        print('%s, %s wrap:' % (shell, 'MShell (deferred)' if deferred else 'TOS (immediate)'))
         f = run(shell, deferred, pr)
         total += len(f)
 print('failures:', total)

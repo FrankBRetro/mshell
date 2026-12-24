@@ -223,21 +223,41 @@ static void read_cmdline(procinfo *p)
 static void fill_kern(procinfo *p)
 {
 	char path[64], buf[1024];
+#ifdef __MINT__
+	/* no kernfs (MultiTOS, MiNT 1.0x): two failed opens per process saved */
+	static int have_kern = -1;
+	if (have_kern < 0) { struct stat st; have_kern = stat("u:\\kern", &st) == 0; }
+	if (!have_kern) return;
+#endif
 	sprintf(path, KERN_FMT, p->pid, "stat");
 	if (read_text(path, buf, sizeof buf) > 0) parse_stat(p, buf);
 	read_cmdline(p);
 }
 
+/* PROCTIME=1 in the environment: where proc_list's time goes, on stderr */
+#ifdef __MINT__
+static long pt_now(void) { return Supexec(read_hz200) * 5; }
+#else
+static long pt_now(void) { return 0; }
+#endif
+static long pt_dir, pt_stat, pt_kern, pt_rec, pt_mcpu;
+
 int proc_list(procinfo **list)
 {
+	long pt0 = pt_now(), pt1;
 	DIR *d = opendir(PROC_DIR);
 	struct dirent *e;
 	procinfo *v = 0;
 	int n = 0, cap = 0;
+	pt_dir += pt_now() - pt0;
 
 	if (!d) return -1;
-	while ((e = readdir(d)) != 0) {
+	for (;;) {
 		procinfo p;
+		pt1 = pt_now();
+		e = readdir(d);
+		pt_dir += pt_now() - pt1;
+		if (!e) break;
 		memset(&p, 0, sizeof p);
 		p.state = '?';
 		p.ppid = p.pgrp = -1;
@@ -256,9 +276,24 @@ int proc_list(procinfo **list)
 			memcpy(p.name, e->d_name, l);
 			p.name[l] = 0;
 			sprintf(full, "%s\\%s", PROC_DIR, e->d_name);
-			if (stat(full, &st) == 0) p.mem = st.st_size;
+			pt1 = pt_now();
+			/* its size is its memory: Fxattr straight from the kernel
+			 * (MiNTLib's stat took half a second a process on MultiTOS) */
+			{
+				struct {                     /* the kernel's XATTR: the size at 18 */
+					unsigned short mode; long index;
+					unsigned short dev, rdev, nlink, uid, gid;
+					long size, blksize, nblocks;
+					unsigned short tm[6]; short attr, res2; long res3[2];
+				} __attribute__((packed)) x;
+				if (Fxattr(0, full, &x) == 0) p.mem = x.size;
+				else if (stat(full, &st) == 0) p.mem = st.st_size;
+			}
+			pt_stat += pt_now() - pt1; pt1 = pt_now();
 			fill_kern(&p);
+			pt_kern += pt_now() - pt1; pt1 = pt_now();
 			if (!p.have_ticks) fill_record(&p, full);
+			pt_rec += pt_now() - pt1;
 		}
 #else
 		{
@@ -281,8 +316,13 @@ int proc_list(procinfo **list)
 	closedir(d);
 	*list = v;
 #ifdef __MINT__
+	pt1 = pt_now();
 	mcpu_fill(list, &n);
+	pt_mcpu += pt_now() - pt1;
 #endif
+	if (getenv("PROCTIME"))
+		fprintf(stderr, "proc_list: %d processes, %ld ms: folder %ld, stat %ld, kern %ld, record %ld, mcpu %ld\n",
+		        n, pt_now() - pt0, pt_dir, pt_stat, pt_kern, pt_rec, pt_mcpu);
 	return n;
 }
 

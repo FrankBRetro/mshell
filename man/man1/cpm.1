@@ -12,9 +12,9 @@ commands with the CP/M 2.2 and CP/M 3 utilities built in.  It works on
 Atari files and runs Atari programs; it does not run CP/M-80 (8080/Z80)
 programs.  It is a program of its own next to MSH.TTP, ASH.TTP and
 VSH.TTP and shares their line editor (arrows, history, Tab), job
-control and program launching.  Choose it in MSTerm's
+control and program launching.  Choose it in MShell's
 \fBFile > Environment...\fR dialog (Shell: CP/M), or set
-\fBPERSONALITY=cpm\fR in MSTERM.INF; its tabs are amber on black.
+\fBPERSONALITY=cpm\fR in MSHELL.INF; its tabs are amber on black.
 .PP
 \fBHELP\fR lists the commands, \fBHELP\fR \fIcommand\fR describes one and
 \fBHELP DRIVES\fR the drives.
@@ -23,7 +23,7 @@ CP/M has no folders.  Each drive is a folder on the Atari: by default
 \fBCPM\\A\fR, \fBCPM\\B\fR ... next to CPM.TTP (A: and B: are made at
 the first start; make CPM\\C and so on for more), or any folder given
 with \fBMOUNT\fR or with \fBCPM_A\fR=\fIfolder\fR ... \fBCPM_P\fR in the
-environment (MSTerm's Environment dialog, \fBExtra\fR).  \fBCPM_ROOT\fR
+environment (MShell's Environment dialog, \fBExtra\fR).  \fBCPM_ROOT\fR
 moves the folder holding A, B ...
 .PP
 User area 0 is the drive's folder itself; user areas 1 to 15 are its
@@ -130,13 +130,19 @@ In a program's arguments a CP/M file name with a drive, \fBB:LETTER.TXT\fR,
 becomes the file's Atari path; other words go as they are (programs
 start in the current drive and user area's folder, so plain names work).
 .PP
-The Unix commands (ls, grep ...) are off the path unless MSTerm's
+The Unix commands (ls, grep ...) are off the path unless MShell's
 \fBUnix commands in ASH, VSH, CP/M, DOS\fR is on (\fBASH_UNIX=1\fR);
 \fBMOUNT P: C:\\APPS\\MSHELL\\BIN\fR reaches them as \fBP:LS\fR.
 .PP
 Several commands can go on one line separated by \fB!\fR, as in CP/M 3:
 \fBB:!DIR!A:\fR.
 .SH FILES
+.TP
+.B CPM\eCMD\e
+PIP, STAT, DUMP, SHOW and HELP: programs of their own, as CP/M's
+transient commands were, so the shell itself stays small (STAT d:=R/O
+is done by the shell).  The CCP's own commands (DIR, ERA, REN, TYPE,
+USER) are built in.
 .TP
 .B A:PROFILE.SUB
 run when CPM starts, from A: user 0, as CP/M 3 does (a sample with
@@ -158,7 +164,7 @@ the file or device for LST: (default u:/dev/prn).
 .B ASH_UNIX
 1: the Unix commands on the path.
 .SH SEE ALSO
-.BR msterm (1),
+.BR mshell (1),
 .BR msh (1),
 .BR ash (1),
 .BR vsh (1),

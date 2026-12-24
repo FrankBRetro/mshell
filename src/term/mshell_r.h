@@ -1,13 +1,17 @@
-/* msterm_r.h - MSTerm's resource numbers, made by tools/mkrsc.py:
+/* mshell_r.h - MShell's resource numbers, made by tools/mkrsc.py:
  * don't edit; change the script and run it again. */
-#ifndef MSTERM_R_H
-#define MSTERM_R_H
+#ifndef MSHELL_R_H
+#define MSHELL_R_H
 
 #define TR_MENU        0
 #define TR_ENV         1
 #define TR_COLOUR      2
 #define TR_FONT        3
 #define TR_ABOUT       4
+#define TR_ENVN        5
+#define TR_COLOURN     6
+#define TR_FONTN       7
+#define TR_ABOUTN      8
 
 /* TR_MENU */
 #define M_ROOT         0
@@ -59,9 +63,10 @@
 #define I_MEAGRECOL    46
 #define I_MEAGREEDIT   47
 #define I_VSEP2        48
-#define I_NEXTTAB      49
-#define I_PREVTAB      50
-#define MENU_COUNT     51
+#define I_BOOST        49
+#define I_NEXTTAB      50
+#define I_PREVTAB      51
+#define MENU_COUNT     52
 
 /* TR_ENV */
 #define DL_BOX         0
@@ -216,5 +221,12 @@
 #define TM_SESSAVE     32
 #define FS_PP_TAB      33
 #define FS_PP_WIN      34
+#define FS_JB_HEAD     35
+#define FS_JB_NONE     36
+#define FS_JB_RUN      37
+#define FS_JB_STOP     38
+#define FS_JB_FG       39
+#define FS_JB_BG       40
+#define FS_JB_KILL     41
 
 #endif

@@ -9,7 +9,7 @@ Shows or changes the command search path ($PATH). Directories given are added (A
 .PP
 Path is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBPath ?\fR shows the template and asks for the arguments.
 .SH ON MiNT
-The Unix commands (ls, grep, top ...) are not on ASH's path: run them as UNIX:ls, or add them all with PATH UNIX: ADD. ASHUNIX=1 in MSTERM.INF (Unix commands in ASH, in MSTerm's Environment dialog) keeps them on the path from the start.
+The Unix commands (ls, grep, top ...) are not on ASH's path: run them as UNIX:ls, or add them all with PATH UNIX: ADD. ASHUNIX=1 in MSHELL.INF (Unix commands in ASH, in MShell's Environment dialog) keeps them on the path from the start.
 .SH EXAMPLE
 .nf
 Path
@@ -18,4 +18,4 @@ Path UNIX: ADD
 Path WORK:bin REMOVE
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

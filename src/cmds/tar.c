@@ -16,6 +16,7 @@
  * -z (or a .tgz / .tar.gz / .taz archive name) compresses when creating.
  * On TOS drives, names that do not fit 8.3 are shortened on extraction.
  */
+#define CMD_STACK 65536L         /* deep folders, big buffers on the stack */
 #include "common.h"
 #include "archutil.h"
 #include "zlite.h"

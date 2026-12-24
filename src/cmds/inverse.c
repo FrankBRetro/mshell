@@ -5,10 +5,10 @@
  * SPDX-License-Identifier: MIT
  */
 /*
- * inverse - MSTerm's inverse colours for this shell
+ * inverse - MShell's inverse colours for this shell
  *   inverse [on | off | toggle]
  *
- * Sends MSTerm the escape ESC ] 777 ; inverse ; on BEL (or off, or
+ * Sends MShell the escape ESC ] 777 ; inverse ; on BEL (or off, or
  * toggle): the windows of this shell (MSH, ASH or VSH) are drawn with
  * text and background swapped, as View > Inverse colours does.
  */
@@ -30,7 +30,7 @@ int main(int argc, char **argv)
 		what = argv[1];
 	}
 	if (!getenv("MSTERM")) {
-		fprintf(stderr, "inverse: only in MSTerm windows\n");
+		fprintf(stderr, "inverse: only in MShell windows\n");
 		return 1;
 	}
 	printf("\033]777;inverse;%s\007", what);

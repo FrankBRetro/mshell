@@ -73,7 +73,7 @@ Command procedures
 Starting VSH
 ------------
 
-  The shells run in MSTerm, the MShell terminal (MSHELL.PRG), in windows and
+  The shells run in MShell, the MShell terminal (MSHELL.PRG), in windows and
   tabs. File > Environment... (Alt-E) chooses the shell a new tab runs: MSH,
   ASH, VSH, CP/M, DOS or a program of your own, and its settings: PATH,
   HOME, the start folder and any other variables. View > Custom colours...
@@ -140,8 +140,8 @@ Description
   logical names, symbols, lexical functions and command procedures. It is a
   program of its own next to MSH.TTP and ASH.TTP and shares their line
   editor (arrows, history, Tab), job control and program launching. Choose
-  it in MSTerm's File > Environment... dialog (Shell: VSH), or set
-  PERSONALITY=vms in MSTERM.INF; its tabs are green on black.
+  it in MShell's File > Environment... dialog (Shell: VSH), or set
+  PERSONALITY=vms in MSHELL.INF; its tabs are green on black.
 
   TUTORIAL is a safe step-by-step tour (tutorial(1)), and
   SELFTEST[/ALL][/PERFORMANCE] checks that VSH works (selftest(1) with VSH's
@@ -155,7 +155,10 @@ Commands
   Files   DIRECTORY (/SIZE /DATE /FULL /COLUMNS= /SINCE= /BEFORE= /OUTPUT=),
           TYPE (/PAGE), COPY, APPEND, RENAME, DELETE (a version is required:
           DELETE X.TXT;*), PURGE, CREATE, CREATE/DIRECTORY, SEARCH,
-          DIFFERENCES, EDIT.
+          DIFFERENCES, EDIT. DIRECTORY, TYPE, COPY, APPEND, RENAME, SEARCH,
+          DIFFERENCES and HELP are programs of their own in MSHELL\SYSEXE
+          (VMS's SYS$SYSTEM), so the shell itself stays small; VSH passes
+          them its logical names.
 
   Settings and information
           SET DEFAULT, SET PROMPT, SET [NO]VERIFY, SET [NO]ON, SET
@@ -216,7 +219,7 @@ Logical names
 
   The Unix commands are not DCL commands: run them as foreign commands, with
   MCR or RUN, or DEFINE DCL$PATH UNIX:, and every command that is not a DCL
-  verb is looked for there. MSTerm's Unix commands in ASH, VSH, CP/M, DOS
+  verb is looked for there. MShell's Unix commands in ASH, VSH, CP/M, DOS
   setting defines DCL$PATH so from the start.
 
 Start-up
@@ -279,7 +282,7 @@ CLEAR
 
   Format:  CLEAR
 
-  Not VMS: clears the screen and MSTerm's scroll-back (/KEEP keeps the
+  Not VMS: clears the screen and MShell's scroll-back (/KEEP keeps the
   scroll-back).
 
   Qualifiers: /KEEP
@@ -514,7 +517,7 @@ LOGOUT
 
   Format:  LOGOUT
 
-  Ends the session (closes the shell and its MSTerm tab).
+  Ends the session (closes the shell and its MShell tab).
 
   Qualifiers: /FULL /BRIEF /HANGUP
 

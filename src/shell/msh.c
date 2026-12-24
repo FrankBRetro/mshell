@@ -55,6 +55,17 @@
 #include "../cmds/faststat.h"     /* stat() without MiNTLib's slow fallback */
 
 #include "../version.h"
+
+#ifdef __MINT__
+/* the stack MiNTLib keeps (its default is 64K; the heap comes from
+ * Malloc() as it is needed).  The MeagREDOS, DCL, CP/M and DOS shells
+ * keep argument tables on the stack and nest scripts, so more there. */
+#if defined(WITH_MEAGRE) || defined(WITH_VMS) || defined(WITH_CPM) || defined(WITH_DOS)
+long _stksize = 49152L;
+#else
+long _stksize = 32768L;
+#endif
+#endif
 #define VERSION   MSHELL_VERSION
 #define LINEMAX   1024
 #define MAXARGS   256
@@ -127,63 +138,7 @@ static char hist_file[512];
 static char *self_path;          /* this shell's file, for "msh -c" */
 static int title_ok;
 
-/* ------------------------------------------------------------------ */
-/* small utilities                                                     */
-/* ------------------------------------------------------------------ */
-static void *xmalloc(size_t n)
-{
-	void *p = malloc(n);
-	if (!p) { write(2, "msh: out of memory\n", 19); exit(2); }
-	return p;
-}
-
-static char *xstrdup(const char *s)
-{
-	char *p = xmalloc(strlen(s) + 1);
-	strcpy(p, s);
-	return p;
-}
-
-static void put(const char *s) { write(1, s, strlen(s)); }
-
-/* growable string */
-typedef struct { char *s; int len, cap; } str;
-static void sinit(str *b) { b->cap = 64; b->len = 0; b->s = xmalloc(b->cap); b->s[0] = 0; }
-static void sadd(str *b, int c)
-{
-	if (b->len + 2 > b->cap) {
-		char *n = xmalloc(b->cap * 2);
-		memcpy(n, b->s, b->len + 1);
-		free(b->s);
-		b->s = n;
-		b->cap *= 2;
-	}
-	b->s[b->len++] = (char)c;
-	b->s[b->len] = 0;
-}
-static void sadds(str *b, const char *s) { while (*s) sadd(b, *s++); }
-
-/* list of strings */
-typedef struct { char **v; int n, cap; } strlist;
-static void linit(strlist *l) { l->cap = 16; l->n = 0; l->v = xmalloc(l->cap * sizeof(char *)); l->v[0] = 0; }
-static void ladd(strlist *l, char *s)
-{
-	if (l->n + 2 > l->cap) {
-		char **n = xmalloc(l->cap * 2 * sizeof(char *));
-		memcpy(n, l->v, l->n * sizeof(char *));
-		free(l->v);
-		l->v = n;
-		l->cap *= 2;
-	}
-	l->v[l->n++] = s;
-	l->v[l->n] = 0;
-}
-static void lfree(strlist *l)
-{
-	int i;
-	for (i = 0; i < l->n; i++) free(l->v[i]);
-	free(l->v);
-}
+#include "util.h"                   /* xmalloc, str, strlist, path_next (shared with the C: commands) */
 
 /*
  * This file builds two programs:
@@ -234,34 +189,6 @@ static void meagre_title(void) { }
 static void meagre_complete_cmds(const char *base, strlist *out) { (void)base; (void)out; }
 static int meagre_complete_dir(const char *dir, char *host, int max, char *sep) { (void)dir; (void)host; (void)max; (void)sep; return 0; }
 #endif
-
-static int lcmp(const void *a, const void *b)
-{
-	return strcmp(*(char * const *)a, *(char * const *)b);
-}
-
-/* ------------------------------------------------------------------ */
-/* PATH handling (accepts "a:b", "c:\x;d:\y" and "c:\x,d:\y")          */
-/* ------------------------------------------------------------------ */
-static int path_next(const char **pp, char *out, int max)
-{
-	const char *p = *pp, *path_sep;
-	int n = 0, semi;
-	if (!p || !*p) return 0;
-	semi = strchr(p, ';') || strchr(p, ',');
-	path_sep = semi ? ";," : ":";
-	/* drive letter "c:\" or "c:/" at segment start is not a separator */
-	if (!semi && isalpha((unsigned char)p[0]) && p[1] == ':' && (p[2] == '\\' || p[2] == '/')) {
-		if (n < max - 2) { out[n++] = p[0]; out[n++] = p[1]; }
-		p += 2;
-	}
-	while (*p && !strchr(path_sep, *p)) { if (n < max - 1) out[n++] = *p; p++; }
-	if (*p) p++;
-	out[n] = 0;
-	if (n == 0) strcpy(out, ".");
-	*pp = p;
-	return 1;
-}
 
 static const char *exe_ext[] = { "", ".ttp", ".tos", ".prg", ".app", ".gtp", 0 };
 
@@ -870,7 +797,7 @@ static int apply_redirs(command *c)
 /* ------------------------------------------------------------------ */
 static void on_sigint(int sig) { (void)sig; got_int = 1; }
 #ifdef WITH_MEAGRE
-/* the AmigaDOS attention flags: MSTerm sends Ctrl-D, -E and -F to the
+/* the AmigaDOS attention flags: MShell sends Ctrl-D, -E and -F to the
  * shell as these signals, Break D, E and F too */
 static void on_sigflag(int sig)
 {
@@ -887,14 +814,14 @@ static void on_sigflag(int sig)
  * talks to the kernel directly (Pwaitpid, Pkill) */
 static pid_t sh_waitpid(pid_t pid, int *st, int opts)
 {
-	if (is_magic()) return tp_wait(pid, st, (opts & WNOHANG) != 0);
+	if (tp_pexec_only()) return tp_wait(pid, st, (opts & WNOHANG) != 0);
 	return waitpid(pid, st, opts);
 }
 
 static int sh_kill(pid_t pid, int sig)
 {
 #ifdef __MINT__
-	if (is_magic()) {
+	if (tp_pexec_only()) {
 		long r = Pkill(pid, sig);
 		if (r < 0) { errno = ESRCH; return -1; }
 		return 0;
@@ -975,17 +902,17 @@ static void tty_set(const ttystate *t)
 #endif
 }
 
-/* use_editor: 0 none, 1 on a terminal, 2 on MSTerm's plain pipes */
+/* use_editor: 0 none, 1 on a terminal, 2 on MShell's plain pipes */
 static void tty_restore(void)
 {
 	if (use_editor == 1) tty_set(&saved_tio);
-	else if (use_editor == 2) put("\033]777;cooked\007");   /* MSTerm: edit lines yourself */
+	else if (use_editor == 2) put("\033]777;cooked\007");   /* MShell: edit lines yourself */
 }
 
 static void tty_raw(void)
 {
 	ttystate t = saved_tio;
-	if (use_editor == 2) { put("\033]777;raw\007"); return; }  /* MSTerm: send keys as typed */
+	if (use_editor == 2) { put("\033]777;raw\007"); return; }  /* MShell: send keys as typed */
 #ifdef __MINT__
 	t.sg_flags = (t.sg_flags | SG_RAW) & ~(SG_ECHO | SG_CBREAK);
 #else
@@ -1198,6 +1125,35 @@ static int reap_jobs(int report)
 	return printed;
 }
 
+/* MShell: the job list, for its menu on a tab (right-click on the tab):
+ * OSC 777;jobs;LIST, LIST being "id state command" for each job (state
+ * R running, S stopped), separated by RS (036).  Sent at the prompt when
+ * it has changed; only with job control (none under MagiC) and not by
+ * the MeagREDOS, DCL, CP/M and DOS personalities. */
+static void report_jobs(void)
+{
+	static char last[240] = "-";
+	char list[240], osc[260];
+	int i, n = 0;
+	if (!title_ok || meagre_mode || !job_control) return;
+	list[0] = 0;
+	for (i = 0; i < MAXJOBS; i++) {
+		job *j = &jobs[i];
+		char cmd[36];
+		int k;
+		if (!j->used || !j->background) continue;
+		for (k = 0; j->cmd && j->cmd[k] && k < (int)sizeof cmd - 1; k++)
+			cmd[k] = (unsigned char)j->cmd[k] < ' ' ? ' ' : j->cmd[k];
+		cmd[k] = 0;
+		if (n + (int)strlen(cmd) + 12 >= (int)sizeof list) break;
+		n += sprintf(list + n, "%s%d %c %s", n ? "\036" : "", j->id, j->stopped ? 'S' : 'R', cmd);
+	}
+	if (!strcmp(list, last)) return;
+	strcpy(last, list);
+	snprintf(osc, sizeof osc, "\033]777;jobs;%s\007", list);
+	put(osc);
+}
+
 /* job spec: %n, %%, %+, %-, %prefix, or a plain number (job id) */
 static job *find_job(const char *spec)
 {
@@ -1229,7 +1185,7 @@ static void hangup_jobs(void)
 	}
 }
 
-/* xterm-style title for MSTerm tabs (ESC ] 0 ; text BEL) */
+/* xterm-style title for MShell tabs (ESC ] 0 ; text BEL) */
 static void set_title(const char *t)
 {
 	char buf[80];
@@ -1529,9 +1485,18 @@ static int b_kill(int argc, char **argv)
 	for (; i < argc; i++) {
 		if (argv[i][0] == '%') {
 			job *j = find_job(argv[i]);
+			int cont;
 			if (!j) { fprintf(stderr, "kill: %s: no such job\n", argv[i]); r = 1; continue; }
 			kill_job(j, sig);
-			if (sig == SIGCONT) {
+			/* a stopped job only gets a signal when it runs again (as bash,
+			 * send SIGCONT after it), except the ones that act at once */
+			cont = sig == SIGCONT;
+			if (j->stopped && !cont && sig != SIGKILL && sig != SIGSTOP &&
+			    sig != SIGTSTP && sig != SIGTTIN && sig != SIGTTOU) {
+				kill_job(j, SIGCONT);
+				cont = 1;
+			}
+			if (cont) {
 				int k;
 				for (k = 0; k < j->npids; k++) if (j->pst[k] == P_STOP) j->pst[k] = P_RUN;
 				j->stopped = 0;
@@ -1593,7 +1558,7 @@ static int b_open(int argc, char **argv)
 	return 0;
 }
 
-/* clear [-x]: the screen, and (in MSTerm, without -x) the scroll-back too */
+/* clear [-x]: the screen, and (in MShell, without -x) the scroll-back too */
 static int b_clear(int argc, char **argv)
 {
 	put("\033E");
@@ -1797,6 +1762,54 @@ static long magic_start(const char *prog, char **argv, int in_fd, int out_fd, in
 	return r;
 }
 
+#if !defined(WITH_MEAGRE) && !defined(WITH_VMS) && !defined(WITH_CPM) && !defined(WITH_DOS)
+/* A file that isn't a program: a script.  "#!/bin/msh" (or sh or bash, or
+ * no #! line at all, as sh takes it) runs in a shell of ours;
+ * "#!interpreter [arg]" naming anything else runs that.  Gives the program
+ * to start and its argument list (static: safe after vfork, no malloc). */
+static const char *script_argv(const char *prog, char **v, int n, char ***out)
+{
+	static char *sv[MAXARGS + 4];
+	static char hb[130];
+	char *interp = 0, *iarg = 0, *base, *q;
+	int k = 0, i, fd = open(prog, O_RDONLY);
+	if (fd >= 0) {
+		int m = (int)read(fd, hb, sizeof hb - 1);
+		close(fd);
+		if (m > 2 && hb[0] == '#' && hb[1] == '!') {
+			char *e;
+			hb[m] = 0;
+			for (e = hb + 2; *e == ' ' || *e == '\t'; e++) ;
+			interp = e;
+			while (*e && *e != ' ' && *e != '\t' && *e != '\r' && *e != '\n') e++;
+			if (*e == ' ' || *e == '\t') {
+				*e++ = 0;
+				while (*e == ' ' || *e == '\t') e++;
+				if (*e && *e != '\r' && *e != '\n') {
+					iarg = e;
+					while (*e && *e != '\r' && *e != '\n') e++;
+				}
+			}
+			*e = 0;
+			if (!*interp) interp = 0;
+		}
+	}
+	if (interp) {
+		base = interp;
+		for (q = interp; *q; q++) if (*q == '/' || *q == '\\') base = q + 1;
+		if (!strncasecmp(base, "msh", 3) || !strcasecmp(base, "sh") || !strcasecmp(base, "bash"))
+			interp = 0;                          /* ours */
+	}
+	sv[k++] = interp ? interp : (char *)SHELL_NAME;
+	if (interp && iarg) sv[k++] = iarg;
+	sv[k++] = (char *)prog;
+	for (i = 1; i < n && k < MAXARGS + 2; i++) sv[k++] = v[i];
+	sv[k] = 0;
+	*out = sv;
+	return interp ? interp : self_path;
+}
+#endif
+
 static int run_pipeline(pipeline *pl, const char *text, int bg)
 {
 	int last_status = 127;     /* MagiC: the last command has no process */
@@ -1805,9 +1818,9 @@ static int run_pipeline(pipeline *pl, const char *text, int bg)
 	job *j;
 	pid_t pgid = 0;
 
-	if (bg && is_magic()) {
+	if (bg && tp_pexec_only()) {
 		/* MagiC has no parallel Pexec we can rely on: run it now */
-		fprintf(stderr, "%s: no background jobs under MagiC: running in the foreground\n", SHELL_NAME);
+		fprintf(stderr, "%s: no background jobs under MagiC or TOS: running in the foreground\n", SHELL_NAME);
 		bg = 0;
 	}
 	mtmp[0][0] = mtmp[1][0] = 0;
@@ -1864,7 +1877,7 @@ static int run_pipeline(pipeline *pl, const char *text, int bg)
 			else gem = is_gem_program(prog);
 		}
 		for (k = 0; k < c->nr; k++) if (c->r[k].type == T_LT) in_redirected = 1;
-		if (i < pl->n - 1 && is_magic()) {
+		if (i < pl->n - 1 && tp_pexec_only()) {
 			/* MagiC: the stages run one after another, through a file */
 			tp_tmpname(mtmp[i & 1], sizeof mtmp[0], "MSHP", i & 1);
 			pfd[1] = open(mtmp[i & 1], O_WRONLY | O_CREAT | O_TRUNC, 0666);
@@ -1887,9 +1900,16 @@ static int run_pipeline(pipeline *pl, const char *text, int bg)
 			break;
 		}
 		fflush(stdout); fflush(stderr);
-		if (is_magic()) {
+		if (tp_pexec_only()) {
 			long r = magic_start(prog, bf ? subargv : args.v, prev_rd, pfd[1],
 			                     gem && !in_redirected && prev_rd < 0, c, rnames, gem);
+#if !defined(WITH_MEAGRE) && !defined(WITH_VMS) && !defined(WITH_CPM) && !defined(WITH_DOS)
+			if (r == -66 && prog && !bf && self_path) {       /* EPLFMT: a script */
+				char **sv;
+				const char *ip = script_argv(prog, args.v, args.n, &sv);
+				r = magic_start(ip, sv, prev_rd, pfd[1], 0, c, rnames, 0);
+			}
+#endif
 			int st = !prog ? (args.n ? not_found_status : 0)
 			       : r == -2 ? 1 : r < 0 ? 126 : (int)(r & 0xff);
 			pid = -2;                            /* finished already */
@@ -1932,6 +1952,16 @@ static int run_pipeline(pipeline *pl, const char *text, int bg)
 			if (do_redirs(c, rnames) < 0) _exit(1);
 			if (!prog) _exit(args.n ? not_found_status : 0);
 			execv(prog, bf ? subargv : args.v);
+#if !defined(WITH_MEAGRE) && !defined(WITH_VMS) && !defined(WITH_CPM) && !defined(WITH_DOS)
+			/* not a program: a script (a kernel that runs #! itself gives
+			 * ENOENT when the line names an interpreter that isn't there) */
+			if ((errno == ENOEXEC || (errno == ENOENT && access(prog, F_OK) == 0)) && !bf && self_path) {
+				char **sv;
+				const char *ip = script_argv(prog, args.v, args.n, &sv);
+				execv(ip, sv);
+				errno = ENOEXEC;
+			}
+#endif
 			{
 				const char *e = strerror(errno);
 				write(2, "msh: ", 5); write(2, prog, strlen(prog));
@@ -1942,7 +1972,7 @@ static int run_pipeline(pipeline *pl, const char *text, int bg)
 		if (pid == -2) ;
 		else if (pid < 0) perror("msh: vfork");
 		else {
-			if ((job_control || bg) && !is_magic()) {
+			if ((job_control || bg) && !tp_pexec_only()) {
 				if (!pgid) pgid = pid;
 				setpgid(pid, pgid);
 			}
@@ -1997,10 +2027,10 @@ static int spawn_background_shell(const char *text)
 	if (!j) { fprintf(stderr, "msh: too many jobs\n"); free(t); return 1; }
 	argv2[0] = "msh"; argv2[1] = "-c"; argv2[2] = t; argv2[3] = 0;
 	fflush(stdout); fflush(stderr);
-	if (is_magic()) {
+	if (tp_pexec_only()) {
 		/* no background jobs under MagiC: run it now */
 		long r;
-		fprintf(stderr, "%s: no background jobs under MagiC: running in the foreground\n", SHELL_NAME);
+		fprintf(stderr, "%s: no background jobs under MagiC or TOS: running in the foreground\n", SHELL_NAME);
 		job_free(j);
 		r = magic_start(self_path, argv2, -1, -1, 0, 0, 0, 0);
 		free(t);
@@ -2171,7 +2201,7 @@ static const char *last_line_of(const char *s)
 }
 
 /* What the terminal shows of the line being edited, so that a key
- * sends only what changed: on a 68000 every character MSTerm draws
+ * sends only what changed: on a 68000 every character MShell draws
  * costs, and redrawing the prompt and the whole line on every key made
  * typing slow.
  *
@@ -2180,7 +2210,7 @@ static const char *last_line_of(const char *s)
  * plen + i from the start of the prompt's last line (lw columns a row).
  * \b and \r only move within a row; rows are crossed with ESC A, or by
  * writing the characters on the way.  A row that is filled exactly
- * leaves the cursor waiting at its end in MSTerm (and on the next row on
+ * leaves the cursor waiting at its end in MShell (and on the next row on
  * other terminals), so after such output one character is written again
  * and backed over: then the cursor is at the start of the next row on
  * both. */
@@ -2672,12 +2702,13 @@ static int read_line(char *buf, int max)
 		} else set_title(strlen(cwd) > 40 ? cwd + strlen(cwd) - 40 : cwd);
 	}
 	if (title_ok) {
-		/* tell MSTerm our folder, so a saved session reopens here */
+		/* tell MShell our folder, so a saved session reopens here */
 		char cwd[256], osc[300];
 		if (getcwd(cwd, sizeof cwd)) {
 			snprintf(osc, sizeof osc, "\033]777;cwd;%s\007", cwd);
 			put(osc);
 		}
+		report_jobs();                       /* the jobs, for MShell's tab menu */
 		/* and the last command's status: at the prompt (STREX's RUN) */
 		snprintf(osc, sizeof osc, "\033]777;status;%d\007", shell_status());
 		put(osc);
@@ -2692,6 +2723,7 @@ static int read_line(char *buf, int max)
 			if (reap_jobs(2)) {
 				buf[len] = 0;
 				redraw_line(prompt, buf, len, pos, 1);
+				report_jobs();
 			}
 		}
 		r = read(tty_fd, &c, 1);
@@ -2867,7 +2899,7 @@ static int hist_expand(const char *in, char *out, int max)
 #ifdef WITH_MEAGRE
 #include "meagre/core.c"
 #include "meagre/shell.c"
-#include "meagre/files.c"
+#include "meagre/strcmds.c"           /* Cut, Eval, PathPart, Wait (the file commands are in SYS:C) */
 #include "meagre/archive.c"
 #include "meagre/system.c"
 #endif
@@ -2881,6 +2913,7 @@ static void save_history_file(void);
 #include "vms/dcl.c"
 #include "vms/expr.c"
 #include "vms/parse.c"
+#include "vms/fbase.c"
 #include "vms/cmds.c"
 #include "vms/proc.c"
 #endif
@@ -2899,11 +2932,12 @@ static void save_history_file(void);
 /* ------------------------------------------------------------------ */
 #ifdef WITH_DOS
 static void save_history_file(void);
+#include "dos/base.c"
 #include "dos/core.c"
 #include "dos/cmds.c"
 #endif
 
-/* the last command's status, as the shell sees it (MSTerm's STREX RUN) */
+/* the last command's status, as the shell sees it (MShell's STREX RUN) */
 static int shell_status(void)
 {
 #if defined(WITH_MEAGRE)
@@ -3043,6 +3077,14 @@ int main(int argc, char **argv)
 	}
 	shell_signals();
 	signal(SIGPIPE, SIG_DFL);
+#if defined(LIBCMINI) && !defined(WITH_MEAGRE) && !defined(WITH_VMS) && !defined(WITH_CPM) && !defined(WITH_DOS)
+	{
+		/* started in C:\APPS (say): over to u:\c\apps, as MiNTLib's chdir
+		 * would put us, so that programs given "/c/..." find the drive */
+		char d[512];
+		if (getcwd(d, sizeof d) && d[0] == '/') chdir(d);
+	}
+#endif
 	if (!getenv("PWD")) set_cwd_vars(0);
 	path_add_self();
 
@@ -3087,7 +3129,7 @@ int main(int argc, char **argv)
 	}
 
 #ifdef __MINT__
-	/* Started by MSTerm: keep error messages in its window.  (MiNTLib
+	/* Started by MShell: keep error messages in its window.  (MiNTLib
 	 * moves stderr to the console when it isn't started with ARGV=.) */
 	if (getenv("MSTERM") && isatty(1) && isatty(2)) dup2(1, 2);
 #endif
@@ -3105,7 +3147,7 @@ int main(int argc, char **argv)
 		tty_set(&saved_tio);
 #ifdef __MINT__
 		/* make the terminal we were given our controlling terminal
-		 * (MSTerm deliberately does not take it itself) */
+		 * (MShell deliberately does not take it itself) */
 		Fforce(-1, tty_fd);
 #endif
 		/* job control: our own process group, owning the terminal */
@@ -3113,9 +3155,9 @@ int main(int argc, char **argv)
 		shell_pgid = getpgrp();
 		job_control = tcsetpgrp(tty_fd, shell_pgid) == 0 && tcgetpgrp(tty_fd) == shell_pgid;
 	} else if (interactive && (getenv("MSTERM_PIPE") || (is_magic() && getenv("MSTERM")))) {
-		/* (MagiC has no pseudo-terminals: an older MSTerm's "terminal"
+		/* (MagiC has no pseudo-terminals: an older MShell's "terminal"
 		 * there is a plain pipe too) */
-		use_editor = 2;            /* MSTerm safe mode: we edit, it forwards keys */
+		use_editor = 2;            /* MShell safe mode: we edit, it forwards keys */
 	}
 #ifdef __MINT__
 	else if (interactive) setpgid(0, 0);  /* plain pipes: the terminal signals our group */

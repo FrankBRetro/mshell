@@ -193,7 +193,7 @@ static char *a_join(const char *dir, const char *name)
 /* sees the same ones, as on the MeagRE)                              */
 /* ---------------------------------------------------------------- */
 #define A_MAXASSIGN 48
-typedef struct { char name[32]; char target[300]; } a_assign;
+typedef struct { char name[32]; char *target; } a_assign;   /* target malloc'ed */
 static a_assign a_assigns[A_MAXASSIGN];
 static int a_nassign;
 static int a_assigns_loaded;
@@ -204,7 +204,7 @@ static void a_load_assigns(void)
 {
 	char fn[450], line[400];
 	FILE *f;
-	a_nassign = 0;
+	while (a_nassign > 0) free(a_assigns[--a_nassign].target);
 	a_assigns_loaded = 1;
 	a_assign_file(fn, sizeof fn);
 	if (!(f = fopen(fn, "r"))) return;
@@ -214,7 +214,7 @@ static void a_load_assigns(void)
 		if (!eq || line[0] == '#') continue;
 		*eq = 0;
 		snprintf(a_assigns[a_nassign].name, sizeof a_assigns[0].name, "%s", line);
-		snprintf(a_assigns[a_nassign].target, sizeof a_assigns[0].target, "%s", eq + 1);
+		a_assigns[a_nassign].target = xstrdup(eq + 1);
 		a_nassign++;
 	}
 	fclose(f);
@@ -534,6 +534,15 @@ static const char *a_file_part(const char *p)
 	const char *b = p;
 	for (; *p; p++) if (*p == '/' || *p == '\\' || *p == ':') b = p + 1;
 	return b;
+}
+
+/* "HH:MM[:SS]" into tm */
+static int a_parse_time(const char *s, struct tm *tm)
+{
+	int h, m, sec = 0;
+	if (sscanf(s, "%d:%d:%d", &h, &m, &sec) < 2 || h > 23 || m > 59 || sec > 59) return -1;
+	tm->tm_hour = h; tm->tm_min = m; tm->tm_sec = sec;
+	return 0;
 }
 
 /* ---------------------------------------------------------------- */

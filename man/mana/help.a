@@ -5,7 +5,7 @@ Help \- list the commands
 .B Help
 (no arguments)
 .SH DESCRIPTION
-Lists the built\-in commands. Any command followed by ? shows its template and asks for the arguments.
+Lists the commands: the ones in the shell and the ones kept as programs in SYS:C. Any command followed by ? shows its template and asks for the arguments.
 .PP
 Help is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBHelp ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
@@ -14,4 +14,4 @@ Help
 List ?
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

@@ -1,4 +1,4 @@
-# MSTERM.INF - settings for MSTerm (MSHELL installed in C:\APPS\MSHELL)
+# MSHELL.INF - settings for MShell (MSHELL installed in C:\APPS\MSHELL)
 PATH=C:\APPS\MSHELL\BIN
 HOME=
 MANPATH=C:\APPS\MSHELL\MAN

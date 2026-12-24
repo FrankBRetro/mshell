@@ -102,6 +102,16 @@ static const test tests[] = {
 	{ "msh -c \"cat fruit.txt | sort | uniq\"", 0,   0,   "apple\nbanana", 0,           0,      0 },
 	{ "msh -c \"false || echo two\"",    0,          0,   "two",          0,            0,      0 },
 	{ "msh -c \"echo x > m.txt\"",       0,          0,   0,              "m.txt",      0,      0 },
+	/* %W: this folder as MiNTLib programs name it (/c/... with a U: drive):
+	 * a shell that changed folder there must leave its programs where
+	 * they can find /c (they read it as U:\c) */
+	{ "msh -c \"cd %W && ls %W/d\"",     0,          0,   "x.txt",        0,            0,      0 },
+	{ "msh -c \"cd %W/d && cat %W/fruit.txt\"", 0,   0,   "banana",       0,            0,      0 },
+	{ "msh -c \"cd %W && pwd\"",         0,          0,   "STEST",        0,            0,      0 },
+	/* scripts: no #! line, a broken one, and #!/bin/msh, all run by msh */
+	{ "msh -c \"./NOBANG.SH one\"",      0,          0,   "nobang one",   0,            0,      0 },
+	{ "msh -c \"./BADBANG.SH two\"",     0,          0,   "badbang two",  0,            0,      0 },
+	{ "msh -c \"./BANG.SH three\"",      0,          0,   "bang three",   0,            0,      0 },
 	{ "ash -c \"Echo three\"",           0,          0,   "three",        0,            0,      0 },
 	{ "ash -c \"List d\"",               0,          0,   "x.txt",        0,            0,      0 },
 	{ "ash -c \"Version\"",              0,          ANY, 0,              0,            0,      0 },
@@ -119,6 +129,34 @@ static const test tests[] = {
 	{ "ash -c \"Tar t2.tar LIST\"",       0,          0,   "fruit.txt",    0,            0,      0 },
 	{ "ash -c \"Tar t2.tar EXTRACT TO d QUIET\"", 0,   0,   0,              "d/fruit.txt", 0,     0 },
 	{ "ash -c \"Help\"",                  0,          0,   "UNIX:",        0,            0,      0 },
+	/* ASH: the commands in SYS:C (programs of their own) */
+	{ "ash -c \"Which List\"",            0,          0,   "LIST.TTP",     0,            0,      0 },
+	{ "ash -c \"List #?.txt\"",           0,          0,   "fruit.txt",    0,            0,      0 },
+	{ "ash -c \"List NOHEAD QUICK\"",     0,          0,   "nums.csv",     0,            0,      0 },
+	{ "ash -c \"Dir\"",                   0,          0,   "fruit.txt",    0,            0,      0 },
+	{ "ash -c \"Copy fruit.txt TO ac.txt\"", 0,       0,   0,              "ac.txt",     0,      0 },
+	{ "ash -c \"Type ac.txt NUMBER\"",    0,          0,   "banana",       0,            0,      0 },
+	{ "ash -c \"Rename ac.txt TO ar.txt\"", 0,        0,   0,              "ar.txt",     "ac.txt", 0 },
+	{ "ash -c \"Search ar.txt cherry\"",  0,          0,   "cherry",       0,            0,      0 },
+	{ "ash -c \"Sort FROM fruit.txt TO as.txt\"", 0,  0,   0,              "as.txt",     0,      0 },
+	{ "ash -c \"Type as.txt\"",           0,          0,   "apple\napple\nbanana", 0,     0,      0 },
+	{ "ash -c \"CountLines fruit.txt\"",  0,          0,   "4",            0,            0,      0 },
+	{ "ash -c \"FileSize fruit.txt\"",    0,          0,   "26",           0,            0,      0 },
+	{ "ash -c \"Join fruit.txt sorted.txt AS aj.txt\"", 0, 0, 0,            "aj.txt",     0,      0 },
+	{ "ash -c \"MD5Sum fruit.txt\"",      0,          0,   "fruit.txt",    0,            0,      0 },
+	{ "ash -c \"FileNote ar.txt kept\"",  0,          0,   0,              0,            0,      0 },
+	{ "ash -c \"Protect ar.txt +r\"",     0,          0,   0,              0,            0,      0 },
+	{ "ash -c \"SetDate ar.txt\"",        0,          0,   0,              0,            0,      0 },
+	{ "ash -c \"MakeDir am/sub ALL\"",    0,          0,   0,              "am/sub",     0,      0 },
+	{ "ash -c \"Move ar.txt TO am\"",     0,          0,   0,              "am/ar.txt",  "ar.txt", 0 },
+	{ "ash -c \"Delete am ALL QUIET\"",   0,          0,   0,              0,            "am",   0 },
+	{ "ash -c \"Delete nosuch.txt\"",     0,          ANY, "not found",    0,            0,      0 },
+	{ "ash -c \"Date\"",                  0,          0,   "-",            0,            0,      0 },
+	{ "ash -c \"Avail\"",                 0,          0,   "total",        0,            0,      0 },
+	{ "ash -c \"Info\"",                  0,          0,   "Mounted",      0,            0,      0 },
+	{ "ash -c \"CPU\"",                   0,          0,   "System",       0,            0,      0 },
+	{ "ash -c \"Echo hello | Tee at.txt\"", 0,        0,   "hello",        "at.txt",     0,      0 },
+	{ "ash -c \"Resident\"",              0,          0,   "NAME",         0,            0,      0 },
 	/* VSH, the DCL shell */
 	{ "vsh -c \"SHOW DEFAULT\"",          0,          0,   "STEST",        0,            0,      0 },
 	{ "vsh -c \"SHOW TIME\"",             0,          0,   "-",            0,            0,      0 },
@@ -162,6 +200,10 @@ static const test tests[] = {
 	{ "vsh -c \"TAR VT.TAR\"",            0,          0,   "fruit",        0,            0,      0 },
 	{ "vsh VTEST.COM YES",                  0,          0,   "LOOP 3\nBLOCK YES\nGOSUB OK\nREAD first data line\nLEX 3B\nCONT JOINED", 0, 0, 0 },
 	{ "vsh -c \"@VTEST\"",                0,          0,   "BLOCK NO",     0,            0,      0 },
+	{ "vsh -c \"@VLNM\"",                 0,          0,   "X.TXT;1",      0,            0,      0 },
+	{ "vsh -c \"@VLNM\"",                 0,          0,   "SEV 3",        0,            0,      0 },
+	{ "vsh -c \"HELP\"",                  0,          0,   "DIRECTORY",    0,            0,      0 },
+	{ "vsh -c \"HELP LOGICALS\"",         0,          0,   "SYS$LOGIN",    0,            0,      0 },
 	{ "vsh VERR.COM",                       0,          ANY, "CAUGHT",       0,            0,      0 },
 
 	/* CPM, the CP/M shell: A: is the scratch folder, B: its folder d */
@@ -183,6 +225,13 @@ static const test tests[] = {
 	{ "cpm -c \"SUBMIT CTEST FRUIT\"",    0,          0,   "banana",       0,            0,      0 },
 	{ "cpm -c \"CTEST SORTED\"",          0,          0,   "A>TYPE SORTED.TXT", 0,       0,      0 },
 	{ "cpm -c \"HELP PIP\"",              0,          0,   "Copies",       0,            0,      0 },
+	{ "cpm -c \"HELP\"",                  0,          0,   "SUBMIT",       0,            0,      0 },
+	{ "cpm -c \"SHOW\"",                  0,          0,   "A:",           0,            0,      0 },
+	{ "cpm -c \"SHOW [USERS]\"",          0,          0,   "Active User",  0,            0,      0 },
+	{ "cpm -c \"STAT DSK:\"",             0,          0,   "Drive Characteristics", 0,   0,      0 },
+	{ "cpm -c \"STAT USR:\"",             0,          0,   "Active User",  0,            0,      0 },
+	{ "cpm -c \"STAT B:=R/O!PIP B:RO.TXT=FRUIT.TXT\"", 0, ANY, "R/O",       0,            "d/RO.TXT", 0 },
+	{ "cpm -c \"USER 2!PIP A:U2.TXT=A:FRUIT.TXT[G0]!DIR\"", 0, 0, "U2       TXT", 0,         0,      0 },
 
 	/* DOS, the DOS shell */
 	{ "dos -c \"DIR\"",                   0,          0,   "file(s)",      0,            0,      0 },
@@ -201,6 +250,22 @@ static const test tests[] = {
 	{ "dos -c \"DTEST no\"",              0,          0,   "said no",      0,            0,      0 },
 	{ "dos -c \"TREE\"",                  0,          0,   "Directory PATH", 0,          0,      0 },
 	{ "dos -c \"HELP COPY\"",             0,          0,   "Copies",       0,            0,      0 },
+	{ "dos -c \"HELP\"",                  0,          0,   "XCOPY",        0,            0,      0 },
+	{ "dos -c \"MD DX\"",                 0,          0,   0,              "DX",         0,      0 },
+	{ "dos -c \"MD DSRC\"",               0,          0,   0,              "DSRC",       0,      0 },
+	{ "dos -c \"ECHO in dsrc > DSRC\\X.TXT\"", 0,     0,   0,              "DSRC/X.TXT", 0,      0 },
+	{ "dos -c \"XCOPY DSRC DX /S /Q\"",   0,          0,   0,              "DX/X.TXT",   0,      0 },
+	{ "dos -c \"MOVE DX\\X.TXT DMOVED.TXT\"", 0,      0,   0,              "DMOVED.TXT", "DX/X.TXT", 0 },
+	{ "dos -c \"ATTRIB +R DMOVED.TXT\"",  0,          0,   0,              0,            0,      0 },
+	{ "dos -c \"ATTRIB DMOVED.TXT\"",     0,          0,   "R",            0,            0,      0 },
+	{ "dos -c \"ATTRIB -R DMOVED.TXT\"",  0,          0,   0,              0,            0,      0 },
+	{ "dos -c \"MEM\"",                   0,          0,   "free",         0,            0,      0 },
+	{ "dos -c \"VOL\"",                   0,          ANY, "Volume",       0,            0,      0 },
+	{ "dos -c \"MORE DECHO.TXT\"",        0,          0,   "redirected",   0,            0,      0 },
+	{ "dos -c \"DELTREE /Y DX\"",         0,          0,   0,              0,            "DX",   0 },
+	{ "dos -c \"DELTREE /Y DSRC\"",       0,          0,   0,              0,            "DSRC", 0 },
+	{ "dos -c \"ERASE DMOVED.TXT\"",      0,          0,   0,              0,            "DMOVED.TXT", 0 },
+	{ "dos -c \"DIR NOSUCH.TXT\"",        0,          ANY, "File not found", 0,          0,      0 },
 
 	/* the tutorials: every step's command, in their own practice folder */
 	{ "tutorial -t msh",                 0,          0,   "all",          0,            0,      0 },
@@ -211,7 +276,7 @@ static const test tests[] = {
 };
 #define NTESTS ((int)(sizeof tests / sizeof tests[0]))
 
-static int f_keep, f_verbose, f_nolog, f_diag, f_prof;
+static int f_keep, f_verbose, f_nolog, f_diag, f_prof, f_perf;
 static char logpath[512], self_dir[512], prog_buf[600];
 
 /* one line in the log, closed again at once so it survives a crash */
@@ -226,7 +291,9 @@ static void logf_(const char *fmt, const char *a, const char *b)
 
 static void write_file(const char *name, const char *text)
 {
-	FILE *f = fopen(name, "w");
+	/* exactly these bytes: in text mode MiNTLib (with no 'b' in UNIXMODE)
+	 * wrote CR LF, and FileSize found 30 bytes, not 26 */
+	FILE *f = fopen(name, "wb");
 	if (f) { fputs(text, f); fclose(f); }
 }
 
@@ -245,6 +312,8 @@ static int contains(const char *text, const char *want)
 }
 
 /* split a command line into words; "..." groups (no other quoting) */
+static char wdir[600];                  /* the work folder as getcwd names it (%W) */
+
 static int split(const char *line, char *buf, char **av, int max)
 {
 	int n = 0;
@@ -513,40 +582,140 @@ static long wall_ms(void)
 }
 #endif
 
-/* how long a program takes to start, run and end: n times, output thrown away */
-static void time_launch(const char *label, const char *name, char *a1, char *a2, int n)
+/* how long a program takes to start, run and end: n times, input from
+ * NUL: (nothing to wait for at the keyboard), output thrown away;
+ * gives the average in ms, or -1 when the program isn't there */
+static long time_launch_v(const char *label, const char *name, char **args, int n)
 {
 	const char *p = locate(name);
-	char prog[600], *av[4];
+	char prog[600], *av[8];
 	long t0, best = -1, total = 0;
-	int k, saved, saved2, nul;
-	if (!p) { printf("%-28s (not found)\n", label); return; }
+	int k, saved0, saved, saved2, nul, nin;
+	if (!p) { printf("%-28s (not found)\n", label); return -1; }
 	snprintf(prog, sizeof prog, "%s", p);
-	av[0] = prog; av[1] = a1; av[2] = a1 ? a2 : 0; av[3] = 0;
+	av[0] = prog;
+	for (k = 0; k < 6 && args && args[k]; k++) av[k + 1] = args[k];
+	av[k + 1] = 0;
 	fflush(stdout);
 #ifdef __MINT__
 	nul = open("u:/dev/null", O_WRONLY);
+	nin = open("u:/dev/null", O_RDONLY);
 #else
 	nul = open("/dev/null", O_WRONLY);
+	nin = open("/dev/null", O_RDONLY);
 #endif
+	saved0 = dup(0);
 	saved = dup(1);
 	saved2 = dup(2);
 	for (k = 0; k < n; k++) {
 		long t;
+		if (nin >= 0) dup2(nin, 0);
 		if (nul >= 0) { dup2(nul, 1); dup2(nul, 2); }
 		t0 = wall_ms();
 		tp_run_wait(prog, av);
 		t = wall_ms() - t0;
+		dup2(saved0, 0);
 		dup2(saved, 1);
 		dup2(saved2, 2);
 		total += t;
 		if (best < 0 || t < best) best = t;
 	}
+	close(saved0);
 	close(saved);
 	close(saved2);
 	if (nul >= 0) close(nul);
+	if (nin >= 0) close(nin);
 	printf("%-28s %4d runs  %6ld ms each, best %ld ms\n", label, n, total / n, best);
 	fflush(stdout);
+	return total / n;
+}
+
+static void time_launch(const char *label, const char *name, char *a1, char *a2, int n)
+{
+	char *args[3];
+	args[0] = a1; args[1] = a1 ? a2 : 0; args[2] = 0;
+	time_launch_v(label, name, args, n);
+}
+
+/* -s: how long every command takes to start, each given something
+ * harmless to do - a file that isn't there, an option that only prints
+ * its usage, nothing to read - so that nothing is changed or deleted
+ * and nothing waits for a key.  For finding the slow starters. */
+static const char *const perf_cmds[] = {
+	/* label (the command line run)       */
+	"echo x",
+	"pwd",
+	"date",
+	"cd .",
+	"ls -d .",
+	"cat",                          /* reads NUL: */
+	"sort",
+	"uniq",
+	"cut -f 1",
+	"tail",
+	"grep x",
+	"xargs -r",                     /* nothing read: runs nothing */
+	"mkdir -p .",
+	"cp NOSUCH.XYZ NOSUCH2.XYZ",
+	"mv NOSUCH.XYZ NOSUCH2.XYZ",
+	"rm NOSUCH.XYZ",
+	"chmod 644 NOSUCH.XYZ",
+	"find NOSUCH.XYZ",
+	"du -s NOSUCH.XYZ",
+	"df",
+	"less NOSUCH.XYZ",
+	"man NOSUCHPAGE",
+	"vi",                           /* not a terminal: says so and stops */
+	"inverse x",                    /* only its usage */
+	"tutorial --help",
+	"time echo x",                  /* two programs */
+	"gzip -c",
+	"gunzip -c",
+	"zcat NOSUCH.XYZ",
+	"tar tf NOSUCH.XYZ",
+	"zip",                          /* only its usage */
+	"unzip -l NOSUCH.XYZ",
+	"ps",
+	"top -b -n 1",
+	"uptime",
+	"w",
+	"msh -c cd",
+	"ash -c Version",
+	"vsh -c \"SHOW TIME\"",
+	"cpm -c DATE",
+	"dos -c VER",
+	0
+};
+
+static int perf_all(void)
+{
+	int i, n = 0;
+	long sum = 0, worst = 0, base = -1;
+	const char *slow = "";
+	printf("selftest -s: how long each command takes to start (%s)\n", is_magic() ? "MagiC" : "MiNT");
+	printf("(each given nothing to change: a missing file, its usage, empty input)\n\n");
+	for (i = 0; perf_cmds[i]; i++) {
+		char line[128], *av[8];
+		int ac;
+		long t;
+		ac = split(perf_cmds[i], line, av, 8);
+		if (ac < 1) continue;
+		t = time_launch_v(perf_cmds[i], av[0], av + 1, 3);
+		{
+			char ms[24];
+			sprintf(ms, "%ld", t);
+			logf_("PERF %s: %s ms\n", perf_cmds[i], ms);
+		}
+		if (t < 0) continue;
+		if (!strcmp(perf_cmds[i], "echo x")) base = t;
+		sum += t; n++;
+		if (t > worst) { worst = t; slow = perf_cmds[i]; }
+	}
+	printf("\n%d commands, %ld ms on average", n, n ? sum / n : 0L);
+	if (base > 0) printf(" (echo %ld ms)", base);
+	if (worst > 0) printf("; slowest: %s, %ld ms", slow, worst);
+	printf("\n");
+	return 0;
 }
 
 static void profile(void)
@@ -658,7 +827,7 @@ static void profile(void)
 
 static void usage(void)
 {
-	fprintf(stderr, "usage: selftest [-dkpv] [-l logfile] [command|shell...]\n");
+	fprintf(stderr, "usage: selftest [-dkpsv] [-l logfile] [command|shell...]\n");
 	exit(2);
 }
 
@@ -676,6 +845,7 @@ int main(int argc, char **argv)
 			if (*o == 'k') f_keep = 1;
 			else if (*o == 'd') f_diag = 1;
 			else if (*o == 'p') f_prof = 1;
+			else if (*o == 's') f_perf = 1;
 			else if (*o == 'v') f_verbose = 1;
 			else if (*o == 'l') {
 				if (o[1] || first + 1 >= argc) usage();
@@ -707,6 +877,7 @@ int main(int argc, char **argv)
 		if ((i = strlen(self_dir)) > 1) self_dir[i - 1] = 0;
 	}
 	if (f_prof) { profile(); return 0; }
+	if (f_perf) return perf_all();
 
 	/* scratch folder with a few files */
 	d = getenv("TMPDIR");
@@ -733,6 +904,11 @@ int main(int argc, char **argv)
 	write_file("empty", "");
 	mkdir("d", 0777);
 	write_file("d/x.txt", "in d\n");
+	write_file("NOBANG.SH", "echo nobang $1\n");
+	write_file("BADBANG.SH", "#/bin/sh\necho badbang $1\n");
+	write_file("BANG.SH", "#!/bin/msh\necho bang $1\n");
+	chmod("NOBANG.SH", 0755); chmod("BADBANG.SH", 0755); chmod("BANG.SH", 0755);
+	if (!getcwd(wdir, sizeof wdir)) snprintf(wdir, sizeof wdir, "%s", work);
 	/* command procedures for vsh */
 	write_file("VTEST.COM",
 	           "$! selftest: a DCL command procedure\n"
@@ -762,6 +938,14 @@ int main(int argc, char **argv)
 	           "$ SUB:\n"
 	           "$ WRITE SYS$OUTPUT \"GOSUB OK\"\n"
 	           "$ RETURN\n");
+	/* the verbs in SYSEXE: logical names and $SEVERITY across the program */
+	write_file("VLNM.COM",
+	           "$ DEFINE VW [.D]\n"
+	           "$ DIRECTORY VW:\n"
+	           "$ SEARCH FRUIT.TXT KIWI\n"
+	           "$ WRITE SYS$OUTPUT \"SEV \", $SEVERITY\n"
+	           "$ APPEND SORTED.TXT VAPP.TXT\n"
+	           "$ TYPE VAPP.TXT\n");
 	write_file("VERR.COM",
 	           "$ ON ERROR THEN GOTO CAUGHT\n"
 	           "$ OPEN/READ X NOSUCH.TXT\n"
@@ -783,7 +967,7 @@ int main(int argc, char **argv)
 	setenv("PAGER", "", 1);           /* man: no pager */
 	unsetenv("ASH_UNIX");             /* ASH and VSH as installed: Unix commands only as UNIX:ls */
 	if (!getenv("MANPATH") && self_dir[0]) {
-		/* not started from MSTerm: the MAN folder next to BIN */
+		/* not started from MShell: the MAN folder next to BIN */
 		char m[600], *b2;
 		snprintf(m, sizeof m, "%s", self_dir);
 		b2 = (char *)base_name(m);
@@ -808,7 +992,20 @@ int main(int argc, char **argv)
 
 		if (!wanted(t, argc, argv, first)) continue;
 		nrun++;
-		split(t->cmd, line, av, 16);
+		{
+			/* %W: the folder we work in, as getcwd gives it */
+			char cmd[256], *o = cmd;
+			const char *q;
+			for (q = t->cmd; *q && o < cmd + sizeof cmd - 1; q++) {
+				if (q[0] == '%' && q[1] == 'W') {
+					size_t l = strlen(wdir);
+					if (o + l >= cmd + sizeof cmd - 1) break;
+					memcpy(o, wdir, l); o += l; q++;
+				} else *o++ = *q;
+			}
+			*o = 0;
+			split(cmd, line, av, 16);
+		}
 		sprintf(num, "%2d/%d", i + 1, NTESTS);
 		printf("[%s] %-38s ", num, t->cmd);
 		fflush(stdout);

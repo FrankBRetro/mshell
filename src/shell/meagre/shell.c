@@ -15,7 +15,8 @@ typedef struct {
 	const char *name;          /* display spelling, e.g. "MakeDir" */
 	const char *tmpl;
 	acmd_fn fn;
-	int internal;              /* 1: part of the shell itself (Which: INTERNAL) */
+	int internal;              /* 1: part of the shell itself (Which: INTERNAL),
+	                              2: a program in SYS:C (fn is 0) */
 	const char *help;
 } acmd;
 
@@ -336,8 +337,72 @@ static char *a_find_program(const char *name)
 }
 
 /* ---------------------------------------------------------------- */
+/* the commands kept in SYS:C                                        */
+/* ---------------------------------------------------------------- */
+/* their file name: the command's name, upper case, cut to 8 letters */
+static void a_ccmd_name(const acmd *c, char *out)
+{
+	int k;
+	for (k = 0; c->name[k] && k < 8; k++) out[k] = (char)toupper((unsigned char)c->name[k]);
+	strcpy(out + k, ".TTP");
+}
+
+/* RESIDENT: copies of SYS:C programs on the RAM disk, shared by every
+ * ASH (RAM:RESIDENT), so they load from memory */
+static int a_res_dir(char *out, int max)
+{
+	a_ramdir();
+	if (!a_ram_disk) return 0;
+	snprintf(out, max, "%s/RESIDENT", a_ram);
+	return 1;
+}
+
+/* the program of a SYS:C command (malloc'ed), the resident copy first */
+static char *a_ccmd_path(const acmd *c)
+{
+	char n[16], dir[400], *p;
+	a_ccmd_name(c, n);
+	if (a_res_dir(dir, sizeof dir)) {
+		p = a_strcat3(dir, "/", n);
+		if (a_exists(p)) return p;
+		free(p);
+	}
+	return a_strcat3(a_base, "C/", n);
+}
+
+/* the msh command line that runs one: ASH_ARGS='args as typed' prog */
+static void a_ccmd_text(str *o, const acmd *c, const char *args)
+{
+	char *p = a_ccmd_path(c);
+	while (*args == ' ') args++;
+	sadds(o, "ASH_ARGS=");
+	a_shq(o, args);
+	sadd(o, ' ');
+	a_shq(o, p);
+	free(p);
+}
+
+/* its exit status back to a return code: 160 + n carries the fault code
+ * of entry n of the table ("Why") */
+static int a_ccmd_rc(int st)
+{
+	if (st >= 160 && st < 160 + (int)(sizeof a_faults / sizeof a_faults[0])) {
+		a_result2 = a_faults[st - 160].code;
+		return A_ERROR;
+	}
+	if (st == 127 || st == 126) {
+		fprintf(stderr, "Can't run the command (is SYS:C there?)\n");
+		a_result2 = 205;
+		return A_ERROR;
+	}
+	if (st == 128 + SIGINT) { a_result2 = 304; return A_ERROR; }
+	return st;
+}
+
+/* ---------------------------------------------------------------- */
 /* running commands                                                  */
 /* ---------------------------------------------------------------- */
+static int c_why(rargs *r, const char *al);
 static int a_call(const acmd *c, const char *argline)
 {
 	rargs r;
@@ -359,7 +424,7 @@ static int a_call(const acmd *c, const char *argline)
 		ra_free(&r);
 		return A_ERROR;
 	}
-	a_result2 = 0;
+	if (c->fn != c_why) a_result2 = 0;      /* (Why explains the one before) */
 	rc = c->fn(&r, argline);
 	ra_free(&r);
 	fflush(stdout);
@@ -388,7 +453,10 @@ static int a_external_text(str *o, const char *text, int *is_internal)
 	*is_internal = 0;
 	name = a_first_word(rest, &args);
 	if (!*name) { free(name); free(rest); a_free_redirs(r, nr); return 0; }
-	if (a_find_cmd(name) || a_tab_find(a_alias, a_nalias, name) >= 0 || a_find_script(name)) {
+	if (a_find_cmd(name) && a_find_cmd(name)->internal == 2) {
+		a_ccmd_text(o, a_find_cmd(name), args);
+		if (a_redirs_text(o, r, nr) < 0) rc = A_ERROR;
+	} else if (a_find_cmd(name) || a_tab_find(a_alias, a_nalias, name) >= 0 || a_find_script(name)) {
 		*is_internal = 1;
 		a_self_stage(o, text);
 	} else if ((prog = a_find_program(name)) != 0) {
@@ -461,7 +529,14 @@ static int a_run_simple(const char *text, int bg, int depth)
 	name = a_first_word(rest, &args);
 	if (!*name) { free(name); free(rest); a_free_redirs(r, nr); return a_rc; }
 
-	if ((c = a_find_cmd(name)) != 0) {
+	if ((c = a_find_cmd(name)) != 0 && c->internal == 2) {
+		str o;
+		sinit(&o);
+		a_ccmd_text(&o, c, args);
+		if (a_redirs_text(&o, r, nr) == 0) rc = a_ccmd_rc(run_line(o.s));
+		else rc = A_ERROR;
+		free(o.s);
+	} else if (c) {
 		int s0 = dup(0), s1 = dup(1), ok = 1;
 		fflush(stdout);
 		for (i = 0; i < nr && ok; i++) {
@@ -1173,7 +1248,7 @@ static int c_newshell(rargs *r, const char *al)
 	const char *win = ra_str(r, "WINDOW");
 	char buf[200];
 	(void)al;
-	if (!getenv("MSTERM")) { fprintf(stderr, "NEWSHELL: needs MSTerm to open a new shell\n"); return A_ERROR; }
+	if (!getenv("MSTERM")) { fprintf(stderr, "NEWSHELL: needs MShell to open a new shell\n"); return A_ERROR; }
 	fflush(stdout);
 	if (ra_sw(r, "TAB")) { put("\033]777;newtab\007"); return 0; }
 	if (win) {
@@ -1288,21 +1363,85 @@ static int c_prompt(rargs *r, const char *al)
 	return 0;
 }
 
+/* copy a file (RESIDENT); 0 on success */
+static int a_copy_file(const char *from, const char *to)
+{
+	FILE *in = fopen(from, "rb"), *out;
+	char buf[4096];
+	size_t n;
+	int ok = 1;
+	if (!in) return -1;
+	if (!(out = fopen(to, "wb"))) { fclose(in); return -1; }
+	while ((n = fread(buf, 1, sizeof buf, in)) > 0) if (fwrite(buf, 1, n, out) != n) { ok = 0; break; }
+	fclose(in);
+	if (fclose(out) != 0) ok = 0;
+	if (!ok) unlink(to);
+	return ok ? 0 : -1;
+}
+
+/* RESIDENT: a command kept in SYS:C is copied to RAM:RESIDENT, where every
+ * ASH finds it first, so it loads from memory (on TOS a program can't be
+ * shared in memory as an Amiga PURE one is: it is fixed up for where it
+ * is loaded, and it writes to its own data).  Other programs are
+ * remembered by name, for this shell. */
 static int c_resident(rargs *r, const char *al)
 {
 	const char *n = ra_str(r, "NAME"), *f = ra_str(r, "FILE");
+	const acmd *c;
+	char dir[400];
 	int i;
 	(void)al;
 	if (!n) {
 		printf("NAME                      USECOUNT\n");
+		if (a_res_dir(dir, sizeof dir)) {
+			strlist l;
+			DIR *d = opendir(dir);
+			struct dirent *e;
+			linit(&l);
+			while (d && (e = readdir(d)) != 0) if (e->d_name[0] != '.') ladd(&l, xstrdup(e->d_name));
+			if (d) closedir(d);
+			{
+				qsort(l.v, l.n, sizeof(char *), lcmp);
+				for (i = 0; i < l.n; i++) {
+					char nm[40], *dot;
+					snprintf(nm, sizeof nm, "%s", l.v[i]);
+					if ((dot = strrchr(nm, '.')) != 0) *dot = 0;
+					printf("%-25s %s\n", nm, "RAM:RESIDENT");
+				}
+			}
+			lfree(&l);
+		}
 		for (i = 0; i < a_nres; i++) printf("%-25s %s\n", a_res[i].name, "1");
 		a_list_cmds();
+		return 0;
+	}
+	c = a_find_cmd(a_file_part(n));
+	if (c && c->internal == 2 && !f && a_res_dir(dir, sizeof dir)) {
+		char fn[16], *from, *to;
+		a_ccmd_name(c, fn);
+		to = a_strcat3(dir, "/", fn);
+		if (ra_sw(r, "REMOVE")) {
+			int ok = unlink(to) == 0;
+			free(to);
+			if (!ok) { fprintf(stderr, "RESIDENT: %s is not resident\n", c->name); return A_WARN; }
+			return 0;
+		}
+		if (a_exists(to) && !ra_sw(r, "REPLACE")) { free(to); return 0; }   /* already there */
+		from = a_strcat3(a_base, "C/", fn);
+		if (!a_is_dir(dir)) mkdir(dir, 0755);
+		if (a_copy_file(from, to) < 0) {
+			a_fault_errno("RESIDENT");
+			free(from); free(to);
+			return A_ERROR;
+		}
+		free(from); free(to);
 		return 0;
 	}
 	if (ra_sw(r, "REMOVE")) {
 		if (a_tab_del(a_res, &a_nres, n) < 0) { fprintf(stderr, "RESIDENT: can't find %s\n", n); return A_WARN; }
 		return 0;
 	}
+	if (c && c->internal != 2) return 0;      /* a built-in command: always "resident" */
 	{
 		char *h = a_path_or_fault(f ? f : n, "RESIDENT"), *p;
 		if (!h) return A_ERROR;
@@ -1393,7 +1532,14 @@ static int c_which(rargs *r, const char *al)
 	char *p, disp[400];
 	int any = 0, all = ra_sw(r, "ALL");
 	(void)al;
-	if (c && !ra_sw(r, "NORES")) {
+	if (c && c->internal == 2) {
+		p = a_ccmd_path(c);
+		a_display(p, disp, sizeof disp);
+		free(p);
+		printf("%s\n", disp);
+		any = 1;
+		if (!all) return 0;
+	} else if (c && !ra_sw(r, "NORES")) {
 		printf("%s %s\n", c->internal ? "INTERNAL" : "RES", c->name);
 		any = 1;
 		if (!all) return 0;
@@ -1443,7 +1589,7 @@ static void meagre_title(void)
 {
 	char d[400], t[80];
 	a_cwd_display(d, sizeof d);
-	/* MSTerm puts "ASH n:" in front of it */
+	/* MShell puts "ASH n:" in front of it */
 	snprintf(t, sizeof t, "%.40s", d);
 	set_title(t);
 }
@@ -1473,6 +1619,13 @@ static void meagre_init(const char *argv0)
 	else if (getcwd(a_base, sizeof a_base - 1)) strcat(a_base, "/");
 	for (dir = a_base; *dir; dir++) if (*dir == '\\') *dir = '/';
 	if (getenv("AMSH_SYS")) snprintf(a_base, sizeof a_base, "%s/", getenv("AMSH_SYS"));
+	else {
+		/* SYS: for the commands in SYS:C */
+		char sys[400];
+		snprintf(sys, sizeof sys, "%s", a_base);
+		if (sys[0] && sys[strlen(sys) - 1] == '/') sys[strlen(sys) - 1] = 0;
+		setenv("AMSH_SYS", sys, 1);
+	}
 	if (id && atoi(id) > 0) a_cli_num = atoi(id);
 	a_unix_path_init();                  /* the Unix commands only as UNIX:ls ... */
 	a_orig_path = xstrdup(getenv("PATH") ? getenv("PATH") : "");

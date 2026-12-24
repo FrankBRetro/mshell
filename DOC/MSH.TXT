@@ -20,7 +20,7 @@ CONTENTS
 
   MSH is the bash-like shell of MSHELL: the Unix way of working, with pipes,
   redirection, job control and the Unix commands in the BIN folder (ls, cp,
-  grep, less, vi, tar ...). It is the default shell of MSTerm.
+  grep, less, vi, tar ...). It is the default shell of MShell.
 
 A first session
 ---------------
@@ -63,7 +63,7 @@ Getting help
 Starting MSH
 ------------
 
-  The shells run in MSTerm, the MShell terminal (MSHELL.PRG), in windows and
+  The shells run in MShell, the MShell terminal (MSHELL.PRG), in windows and
   tabs. File > Environment... (Alt-E) chooses the shell a new tab runs: MSH,
   ASH, VSH, CP/M, DOS or a program of your own, and its settings: PATH,
   HOME, the start folder and any other variables. View > Custom colours...
@@ -126,11 +126,11 @@ Description
 -----------
 
   msh reads command lines, either typed at the prompt or from a script, and
-  runs them. It is normally started by MSTerm, but runs in any MiNT
+  runs them. It is normally started by MShell, but runs in any MiNT
   terminal.
 
   MSHELL has a second shell, ASH.TTP, with MeagREDOS commands, paths,
-  patterns and scripts; MSTerm runs either, chosen in its Environment
+  patterns and scripts; MShell runs either, chosen in its Environment
   dialog. See ash(1).
 
 Syntax
@@ -252,6 +252,15 @@ Running programs
   directory or Permission denied (126). Messages always appear in the
   console window.
 
+  A file that is not a program is run as a script: by msh itself when its
+  first line is #!/bin/msh (or names sh or bash), or when it has no #! line
+  at all, as sh does; by the program named on a #!program [arg] line
+  otherwise.
+
+  With a U: drive (MiNT, MagiC), /c/apps is U:\c\apps, and cd there leaves
+  programs on U:, as MiNTLib's own programs expect: they read /c as U:\c
+  from there.
+
 Files
 -----
 
@@ -269,16 +278,16 @@ Environment
           line, \e escape. Default: msh:\w\$.
 
   PATH HOME
-          as described above; set them in MSTerm with File > Environment.
+          as described above; set them in MShell with File > Environment.
 
-  MSTERM  set by MSTerm; msh then shows the current directory, or the
+  MSTERM  set by MShell; msh then shows the current directory, or the
           running command, as the tab and window title.
 
 Limitations
 -----------
 
   There are no control structures (if, for, while) or functions. Job control
-  needs a terminal: in MSTerm's safe (pipe) mode there is no ^Z, and ^C goes
+  needs a terminal: in MShell's safe (pipe) mode there is no ^Z, and ^C goes
   to everything the shell is running. Line editing, history and completion
   work in both modes.
 
@@ -324,7 +333,7 @@ echo                                                       - print arguments
 
   Prints its arguments separated by spaces, then a newline. -n leaves out
   the newline; -e understands \n (newline), \t (tab) and \e (ESC), so it can
-  send VT52 sequences to MSTerm.
+  send VT52 sequences to MShell.
 
   Examples:
     echo Hello $USER
@@ -523,7 +532,7 @@ clear                       - clear the screen and scroll-back (-x: keep it)
 
   Usage:  clear [-x]
 
-  Clears the screen and, in MSTerm, the scroll-back too. -x keeps the
+  Clears the screen and, in MShell, the scroll-back too. -x keeps the
   scroll-back. ^L clears the screen while typing.
 
   Examples:
@@ -537,7 +546,7 @@ open                                - let the AES start a program on its own
 
   Lets the AES start a program on its own, as the Desktop does, and returns
   at once. Useful for GEM programs that should keep running after the shell
-  (or MSTerm) ends.
+  (or MShell) ends.
 
   Examples:
     open /dev/c/apps/edword/edword.prg letter.rtf
@@ -612,7 +621,7 @@ APPENDIX A: THE UNIX COMMANDS
   grep      print lines that match a pattern
   gunzip    compress or expand files
   gzip      compress or expand files
-  inverse   inverse colours in MSTerm
+  inverse   inverse colours in MShell
   less      view text a screen at a time
   ls        list directory contents
   man       display manual pages

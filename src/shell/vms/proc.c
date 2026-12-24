@@ -422,230 +422,15 @@ static int c_on(v_cmd *c)
 	return 0;
 }
 
-/* ---------------------------------------------------------------- */
-/* HELP                                                               */
-/* ---------------------------------------------------------------- */
-static void v_wrap(const char *text, int indent)
-{
-	const char *p = text;
-	int col = 0;
-	printf("%*s", indent, "");
-	while (*p) {
-		const char *w = p;
-		int len;
-		while (*w && *w != ' ') w++;
-		len = (int)(w - p);
-		if (col && col + len > 72 - indent) { printf("\n%*s", indent, ""); col = 0; }
-		printf("%.*s", len, p);
-		col += len;
-		p = w;
-		while (*p == ' ') p++;
-		if (*p) { putchar(' '); col++; }
-	}
-	putchar('\n');
-}
-
 static const v_verb *v_find_verb(const char *word, int *ambiguous);
-
-static void v_help_topics(void)
-{
-	int i, col = 0;
-	printf("\n  Information available:\n\n  ");
-	for (i = 0; v_verbs[i].name; i++) {
-		if (!v_verbs[i].help) continue;
-		printf("%-14s", v_verbs[i].name);
-		if (++col == 5) { printf("\n  "); col = 0; }
-	}
-	printf("%sLexicals      Symbols       Logicals      Specify       Foreign\n\n", col ? "\n  " : "");
-}
-
-static void v_help_extra(const char *topic)
-{
-	if (!strcasecmp(topic, "LEXICALS")) {
-		printf("\n  Lexicals\n\n");
-		v_wrap("Lexical functions return information in expressions: F$LENGTH(s), F$EXTRACT(start,length,s), "
-		       "F$LOCATE(sub,s), F$ELEMENT(n,delimiter,s), F$EDIT(s,\"TRIM,UPCASE,COMPRESS,COLLAPSE,LOWERCASE\"), "
-		       "F$INTEGER(x), F$STRING(x), F$TIME(), F$CVTIME(time,,field), F$TRNLNM(name), F$TYPE(symbol), "
-		       "F$SEARCH(spec), F$PARSE(spec,default,,field), F$FILE_ATTRIBUTES(spec,item), F$DIRECTORY(), "
-		       "F$ENVIRONMENT(item), F$GETSYI(item), F$GETJPI(\"\",item), F$MODE(), F$USER(), F$MESSAGE(code).", 4);
-	} else if (!strcasecmp(topic, "SYMBOLS")) {
-		printf("\n  Symbols\n\n");
-		v_wrap("name = expression sets a local symbol, name == expression a global one; := and :== store the rest "
-		       "of the line as a string. 'name' in a command is replaced by the value (''name' inside quotes). "
-		       "A symbol typed as a command runs its value: DIR :== DIRECTORY/SIZE. A * in the name allows "
-		       "abbreviations: DI*RECT :== DIRECTORY. $STATUS and $SEVERITY hold the result of the last command.", 4);
-	} else if (!strcasecmp(topic, "LOGICALS")) {
-		printf("\n  Logicals\n\n");
-		v_wrap("DEFINE name value gives a logical name, used as a device in file specifications: DEFINE WORK C:[PROJECTS] "
-		       "then DIRECTORY WORK:. Built in: SYS$SYSTEM (the MSHELL folder), SYS$LOGIN (HOME), SYS$SCRATCH (the "
-		       "temporary folder), SYS$DISK (the current drive), UNIX (the Unix commands) and SYS$OUTPUT, SYS$INPUT, "
-		       "SYS$ERROR, SYS$COMMAND (the terminal). DCL$PATH, when defined, is searched for commands that are not "
-		       "DCL verbs: DEFINE DCL$PATH UNIX: makes ls, grep and the other Unix commands work as they are.", 4);
-	} else if (!strcasecmp(topic, "SPECIFY")) {
-		printf("\n  Specify\n\n");
-		v_wrap("File specifications are device:[directory]name.type;version. The device is a drive letter (C:) or a "
-		       "logical name. [A.B] starts at the root of the device, [.SUB] below the current directory, [-] is the "
-		       "parent, [000000] the root and [...] all directories below. * and % are wildcards. The version is "
-		       "accepted and ignored: TOS keeps one version of a file, shown as ;1. TOS paths (C:\\APPS\\X.TXT) work too.", 4);
-	} else if (!strcasecmp(topic, "FOREIGN")) {
-		printf("\n  Foreign\n\n");
-		v_wrap("A symbol whose value starts with $ is a foreign command: LS :== $UNIX:LS runs the Unix ls with the "
-		       "rest of the line as its arguments, as typed. MCR program arguments does the same once. RUN starts a "
-		       "program. DEFINE DCL$PATH UNIX: finds every Unix command without symbols.", 4);
-	}
-}
-
-static int c_help(v_cmd *c)
-{
-	const v_verb *vb;
-	int amb, i;
-	char topic[64];
-	if (!c->np) {
-		v_help_topics();
-		if (!interactive || v_level) return 0;
-		for (;;) {
-			printf("Topic? ");
-			fflush(stdout);
-			if (v_read_tty(topic, sizeof topic) <= 0 || got_int) break;
-			{
-				v_cmd t;
-				v_cmd_init(&t);
-				ladd(&t.p[0], xstrdup(topic));
-				t.np = 1;
-				c_help(&t);
-				v_cmd_free(&t);
-			}
-		}
-		putchar('\n');
-		v_status = V_SUCCESS;
-		return 0;
-	}
-	snprintf(topic, sizeof topic, "%s", v_p(c, 0));
-	if (!strcasecmp(topic, "LEXICALS") || !strcasecmp(topic, "SYMBOLS") || !strcasecmp(topic, "LOGICALS") ||
-	    !strcasecmp(topic, "SPECIFY") || !strcasecmp(topic, "FOREIGN")) {
-		v_help_extra(topic);
-		putchar('\n');
-		return 0;
-	}
-	vb = v_find_verb(topic, &amb);
-	if (!vb || !vb->help) {
-		printf("Sorry, no documentation on %s\n", topic);
-		v_status = V_SUCCESS;
-		return 0;
-	}
-	printf("\n  %s\n\n", vb->name);
-	v_wrap(vb->help, 4);
-	if (vb->format) printf("\n    Format\n\n      %s\n", vb->format);
-	if (vb->quals && *vb->quals) {
-		char q[600], *tok, *ctx = 0;
-		int col = 0;
-		printf("\n  Additional information available:\n\n  ");
-		snprintf(q, sizeof q, "%s", vb->quals);
-		for (tok = strtok_r(q, ",", &ctx); tok; tok = strtok_r(0, ",", &ctx)) {
-			size_t l = strlen(tok);
-			if (l && tok[l - 1] == '=') tok[l - 1] = 0;
-			printf("/%-13s", tok);
-			if (++col == 5) { printf("\n  "); col = 0; }
-		}
-		putchar('\n');
-	}
-	putchar('\n');
-	(void)i;
-	v_status = V_SUCCESS;
-	return 0;
-}
 
 /* ---------------------------------------------------------------- */
 /* the verbs                                                          */
 /* ---------------------------------------------------------------- */
-#define FILEQ "LOG,CONFIRM"
+#define VERBI(n, f, q, a, b, p, r, fm, h) { n, f, q, a, b, p, r, 0, 0 },
+#define VERBX(n, f, q, a, b, p, r, fm, h) { n, 0, q, a, b, p, r, 0, 0 },
 static const v_verb v_verbs[] = {
-	{ "@", c_at, "OUTPUT=", 1, 9, "_File", 0, "@filespec [p1 [p2 [... p8]]]",
-	  "Runs a command procedure (default type .COM). Its parameters are P1 to P8. Lines that start with $ are commands; others are data read by CREATE or READ SYS$INPUT." },
-	{ "APPEND", c_append, FILEQ ",NEW_VERSION", 2, 2, "_From|_To", 0, "APPEND input-file[,...] output-file",
-	  "Adds the contents of files to the end of another file." },
-	{ "ASSIGN", c_assign, "PROCESS,JOB,SYSTEM,GROUP,USER_MODE,SUPERVISOR_MODE,EXECUTIVE_MODE,TABLE=,LOG", 2, 2, "_Equivalence name|_Logical name", 0,
-	  "ASSIGN equivalence-name[,...] logical-name[:]", "Gives a logical name, as DEFINE does with its parameters the other way round." },
-	{ "CLEAR", c_clear, "KEEP", 0, 0, 0, 0, "CLEAR",
-	  "Not VMS: clears the screen and MSTerm's scroll-back (/KEEP keeps the scroll-back)." },
-	{ "CLOSE", c_close, "ERROR=,DISPOSITION=", 1, 1, "_Logical name", 0, "CLOSE logical-name[:]", "Closes a file opened with OPEN." },
-	{ "CONTINUE", c_continue, "", 0, 0, 0, 0, "CONTINUE", "Does nothing: a place to go on from, after ON or IF." },
-	{ "COPY", c_copy, FILEQ ",CONCATENATE,REPLACE,SINCE=,BEFORE=", 2, 2, "_From|_To", 0, "COPY input-file[,...] output-file",
-	  "Copies files. With several input files and one output file they are joined; an output directory receives each file; wildcards in the output (*.BAK) name each copy after its input." },
-	{ "CREATE", c_create, "DIRECTORY,LOG,OWNER_UIC=,PROTECTION=", 1, 1, "_File", 0, "CREATE filespec    CREATE/DIRECTORY [dir]",
-	  "Creates a file from the lines that follow (typed in up to CTRL/Z, or the data lines of a command procedure), or with /DIRECTORY creates directories, all levels at once." },
-	{ "DEASSIGN", c_deassign, "ALL,PROCESS,JOB,SYSTEM,GROUP,TABLE=", 0, 1, "_Logical name", 0, "DEASSIGN logical-name[:]", "Removes a logical name." },
-	{ "DEFINE", c_define, "PROCESS,JOB,SYSTEM,GROUP,USER_MODE,SUPERVISOR_MODE,EXECUTIVE_MODE,TABLE=,LOG,TRANSLATION_ATTRIBUTES=", 2, 2,
-	  "_Log_name|_Eqv_name", 0, "DEFINE logical-name equivalence-name[,...]",
-	  "Gives a logical name: DEFINE WORK C:[PROJECTS] lets WORK: be used as a device. See HELP LOGICALS." },
-	{ "DELETE", c_delete, FILEQ ",SYMBOL,GLOBAL,LOCAL,ALL,SINCE=,BEFORE=,ERASE", 0, 1, "_File", 0, "DELETE filespec;version[,...]",
-	  "Deletes files; a version (;1, ;* or ;) must be given. NAME.DIR;1 deletes an empty directory. DELETE/SYMBOL deletes symbols." },
-	{ "DIFFERENCES", c_differences, "OUTPUT=,IGNORE=,MERGED=,PARALLEL", 1, 2, "_File 1|_File 2", 0, "DIFFERENCES input1-file [input2-file]",
-	  "Compares two text files line by line and lists the sections that differ." },
-	{ "DIRECTORY", c_directory, "SIZE=,DATE=,FULL,BRIEF,COLUMNS=,OWNER,PROTECTION,TOTAL,SINCE=,BEFORE=,OUTPUT=,GRAND_TOTAL,HEADING,TRAILING", 0, 8, 0, 0,
-	  "DIRECTORY [filespec[,...]]", "Lists files (default *.*;*). /SIZE adds the size in blocks, /DATE the date, /FULL everything, /COLUMNS=n sets the number of columns. [...] lists all directories below." },
-	{ "EDIT", c_edit, "TPU,EDT,READ_ONLY,CREATE,OUTPUT=", 1, 1, "_File", 0, "EDIT filespec",
-	  "Edits a file with the editor in the EDITOR logical name or environment variable, or UNIX:VI." },
-	{ "ELSE", c_else, "", 0, 0, 0, 1, "ELSE", "In a command procedure: the commands run when the IF condition was false, up to ENDIF." },
-	{ "ENDIF", c_endif, "", 0, 0, 0, 1, "ENDIF", "Ends an IF block in a command procedure." },
-	{ "EOJ", c_logout, "FULL,BRIEF", 0, 0, 0, 0, "EOJ", "Ends the session, as LOGOUT." },
-	{ "EXIT", c_exit, "", 0, 0, 0, 1, "EXIT [status]", "Ends the command procedure, with $STATUS set to status if one is given." },
-	{ "GOSUB", c_gosub, "", 1, 1, "_Label", 0, "GOSUB label", "Runs the lines from label on, up to RETURN, in a command procedure." },
-	{ "GOTO", c_goto, "", 1, 1, "_Label", 0, "GOTO label", "Continues a command procedure at the line $ label:" },
-	{ "GUNZIP", c_gunzip, "KEEP,FORCE,TEST,LIST,QUIET,VERBOSE,OUTPUT=", 1, 1, "_File", 0, "GUNZIP filespec[,...]",
-	  "Unpacks .gz files with UNIX:GZIP. /OUTPUT= writes the unpacked data to that file." },
-	{ "GZIP", c_gzip, "DECOMPRESS,KEEP,FORCE,TEST,LIST,QUIET,VERBOSE,BEST,FAST,LEVEL=,OUTPUT=", 1, 1, "_File", 0, "GZIP filespec[,...]",
-	  "Packs files as .gz with UNIX:GZIP. /BEST, /FAST or /LEVEL=1-9 choose the packing, /KEEP keeps the originals." },
-	{ "HELP", c_help, "OUTPUT=,PAGE,PROMPT", 0, 8, 0, 0, "HELP [topic]",
-	  "Shows help on a command, or the list of topics. See also HELP LEXICALS, SYMBOLS, LOGICALS, SPECIFY and FOREIGN." },
-	{ "IF", c_if, "", 0, 0, 0, 1, "IF expression THEN command    IF expression THEN ... ELSE ... ENDIF",
-	  "Runs a command when the expression is true (an odd number, or a string starting with T or Y). In command procedures, THEN at the end of the line starts a block up to ELSE or ENDIF. Operators: .EQ. .NE. .LT. .LE. .GT. .GE. for numbers, .EQS. .NES. .LTS. .GTS. for strings, .AND. .OR. .NOT., + - * /." },
-	{ "INQUIRE", c_inquire, "GLOBAL,LOCAL,PUNCTUATION", 1, 2, "_Symbol", 0, "INQUIRE symbol-name [prompt-string]",
-	  "Asks a question and puts the answer (in upper case) into a symbol." },
-	{ "LOGOUT", c_logout, "FULL,BRIEF,HANGUP", 0, 0, 0, 0, "LOGOUT", "Ends the session (closes the shell and its MSTerm tab)." },
-	{ "MCR", c_mcr, "", 0, 0, 0, 1, "MCR program [arguments]", "Runs a program with the rest of the line as its arguments, as a foreign command does." },
-	{ "MONITOR", c_monitor, "INTERVAL=,DISPLAY=", 0, 2, 0, 0, "MONITOR [class]", "A live view of the processes and the processor (UNIX:TOP)." },
-	{ "ON", c_on, "", 0, 0, 0, 1, "ON condition THEN command",
-	  "In a command procedure: what to do when a command ends with WARNING, ERROR or SEVERE_ERROR. The default is ON ERROR THEN EXIT. SET NOON turns the checks off." },
-	{ "OPEN", c_open, "READ,WRITE,APPEND,SHARE=,ERROR=", 2, 2, "_Logical name|_Filespec", 0, "OPEN logical-name[:] filespec",
-	  "Opens a file for READ and WRITE (default /READ)." },
-	{ "PIPE", c_pipe, "", 0, 0, 0, 1, "PIPE command | command [> file]", "Runs commands with the output of each going to the next, and the last one's output into a file if > file is given." },
-	{ "PURGE", c_purge, "LOG,KEEP=,CONFIRM", 0, 1, 0, 0, "PURGE [filespec]", "Deletes old versions of files. TOS keeps only one version, so there is never anything to purge." },
-	{ "READ", c_read, "END_OF_FILE=,ERROR=,PROMPT=,TIME_OUT=,GLOBAL,DELETE,KEY=,INDEX=,MATCH=,NOLOCK", 2, 2, "_Logical name|_Symbol", 0,
-	  "READ logical-name[:] symbol-name", "Reads a line from a file opened with OPEN, or from SYS$COMMAND (the terminal), into a symbol." },
-	{ "RECALL", c_recall, "ALL,ERASE,INPUT=,OUTPUT=", 0, 1, 0, 0, "RECALL [/ALL] [n | text]", "Shows earlier commands. The up and down arrows bring them back." },
-	{ "RENAME", c_rename, FILEQ ",NEW_VERSION", 2, 2, "_From|_To", 0, "RENAME input-file[,...] output-file", "Renames files, or moves them to another directory on the same drive." },
-	{ "RETURN", c_return, "", 0, 1, 0, 0, "RETURN [status]", "Ends a GOSUB." },
-	{ "RUN", c_run, "NOWAIT,DETACHED,DEBUG,NODEBUG,PROCESS_NAME=,UIC=,INPUT=,OUTPUT=", 1, 8, "_File", 0, "RUN filespec",
-	  "Runs a program (.TTP, .TOS, .PRG ...); names without a device or directory are looked for in UNIX: and on the PATH. /NOWAIT runs it in the background." },
-	{ "RX", c_rx, "", 0, 0, 0, 1, "RX script [arguments]",
-	  "Not VMS: runs a STREX (ARexx-style) script with RX, STREX's command; $STATUS is its return code. RX must be on the PATH, or in the folder STREX names." },
-	{ "SEARCH", c_search, "EXACT,NUMBERS,MATCH=,OUTPUT=,WINDOW=,HIGHLIGHT=,STATISTICS,HEADING,LOG", 2, 2, "_Files|_Search strings", 0,
-	  "SEARCH filespec[,...] search-string[,...]", "Lists the lines of files that hold the strings (not case-sensitive unless /EXACT). /MATCH=AND|OR|NOR|NAND says how several strings combine; /NUMBERS adds line numbers." },
-	{ "SELFTEST", c_selftest, "ALL,PERFORMANCE", 0, 0, 0, 0, "SELFTEST[/ALL][/PERFORMANCE]",
-	  "Checks that VSH works: MSHELL's selftest with VSH's tests. /ALL tests every shell and command, /PERFORMANCE times them. The results also go to SELFTEST.LOG in the current directory." },
-	{ "SET", c_set, "", 0, 0, 0, 1, "SET DEFAULT dir | PROMPT[=string] | [NO]VERIFY | [NO]ON | PROCESS/NAME=name | TERMINAL",
-	  "Changes settings: SET DEFAULT [.SUB] changes the current directory, SET PROMPT=\"x\" the prompt, SET VERIFY shows the lines of command procedures as they run." },
-	{ "SHOW", c_show, "OUTPUT=", 0, 0, 0, 1, "SHOW DEFAULT | TIME | SYSTEM | PROCESS | USERS | LOGICAL [name] | SYMBOL [name] | MEMORY | DEVICES | TERMINAL",
-	  "Shows information: the current directory, the time, the processes, logical names, symbols, memory, drives." },
-	{ "SPAWN", c_spawn, "NOWAIT,WAIT,LOG,PROCESS=,INPUT=,OUTPUT=,SYMBOLS,LOGICAL_NAMES", 0, 0, 0, 1, "SPAWN [command]",
-	  "Runs a command in a new VSH, or without one starts a new VSH session; LOGOUT returns from it. /NOWAIT runs the command in the background." },
-	{ "STOP", c_stop, "IDENTIFICATION=", 0, 1, 0, 0, "STOP [process-name]    STOP/IDENTIFICATION=pid",
-	  "Stops a process (its number from SHOW SYSTEM), or in a command procedure ends all command procedures." },
-	{ "TAR", c_tar, "CREATE,LIST,EXTRACT,DIRECTORY=,GZIP,VERBOSE,QUIET,KEEP,EXCLUDE=", 1, 2, "_Archive", 0, "TAR archive [filespec[,...]]",
-	  "Works with tar archives through UNIX:TAR: /CREATE packs the files, /LIST (the default) shows the contents, /EXTRACT unpacks (into /DIRECTORY= if given). Names ending .GZ or .TGZ are gzipped too." },
-	{ "THEN", c_then, "", 0, 0, 0, 1, "THEN", "Starts the block of an IF in a command procedure, when IF expression is on its own line." },
-	{ "TUTORIAL", c_tutorial, "", 0, 1, 0, 0, "TUTORIAL [step]",
-	  "A step-by-step tour of VSH that is safe to try: it works in a practice folder of its own, removed at the end, and runs only the commands it asks for." },
-	{ "TYPE", c_type, "PAGE,OUTPUT=,CONFIRM,SINCE=,BEFORE=,TAIL=", 1, 1, "_File", 0, "TYPE filespec[,...]",
-	  "Shows the contents of files. /PAGE shows them a screen at a time." },
-	{ "UNZIP", c_unzip, "DIRECTORY=,LIST,FULL,TEST,SCREEN,OVERWRITE,JUNK,QUIET,EXCLUDE=", 1, 2, "_Archive", 0, "UNZIP archive [member[,...]]",
-	  "Unpacks a zip archive through UNIX:UNZIP, into /DIRECTORY= if given. /LIST and /FULL show the contents, /TEST checks it, /SCREEN shows members, /OVERWRITE replaces files without asking, /NOOVERWRITE never." },
-	{ "WAIT", c_wait, "", 1, 1, "_Time", 0, "WAIT delta-time", "Waits: WAIT 00:00:10 waits ten seconds. CTRL/C ends it." },
-	{ "WRITE", c_write, "SYMBOL,UPDATE,ERROR=", 0, 0, 0, 1, "WRITE logical-name expression[,...]",
-	  "Writes the values of the expressions, one after another, as a line: to SYS$OUTPUT (the terminal) or a file opened with OPEN/WRITE." },
-	{ "ZIP", c_zip, "RECURSE,QUIET,DELETE,JUNK,LEVEL=,EXCLUDE=", 2, 2, "_Archive|_Files", 0, "ZIP archive filespec[,...]",
-	  "Adds files to a zip archive through UNIX:ZIP. /RECURSE includes directories with everything in them, /JUNK stores names without directories, /LEVEL=0-9 chooses the packing, /DELETE takes the named members out." },
+#include "verbs.h"
 	{ 0, 0, 0, 0, 0, 0, 0, 0, 0 }
 };
 
@@ -810,6 +595,54 @@ static void v_unredirect(int saved)
 	close(saved);
 }
 
+/* ---------------------------------------------------------------- */
+/* the verbs kept as programs in MSHELL\SYSEXE                        */
+/* ---------------------------------------------------------------- */
+/* the logical names go to them in VSH_LNM: "Sname=value" (system) or
+ * "Pname=value", one a line */
+static void v_export_lnms(void)
+{
+	str o;
+	int i;
+	sinit(&o);
+	for (i = 0; i < v_nlnm; i++) {
+		if (o.len) sadd(&o, '\n');
+		sadd(&o, v_lnms[i].system ? 'S' : 'P');
+		sadds(&o, v_lnms[i].name);
+		sadd(&o, '=');
+		sadds(&o, v_lnms[i].value);
+	}
+	setenv("VSH_LNM", o.s, 1);
+	free(o.s);
+}
+
+/* run one with the rest of the line (qualifiers and parameters, as typed)
+ * in VSH_ARGS; its exit code is the severity, 8 added for the inhibit bit */
+static void v_run_ext(const v_verb *vb, const char *rest)
+{
+	char prog[500];
+	str o;
+	int rc, k, n;
+	n = snprintf(prog, sizeof prog, "%sSYSEXE/", v_base);
+	for (k = 0; vb->name[k] && k < 8 && n < (int)sizeof prog - 6; k++) prog[n++] = vb->name[k];
+	strcpy(prog + n, ".TTP");
+	v_export_lnms();
+	setenv("VSH_INTERACTIVE", interactive && !v_level ? "1" : "0", 1);
+	sinit(&o);
+	sadds(&o, "VSH_ARGS=");
+	v_shq(&o, rest);
+	sadd(&o, ' ');
+	v_shq(&o, prog);
+	fflush(stdout);
+	rc = run_line(o.s);
+	free(o.s);
+	if (rc == 126 || rc == 127) {
+		v_msg("DCL", 'W', "ACTIMAGE", "error activating image %s", prog);
+		return;
+	}
+	v_status = (rc & 7) | ((rc & 8) ? 0x10000000L : 0);
+}
+
 static int v_exec_text(const char *s, int depth)
 {
 	char word[64];
@@ -887,6 +720,10 @@ static int v_exec_text(const char *s, int depth)
 		if (v_dcl_path(word, rest)) return 0;
 		v_msg("DCL", 'W', "IVVERB", "unrecognized command verb - check validity and spelling");
 		v_msg_item(word);
+		return 0;
+	}
+	if (!vb->fn) {                      /* a program in MSHELL\SYSEXE */
+		v_run_ext(vb, rest);
 		return 0;
 	}
 	v_cmd_init(&c);

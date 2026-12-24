@@ -58,6 +58,19 @@ static __attribute__((unused)) int is_magic(void)
 	return m;
 }
 
+/* is there no MiNT (plain TOS, or MagiC)?  Then there is no Pvfork
+ * either, and programs are started with Pexec as under MagiC */
+static __attribute__((unused)) int tp_no_mint(void)
+{
+	static int m = -1;
+	if (m < 0) {
+		tp_cookie_id = 0x4D694E54L;            /* 'MiNT' */
+		m = Supexec(tp_find_cookie) ? 0 : 1;
+	}
+	return m;
+}
+static __attribute__((unused)) int tp_pexec_only(void) { return is_magic() || tp_no_mint(); }
+
 /* environment block with ARGV=: the parent's variables, "ARGV=", then
  * one string per argument, then an empty string */
 static __attribute__((unused)) char *tp_argv_env(char *const argv[])
@@ -138,6 +151,7 @@ static __attribute__((unused)) int tp_wait(int pid, int *status, int nohang)
  * seekable (as stdio itself does after an ESPIPE) and their text-mode
  * writes go out in blocks, still with CR LF line ends.
  */
+#ifndef LIBCMINI          /* (libcmini: its stdio has none of this; see compat/cmini.h) */
 #include <sys/stat.h>
 extern __io_write_fn __stdio_text_write;
 
@@ -167,7 +181,7 @@ static ssize_t tp_text_write(void *cookie, const char *buf, size_t n)
 /* MiNTLib sizes a stream's buffer from st_blksize, which a MagiC pipe
    (and an old MiNT one) gives as 1: every character of stdout became its
    own Fwrite. Give stdout a real buffer instead: line buffered under
-   MagiC, where MSTerm itself reads through a pipe, else a full one. */
+   MagiC, where MShell itself reads through a pipe, else a full one. */
 static char tp_outbuf[1024];
 
 static void tp_fix_stream(FILE *f, int fd)
@@ -202,9 +216,11 @@ static void tp_stdio_init(void)
 	tp_fix_stream(stdout, 1);
 	tp_fix_stream(stderr, 2);
 }
+#endif /* LIBCMINI */
 
 #else  /* host builds: never MagiC */
 static __attribute__((unused)) int is_magic(void) { return 0; }
+static __attribute__((unused)) int tp_pexec_only(void) { return 0; }
 static __attribute__((unused)) long tp_spawn(int mode, const char *prog, char *const argv[]) { (void)mode; (void)prog; (void)argv; return -1; }
 static __attribute__((unused)) int tp_wait(int pid, int *status, int nohang) { (void)pid; (void)status; (void)nohang; return -1; }
 #endif
@@ -213,7 +229,7 @@ static __attribute__((unused)) int tp_wait(int pid, int *status, int nohang) { (
  * in wait() form, or -1 if it couldn't be started */
 static __attribute__((unused)) int tp_run_wait(const char *prog, char *const argv[])
 {
-	if (is_magic()) {
+	if (tp_pexec_only()) {
 		long r = tp_spawn(0, prog, argv);
 		if (r < 0) return -1;
 		return (int)((r & 0xff) << 8);

@@ -7,7 +7,7 @@ FROM/M,TO/A,ALL/S,QUIET/S,BUF=BUFFER/K/N,CLONE/S,DATES/S,NOPRO/S,COM/S,NOREQ/S
 .SH DESCRIPTION
 Copies FROM (files, directories or patterns) to TO. With several sources, or a directory, TO is a directory (created if needed). ALL copies directories with everything in them. CLONE keeps dates and file notes, DATES keeps dates, NOPRO doesn't copy the protection bits, COM copies file notes, QUIET lists nothing, BUF sets the buffer size in 512\-byte blocks.
 .PP
-Copy is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBCopy ?\fR shows the template and asks for the arguments.
+Copy is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/COPY.TTP), as on the Amiga; RESIDENT Copy keeps it on the RAM disk. Like any MeagREDOS command, \fBCopy ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 Copy readme.txt TO RAM:
@@ -15,4 +15,4 @@ Copy #?.c TO WORK:backup
 Copy WORK:src TO A:src ALL CLONE
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

@@ -70,7 +70,7 @@ static int c_is_sys(const char *p)
 #endif
 }
 
-static void c_set_sys(const char *p, int on)
+static __attribute__((unused)) void c_set_sys(const char *p, int on)
 {
 #ifdef __MINT__
 	char dos[420];
@@ -85,7 +85,7 @@ static void c_set_sys(const char *p, int on)
 #endif
 }
 
-static void c_set_ro(const char *p, int on)
+static __attribute__((unused)) void c_set_ro(const char *p, int on)
 {
 	struct stat st;
 	if (stat(p, &st) < 0) return;
@@ -377,7 +377,7 @@ static int c_yes(const char *q)
 }
 
 /* 1234567 -> "1,234,567" */
-static void c_commas(long v, char *out)
+static __attribute__((unused)) void c_commas(long v, char *out)
 {
 	char t[24];
 	int n, i, k = 0;
@@ -391,7 +391,7 @@ static void c_commas(long v, char *out)
 }
 
 /* the size and free space of drive d's file system, in K */
-static int c_space(int d, long *free_k, long *total_k)
+static __attribute__((unused)) int c_space(int d, long *free_k, long *total_k)
 {
 	char h[420];
 	*free_k = *total_k = 0;
@@ -459,7 +459,7 @@ static int c_is_unix_dir(const char *dir)
 }
 
 /* the Unix commands off the PATH, unless ASH_UNIX=1 ("Unix commands in
- * ASH, VSH and CP/M" in MSTerm's Environment dialog) */
+ * ASH, VSH and CP/M" in MShell's Environment dialog) */
 static void c_unix_path_init(void)
 {
 	const char *p = getenv("PATH"), *u = getenv("ASH_UNIX");
@@ -559,4 +559,73 @@ static int c_run_prog(const char *prog, const char *tail)
 	free(o.s);
 	c_rc = rc != 0;
 	return rc;
+}
+
+/* ---------------------------------------------------------------- */
+/* the tail of a command                                              */
+/* ---------------------------------------------------------------- */
+/* the [options] of a command: taken out of the tail, upper case, "NO X"
+ * as "NOX" */
+static void c_opts(char *tail, char *opts, int max)
+{
+	char *b = strchr(tail, '['), *e, *s;
+	int n = 0;
+	opts[0] = 0;
+	if (!b) return;
+	e = strchr(b, ']');
+	for (s = b + 1; *s && s != e && n < max - 1; s++) opts[n++] = (char)toupper((unsigned char)*s);
+	opts[n] = 0;
+	if (e) memmove(b, e + 1, strlen(e + 1) + 1);
+	else *b = 0;
+	for (n = (int)strlen(tail); n > 0 && (tail[n - 1] == ' ' || tail[n - 1] == '\t'); n--) tail[n - 1] = 0;
+	while ((s = strstr(opts, "NO ")) != 0) memmove(s + 2, s + 3, strlen(s + 3) + 1);
+}
+
+/* is option name in opts? (words split by blanks or commas; "NAME=value";
+ * a word may be the start of the name, as CP/M 3 allows: [F] for [FULL]) */
+static int c_opt(const char *opts, const char *name, char *val, int vmax)
+{
+	const char *p = opts;
+	size_t n = strlen(name);
+	while (*p) {
+		const char *w, *eq = 0;
+		size_t kl;
+		while (*p == ' ' || *p == ',') p++;
+		w = p;
+		while (*p && *p != ' ' && *p != ',') {
+			if (*p == '=' && !eq) eq = p;
+			if (*p == '(') { while (*p && *p != ')') p++; if (*p) p++; continue; }
+			p++;
+		}
+		kl = (size_t)((eq ? eq : p) - w);
+		if (kl && kl <= n && !strncmp(w, name, kl) && (kl == n || !eq)) {
+			if (val) {
+				if (eq) snprintf(val, vmax, "%.*s", (int)(p - eq - 1), eq + 1);
+				else val[0] = 0;
+			}
+			return 1;
+		}
+	}
+	return 0;
+}
+
+/* the next blank-separated word of *pp */
+static int c_word(const char **pp, char *out, int max)
+{
+	const char *p = *pp;
+	int n = 0;
+	while (*p == ' ' || *p == '\t') p++;
+	while (*p && *p != ' ' && *p != '\t') { if (n < max - 1) out[n++] = *p; p++; }
+	out[n] = 0;
+	*pp = p;
+	return n;
+}
+
+static void c_bad(const char *cmd, const char *w)
+{
+	char t[80];
+	snprintf(t, sizeof t, "%s", w && *w ? w : cmd);
+	c_upper(t);
+	printf("%s?\n", t);
+	c_rc = 1;
 }

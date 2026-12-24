@@ -7,7 +7,7 @@ DRIVE/A,NOBOOT/S,CHECK/S,FFS/S
 .SH DESCRIPTION
 CHECK reports whether a disk's boot sector is executable (boot code \- or a boot sector virus). Without CHECK, switches executable boot code on a floppy off, which removes such a virus.
 .PP
-Install is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBInstall ?\fR shows the template and asks for the arguments.
+Install is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/INSTALL.TTP), as on the Amiga; RESIDENT Install keeps it on the RAM disk. Like any MeagREDOS command, \fBInstall ?\fR shows the template and asks for the arguments.
 .SH ON MiNT
 Atari disks need no boot code, so unlike the MeagRE's INSTALL it never writes any.
 .SH EXAMPLE
@@ -16,4 +16,4 @@ Install DF0: CHECK
 Install DF0:
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

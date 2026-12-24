@@ -5,9 +5,9 @@
 ============================================================================
 
   STREX is the Atari's ARexx: a scripting language whose scripts can drive
-  programs that have a "port". MSTerm has one, MSHELL.1, whenever STREX's
+  programs that have a "port". MShell has one, MSHELL.1, whenever STREX's
   REXXD is running; without REXXD (or with STREX=OFF in the environment)
-  MSTerm works as before. A second copy of MSTerm is MSHELL.2.
+  MShell works as before. A second copy of MShell is MSHELL.2.
 
   Scripts can open windows and tabs with any shell in any folder, type into
   them, run commands and wait for them to finish, wait for text to appear,
@@ -21,7 +21,7 @@ Running scripts
   Every shell has a command for it, as the Amiga's shell had: RX script
   [arguments] in ASH, VSH, CPM and DOS, and rx in MSH (STREX's RX on the
   PATH). RX must be on the PATH, or in the folder the variable STREX names
-  (set it in MSTerm's Environment dialog, Extra: STREX=C:\STREX). The
+  (set it in MShell's Environment dialog, Extra: STREX=C:\STREX). The
   script's return code becomes the shell's: RC in ASH, $STATUS in VSH,
   ERRORLEVEL in DOS, $? in MSH.
 
@@ -51,9 +51,9 @@ Waiting
   RUN types a command at the shell's prompt and answers when the shell shows
   its prompt again, with the command's exit status as RC. WAITFOR answers
   when a piece of text appears in the tab's output. Both wait without
-  stopping MSTerm: you can go on typing in other tabs, and other scripts can
+  stopping MShell: you can go on typing in other tabs, and other scripts can
   use the port meanwhile. RUN needs the shell to be at its prompt (STATUS
-  says whether it is); it works with MSHELL's own shells, which tell MSTerm
+  says whether it is); it works with MSHELL's own shells, which tell MShell
   when they show their prompt.
 
 Commands
@@ -89,7 +89,26 @@ Commands
                 RESULT the screen up to the cursor's line, or the last n
                 lines (the scroll-back too), separated by line feeds
                 ('0A'x).
-  GETCWD tab    RESULT the folder the shell is in (as it last told MSTerm).
+  GETCWD tab    RESULT the folder the shell is in (as it last told MShell).
+  TABAT tab     RESULT "x y h": a point on the tab (in the tab bar, or the
+                text when the window has one tab) and the height of a menu
+                line, for a script that clicks with MOUSECLICK, e.g. a
+                right-click for the tab's job menu.
+  LASTMENU      RESULT "x y first chosen cx cy": the last popup menu MShell
+                showed (the job menu, New shell): where it was opened, its
+                first line, the line chosen (0 for none) and where the mouse
+                was when it closed. For finding out why a script's click
+                missed.
+  BOOST [n]     RESULT MultiShell's priority boost over the shells (MiNT):
+                how much higher it runs, 0 when off. With n (0 to 10) it
+                sets it first, as View > Boost MultiShell does; RC 5 where
+                there are no priorities (MagiC).
+  JOBS tab      RESULT MSH's background and stopped jobs as it last told
+                MShell (at its prompt), a line each: "id R command"
+                (running) or "id S command" (stopped); nothing when there
+                are none. RC 5 for a shell that doesn't report jobs (the
+                other shells, or MSH under MagiC). The same list is in the
+                tab's right-click menu.
   STATUS tab    RESULT "prompt n" (at its prompt, the last command's status
                 n), "busy" or "ended".
   CLEAR tab     clears the screen and the scroll-back.
@@ -117,7 +136,7 @@ Commands
                 for next to MSHELL.PRG).
   SAVESESSION name
                 saves the open windows and tabs as a session.
-  QUIT          closes MSTerm.
+  QUIT          closes MShell.
 
   Errors: RC 10 for a tab that isn't there or a command that failed, 20 for
   an unknown command.
@@ -132,9 +151,26 @@ Examples
     RX STREX\RUNTEST dos
         runs selftest dos in a tab of its own and says how it went
     RX STREX\TERMTEST [SLOW]
-        unit tests for MSTerm itself, through this port: tabs, windows,
+        unit tests for MShell itself, through this port: tabs, windows,
         every shell, typing, waiting, fonts, colours and the errors
+        (MultiShell is started if it isn't running, and quit after)
+    RX STREX\JOBTEST
+        unit tests for MSH's job control (MiNT): ^Z, fg, bg, jobs,
+        kill %n, ^C, wait and stopped pipelines, typed into an MSH tab
+        (MultiShell started if need be, as for TERMTEST)
+    RX STREX\STRESS [n] [LIMIT s] [BOOST b] [COMPARE]
+        how quick MultiShell stays under load: times tab switches, window
+        switches and a command in an idle tab, then again with n busy tabs
+        (find, gzip, du, an ASH List ALL; 4 unless given) and says how much
+        slower each got; FAILED past s seconds (2). For trying a kernel
+        (SpriNT's re-entrancy, say) or the BOOST setting: BOOST n times it
+        with the boost at n, COMPARE [BOOST n] with it off and at n (2)
+        under the same load
+    RX STREX\STRESALL [BOOST n] [LIMIT s] [FULL]
+        every stress test: starts MultiShell if it isn't running, runs
+        STRESS with 2 and 4 busy tabs (FULL: 8 too), each COMPAREd with the boost off
+        and at n (2) on MiNT, and puts the times side by side
     RX STREX\RUNALL [SLOW]
         every test at once: starts MultiShell if it isn't running, runs
-        TERMTEST, then selftest all in a tab of its own, and says how
-        both went (RC 0 when everything passed)
+        TERMTEST, JOBTEST, then selftest all in a tab of its own, and
+        says how they went (RC 0 when everything passed)

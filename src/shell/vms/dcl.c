@@ -113,7 +113,7 @@ static time_t v_parse_time(const char *s)
 		tm.tm_hour = tm.tm_min = tm.tm_sec = 0;
 		return mktime(&tm) + (!strcasecmp(s, "YESTERDAY") ? -86400L : !strcasecmp(s, "TOMORROW") ? 86400L : 0);
 	}
-	if (sscanf(s, "%d-%3[A-Za-z]-%d", &d, m, &y) == 3) {
+	if (parse_dmy(s, &d, m, sizeof m, &y) && strlen(m) == 3) {
 		const char *c = strchr(s, ':');
 		for (i = 0; i < 12; i++) if (!strcasecmp(m, v_mon[i])) break;
 		if (i == 12) return (time_t)-1;
@@ -157,6 +157,23 @@ static v_sym v_syms[V_MAXSYM];
 static int v_nsym;
 
 static void v_upcase(char *s) { for (; *s; s++) *s = (char)toupper((unsigned char)*s); }
+
+/* the node and user names (SYS$NODE, F$USER, DIRECTORY/OWNER) */
+static const char *v_node_name(void)
+{
+	const char *n = getenv("HOSTNAME");
+	return n && *n ? n : "ATARI";
+}
+
+static const char *v_user_name(void)
+{
+	static char u[40];
+	const char *n = getenv("USER");
+	if (!n || !*n) n = getenv("LOGNAME");
+	snprintf(u, sizeof u, "%s", n && *n ? n : "SYSTEM");
+	v_upcase(u);
+	return u;
+}
 
 static int v_sym_matches(const v_sym *y, const char *name)
 {
@@ -259,7 +276,7 @@ static void v_sym_drop_level(int level)
 /* ---------------------------------------------------------------- */
 /* logical names                                                      */
 /* ---------------------------------------------------------------- */
-typedef struct { char name[64]; char value[400]; int system; } v_lnm;
+typedef struct { char name[64]; char *value; int system; } v_lnm;   /* value malloc'ed */
 #define V_MAXLNM 96
 static v_lnm v_lnms[V_MAXLNM];
 static int v_nlnm;
@@ -293,12 +310,13 @@ static int v_lnm_set(const char *name, const char *value, int system)
 	v_upcase(n);
 	for (i = 0; i < v_nlnm; i++)
 		if (v_lnms[i].system == system && !strcmp(v_lnms[i].name, n)) {
-			snprintf(v_lnms[i].value, sizeof v_lnms[i].value, "%s", value);
+			free(v_lnms[i].value);
+			v_lnms[i].value = xstrdup(value);
 			return 1;               /* superseded */
 		}
 	if (v_nlnm == V_MAXLNM) { v_msg("SYSTEM", 'F', "NOLOGTAB", "no room in the logical name table"); return -1; }
 	snprintf(v_lnms[v_nlnm].name, sizeof v_lnms[0].name, "%s", n);
-	snprintf(v_lnms[v_nlnm].value, sizeof v_lnms[0].value, "%s", value);
+	v_lnms[v_nlnm].value = xstrdup(value);
 	v_lnms[v_nlnm].system = system;
 	v_nlnm++;
 	return 0;
@@ -313,6 +331,7 @@ static int v_lnm_del(const char *name)
 	if (len && n[len - 1] == ':') n[len - 1] = 0;
 	for (i = 0; i < v_nlnm; i++)
 		if (!v_lnms[i].system && !strcasecmp(v_lnms[i].name, n)) {
+			free(v_lnms[i].value);
 			v_lnms[i] = v_lnms[--v_nlnm];
 			return 0;
 		}

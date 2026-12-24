@@ -439,22 +439,6 @@ static void v_edit_string(char *s, const char *how)
 	}
 }
 
-static const char *v_node_name(void)
-{
-	const char *n = getenv("HOSTNAME");
-	return n && *n ? n : "ATARI";
-}
-
-static const char *v_user_name(void)
-{
-	static char u[40];
-	const char *n = getenv("USER");
-	if (!n || !*n) n = getenv("LOGNAME");
-	snprintf(u, sizeof u, "%s", n && *n ? n : "SYSTEM");
-	v_upcase(u);
-	return u;
-}
-
 static const char *v_sys_version(void)
 {
 #ifdef __MINT__

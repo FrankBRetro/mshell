@@ -7,7 +7,7 @@ DIR,OPT/K,ALL/S,DIRS/S,FILES/S,INTER/S
 .SH DESCRIPTION
 Lists a directory in two columns, sub\-directories first. ALL also lists sub\-directories, DIRS only directories, FILES only files. INTER steps through the entries: Return goes on, E enters a directory, B goes back, DEL deletes, T types a file, C runs a command, Q quits. OPT A, D, F, I are short forms.
 .PP
-Dir is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBDir ?\fR shows the template and asks for the arguments.
+Dir is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/DIR.TTP), as on the Amiga; RESIDENT Dir keeps it on the RAM disk. Like any MeagREDOS command, \fBDir ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 Dir
@@ -15,4 +15,4 @@ Dir WORK: ALL
 Dir INTER
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

@@ -12,8 +12,8 @@ batch files (\fB.BAT\fR).  It works on Atari files and runs Atari
 programs; it does not run PC programs (.COM and .EXE).  It is a program
 of its own next to MSH.TTP, ASH.TTP, VSH.TTP and CPM.TTP and shares
 their line editor (arrows, history, Tab), job control and program
-launching.  Choose it in MSTerm's \fBFile > Environment...\fR dialog
-(Shell: DOS), or set \fBPERSONALITY=dos\fR in MSTERM.INF; its tabs are
+launching.  Choose it in MShell's \fBFile > Environment...\fR dialog
+(Shell: DOS), or set \fBPERSONALITY=dos\fR in MSHELL.INF; its tabs are
 light grey on black.
 .PP
 Case doesn't matter.  \fBHELP\fR lists the commands and \fBHELP\fR
@@ -72,7 +72,7 @@ draw the folders below (/F their files too).
 show or change attributes.
 .TP
 \fBCLS\fR
-clear the screen and MSTerm's scroll-back.
+clear the screen and MShell's scroll-back.
 .TP
 \fBECHO\fR [\fBON\fR|\fBOFF\fR|\fItext\fR]; \fBECHO.\fR
 show text (ECHO. an empty line), or turn the echoing of batch file lines
@@ -125,12 +125,19 @@ A command that isn't built in is looked for in the current folder, then
 in each folder of \fBPATH\fR, as .BAT, .PRG, .TTP, .TOS, .APP, .GTP or
 as given.  > and >> send output to a file, < reads one, | pipes (through
 a temporary file, as DOS does); NUL, CON and PRN work as names.  MSHELL's
-Unix commands are found only with MSTerm's \fBUnix commands in ...\fR
+Unix commands are found only with MShell's \fBUnix commands in ...\fR
 setting (\fBASH_UNIX=1\fR).
 .SH FILES
 .TP
 .B DOS.TTP
 the shell, next to MSHELL.PRG
+.TP
+.B DOS\e
+DIR, COPY, XCOPY, DEL (ERASE), DELTREE, REN (RENAME), MOVE, TYPE, MORE,
+FIND, SORT, TREE, ATTRIB, VOL, MEM and HELP: programs of their own next
+to DOS.TTP, as DOS kept its utilities in C:\eDOS, so the shell itself
+stays small.  COMMAND.COM's own commands (CD, MD, RD, SET, PATH, PROMPT,
+ECHO, the batch file commands ...) are built in.
 .TP
 .B AUTOEXEC.BAT
 next to it: run at start
@@ -142,7 +149,7 @@ the history, in \fBHOME\fR (else next to DOS.TTP)
 .BR ash (1),
 .BR vsh (1),
 .BR cpm (1),
-.BR msterm (1),
+.BR mshell (1),
 .BR tutorial (1)
 .SH AUTHOR
 Copyright (c) 2026 Francis C Bullen.  MIT License.

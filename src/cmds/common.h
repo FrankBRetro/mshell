@@ -18,6 +18,17 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 
+#ifdef __MINT__
+/* the stack MiNTLib keeps for a command (the heap comes from Malloc() as
+ * it is needed): small, so a command doesn't hold more memory than it
+ * uses.  Commands that recurse deeply or keep big buffers on the stack
+ * (find, tar, zip, gzip) ask for more before including this file. */
+#ifndef CMD_STACK
+#define CMD_STACK 32768L
+#endif
+long _stksize = CMD_STACK;
+#endif
+
 /* terminal size: TIOCGWINSZ on the given fd, then $COLUMNS/$LINES, then 80x25 */
 static __attribute__((unused)) int term_size(int fd, int *rows)
 {

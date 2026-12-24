@@ -511,6 +511,40 @@ static void setup_dirs(const char *argv0)
 	add_dir("/usr/local/man");
 }
 
+/* the section folders a man directory has (man1, cat1 ...), read once:
+ * no looking for pages in folders that aren't there */
+static char *subdirs[MAXDIRS];
+static int has_sub(int d, const char *name)
+{
+	const char *p;
+	char sub[16];
+	size_t l, i;
+	for (i = 0; name[i] && i < sizeof sub - 1; i++) sub[i] = (char)tolower((unsigned char)name[i]);
+	sub[i] = 0;
+	l = i;
+	if (!subdirs[d]) {
+		DIR *dir = opendir(mandirs[d]);
+		struct dirent *e;
+		size_t n = 1, cap = 256;
+		char *b = malloc(cap);
+		if (!b) return 1;                         /* no memory: look anyway */
+		b[0] = '\n'; b[1] = 0;
+		while (dir && (e = readdir(dir)) != 0) {
+			size_t k = strlen(e->d_name), i;
+			if (strncasecmp(e->d_name, "man", 3) && strncasecmp(e->d_name, "cat", 3)) continue;
+			if (n + k + 2 > cap) { char *nb = realloc(b, cap * 2 + k); if (!nb) break; b = nb; cap = cap * 2 + k; }
+			for (i = 0; i < k; i++) b[n++] = (char)tolower((unsigned char)e->d_name[i]);
+			b[n++] = '\n';
+			b[n] = 0;
+		}
+		if (dir) closedir(dir);
+		subdirs[d] = b;
+	}
+	for (p = subdirs[d]; (p = strstr(p, sub)) != 0; p++)
+		if (p[-1] == '\n' && p[l] == '\n') return 1;
+	return 0;
+}
+
 /* find a page; returns 1 = roff source, 2 = preformatted, 0 = none */
 static int find_page(const char *sec, const char *name, char *path, int max)
 {
@@ -527,13 +561,17 @@ static int find_page(const char *sec, const char *name, char *path, int max)
 			struct stat st;
 			if (sec) { strncpy(sname, sec, 3); sname[3] = 0; }
 			snprintf(sub, sizeof sub, "man%s", sname);
-			path_join(path, max, mandirs[d], sub);
-			snprintf(sub, sizeof sub, "%s/%s.%s", path, name, sname);
-			if (stat(sub, &st) == 0) { strncpy(path, sub, max - 1); path[max - 1] = 0; return 1; }
+			if (has_sub(d, sub)) {
+				path_join(path, max, mandirs[d], sub);
+				snprintf(sub, sizeof sub, "%s/%s.%s", path, name, sname);
+				if (stat(sub, &st) == 0) { strncpy(path, sub, max - 1); path[max - 1] = 0; return 1; }
+			}
 			snprintf(sub, sizeof sub, "cat%s", sname);
-			path_join(path, max, mandirs[d], sub);
-			snprintf(sub, sizeof sub, "%s/%s.%s", path, name, sname);
-			if (stat(sub, &st) == 0) { strncpy(path, sub, max - 1); path[max - 1] = 0; return 2; }
+			if (has_sub(d, sub)) {
+				path_join(path, max, mandirs[d], sub);
+				snprintf(sub, sizeof sub, "%s/%s.%s", path, name, sname);
+				if (stat(sub, &st) == 0) { strncpy(path, sub, max - 1); path[max - 1] = 0; return 2; }
+			}
 			if (sec) break;
 		}
 	}

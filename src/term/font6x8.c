@@ -4,7 +4,7 @@
  *
  * SPDX-License-Identifier: MIT
  */
-/* font6x8.c - 6x8 cell font for MSTERM.
+/* font6x8.c - 6x8 cell font for MSHELL.
  * Glyphs: X.org misc 5x8 font ("Public domain font. Share and enjoy.")
  * Each glyph is 8 bytes, one per row, pixels left-aligned (bit 7 = leftmost).
  * Atari characters 0x80-0xFF fall back to their unaccented ASCII base. */

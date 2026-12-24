@@ -9,7 +9,7 @@
  *
  * UNIX: is the folder of the Unix commands (SYS:BIN).  By default ASH
  * leaves it off its path, so "ls" is an unknown command and "UNIX:ls"
- * runs it; "Path UNIX: ADD" (or ASHUNIX=1 in MSTERM.INF) puts it back.
+ * runs it; "Path UNIX: ADD" (or ASHUNIX=1 in MSHELL.INF) puts it back.
  *
  * Tar, Zip, UnZip, GZip and GUnZip take MeagREDOS templates and
  * MeagREDOS paths, and run the Unix tools from UNIX: with the matching
@@ -292,4 +292,26 @@ static int c_gunzip(rargs *r, const char *al)
 {
 	(void)al;
 	return a_gzip(r, 1, "GUNZIP");
+}
+
+/* Ed, Edit: the editor ($EDITOR, else UNIX:vi) - in the shell: it runs a program */
+static int c_ed(rargs *r, const char *al)
+{
+	const char *ed = getenv("EDITOR");
+	char *h = a_path_or_fault(ra_str(r, "FROM"), "ED"), *prog;
+	str o;
+	int rc;
+	(void)al;
+	if (!h) return A_ERROR;
+	prog = ed && *ed ? find_program(ed) : a_unix_prog("vi");
+	if (!prog) { fprintf(stderr, "ED: no editor found (set EDITOR, or put vi in UNIX:)\n"); free(h); return A_ERROR; }
+	sinit(&o);
+	a_shq(&o, prog);
+	sadd(&o, ' ');
+	a_shq(&o, h);
+	rc = run_line(o.s);
+	free(o.s);
+	free(prog);
+	free(h);
+	return rc ? A_WARN : 0;
 }

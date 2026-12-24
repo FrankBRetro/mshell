@@ -8,6 +8,8 @@ selftest \- check that every MSHELL command starts and works
 .B selftest \-d
 |
 .B \-p
+|
+.B \-s
 .SH DESCRIPTION
 .B selftest
 runs each MSHELL command once or twice with simple arguments, in a
@@ -62,6 +64,13 @@ problems)
 .B \-p
 only time the library calls every command relies on (stat, time,
 mktime, Fxattr ...), to find what is slow on a machine
+.TP
+.B \-s
+only time how long every command takes to start, run and end (three
+times each, average and best), each given something harmless: a file
+that isn't there, an option that only prints its usage, or empty input.
+Nothing is changed or deleted and nothing waits for a key.  For finding
+the commands that are slow to start.
 .TP
 \fB\-l\fR \fIlogfile\fR
 log to this file instead; \fB\-l \-\fR for no log

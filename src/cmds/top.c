@@ -24,7 +24,7 @@ static int sort_by = SORT_CPU;
 static int vt52;
 static struct termios saved;
 static int raw_on;
-static int pipe_term;      /* MSTerm without a pseudo-terminal (MagiC, safe mode):
+static int pipe_term;      /* MShell without a pseudo-terminal (MagiC, safe mode):
                             * the screen and the keys come through pipes */
 
 typedef struct { int pid; unsigned long ticks; } sample;
@@ -248,7 +248,7 @@ int main(int argc, char **argv)
 	}
 	if (delay < 0.2) delay = 0.2;
 	if (!isatty(1)) {
-		/* not a terminal - unless it is MSTerm's pipe, which is one too */
+		/* not a terminal - unless it is MShell's pipe, which is one too */
 		struct stat st;
 		if (getenv("MSTERM") && fstat(1, &st) == 0 && S_ISFIFO(st.st_mode)
 		    && fstat(0, &st) == 0 && S_ISFIFO(st.st_mode)) pipe_term = 1;
@@ -256,7 +256,7 @@ int main(int argc, char **argv)
 	}
 	if (!batch) {
 		raw_mode(1);
-		if (pipe_term) fputs("\033]777;raw\007", stdout);   /* MSTerm: send keys as typed */
+		if (pipe_term) fputs("\033]777;raw\007", stdout);   /* MShell: send keys as typed */
 		fputs(vt52 ? "\033f" : "\033[?25l", stdout);
 	}
 

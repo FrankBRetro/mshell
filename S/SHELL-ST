@@ -11,3 +11,13 @@ Alias Clear "Echo NOLINE *"*EE*""
 Alias XCopy "Copy CLONE []"
 Alias Edit "Ed []"
 Alias ll "List []"
+
+; The file and disk commands (List, Copy, Delete, Type ...) are programs
+; of their own in SYS:C, as on the Amiga, so each shell stays small.
+; RESIDENT copies one to the RAM disk (RAM:RESIDENT), where every shell
+; finds it first, so it loads from memory; the copy is made only once.
+; Take out the ";" to keep the ones you use most there:
+;Resident List
+;Resident Copy
+;Resident Delete
+;Resident Type

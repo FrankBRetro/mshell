@@ -14,12 +14,12 @@
  *  - mouse text selection, copy and paste through the GEM clipboard
  *  - normal or inverse colours
  *  - Environment dialog (PATH, HOME, MANPATH, PAGER, shell...) saved in
- *    MSTERM.INF next to the program
- *  - shells run on MiNT pseudo-tty pipes (U:\PIPE\MSTERM.n), so the kernel
+ *    MSHELL.INF next to the program
+ *  - shells run on MiNT pseudo-tty pipes (U:\PIPE\MSHELL.n), so the kernel
  *    provides line discipline, ^C/^Z signals and window size; falls back
  *    to plain pipes with local line editing if no pseudo-tty can be made.
  *
- * Build: m68k-atari-mint-gcc -O2 -o mshell.prg msterm.c font6x8.c -lgem
+ * Build: m68k-atari-mint-gcc -O2 -o mshell.prg mshell.c font6x8.c -lgem
  *
  * Command line:
  *   -f s|8|6         start with system / system 8x8 / 6x8 font
@@ -30,10 +30,17 @@
  */
 
 #include <gem.h>
+#ifdef LIBCMINI
+/* built with libcmini, the small C library (make: LIBCMINI=...), rather
+ * than MiNTLib: the few POSIX pieces MShell uses, done here */
+#include <mint/osbind.h>
+#include <mint/mintbind.h>
+#else
 #include <osbind.h>
 #include <mintbind.h>
+#endif
 #include <mint/basepage.h>          /* _base: MagiC pipe workaround */
-#include "msterm_r.h"                /* resource numbers (tools/mkrsc.py) */
+#include "mshell_r.h"                /* resource numbers (tools/mkrsc.py) */
 #include "../version.h"
 #ifndef OF_HIDETREE
 #define OF_HIDETREE 0x0080
@@ -41,13 +48,39 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <signal.h>
 #include <unistd.h>
-#include <sys/ioctl.h>
 #include <ctype.h>
-#include <sys/stat.h>
 #include <time.h>
+#ifdef LIBCMINI
+/* signals: the kernel's Psignal() (MiNT, MagiC) */
+#define SIGHUP   1
+#define SIGINT   2
+#define SIGQUIT  3
+#define SIGKILL  9
+#define SIGPIPE 13
+#define SIGTERM 15
+#define SIGTSTP 18
+#define SIGTTIN 21
+#define SIGTTOU 22
+#define SIGUSR1 29
+#define SIGUSR2 30
+#define SIG_IGN  1L
+#define signal(sig, fn) Psignal((short)(sig), (long)(fn))
+/* the terminal ioctls MShell makes on its pseudo-terminals (MiNT) */
+#define TIOCGETP  (('T' << 8) | 0)
+#define TIOCSWINSZ (('T' << 8) | 12)
+struct winsize { short ws_row, ws_col, ws_xpixel, ws_ypixel; };
+struct sgttyb { char sg_ispeed, sg_ospeed, sg_erase, sg_kill; short sg_flags; };
+#else
+#include <signal.h>
+#include <sys/ioctl.h>
+#include <sys/stat.h>
 #include "../cmds/faststat.h"        /* quick fstat()/stat()/time() on old kernels (MiNT 1.08) */
+#endif
+
+/* 32K of stack, not the C library's 64K: MShell's deepest calls use
+ * a few K (the GEM AES and VDI run on their own stacks) */
+long _stksize = 32768L;
 
 /* GEMlib >= 0.43 names object flags/states OF_* / OS_*; older ones don't */
 #ifndef SELECTABLE
@@ -92,11 +125,12 @@ extern const unsigned char font6x8[256][8];
 extern char **environ;
 
 #define APPNAME     "MShell"
-#define TAB_MAXC    12              /* widest tab, in characters ("*12 MSTERM") */
+#define TAB_MAXC    12              /* widest tab, in characters ("*12 MSHELL") */
 #define SB_DEFAULT  500
 #define MAXWIDTH    256
 #define MAXWIN      8
 #define MAXTAB      8
+#define TAB_MINC    8               /* narrowest tab worth having, in characters ("*8 MSH") */
 #define MAXSESS     (MAXWIN * MAXTAB)
 
 #ifndef FA_SYSTEM
@@ -115,7 +149,20 @@ enum { FONT_SYS = 0, FONT_SYS8, FONT_6X8, FONT_GDOS, FONT_FILE };
 /* ---------------------------------------------------------------- */
 struct win;
 
+/* a tab's buffers, allocated with it (not kept for all MAXSESS tabs) */
+typedef struct sess_bufs {
+	char osc[260];
+	char cwd[200];                /* the shell's folder, as it last reported it (OSC 777;cwd) */
+	char startdir[200];           /* where this tab's shell starts (a session's), or "" */
+	char cooked[256];             /* pipe mode: the line being typed */
+	char rx_recent[1024];         /* STREX: the last text, escapes left out (a ring) */
+	char hold[256];               /* ASH: the line typed while output is held */
+	char jobs[240];               /* MSH's job list (OSC 777;jobs): "id R|S command", RS between */
+	int jobs_known;               /* the shell reports its jobs: the tab menu is on */
+} sess_bufs;
+
 typedef struct session {
+	sess_bufs *b;                 /* its buffers (0 while the slot is free) */
 	int used;
 	struct win *win;
 	char title[40];
@@ -133,7 +180,7 @@ typedef struct session {
 	int activity;                 /* output while not the visible tab */
 
 	/* text buffer: ring of sb_lines lines, each `width` cells wide */
-	unsigned char *chars, *attrs; /* attrs bit0 = reverse          */
+	unsigned char *chars, *attrs; /* attrs: a reverse bit a cell   */
 	unsigned char *dirty;         /* per screen row                 */
 	int top_line;                 /* ring index of screen row 0     */
 	long abs_top;                 /* absolute number of screen row 0 */
@@ -142,11 +189,17 @@ typedef struct session {
 	int cx, cy, view;
 	int rev, wrap, curs_on, sav_x, sav_y;
 	int esc_state, esc_arg;
-	char osc[260];
-	char cwd[200];                /* the shell's folder, as it last reported it (OSC 777;cwd) */
-	char startdir[200];           /* where this tab's shell starts (a session's), or "" */
 	int osc_len;
 	int all_dirty, scrolled, drawn_cy, drawn_cx;
+
+	/* the text area as it was last shown, copied from the screen when
+	 * another tab was brought to the front: shown again by a copy back,
+	 * not a redraw, if nothing has changed since (img_ok) */
+	void *img;
+	long img_size;
+	short img_w, img_h, img_cy, img_cx;
+	long img_sig;
+	int img_ok, img_inv;           /* img_inv: 1s are the background (mono) */
 
 	/* selection, in absolute line numbers */
 	int sel_on;
@@ -158,7 +211,6 @@ typedef struct session {
 	int tty_mode;
 	long child_pid;
 	int child_gone;
-	char cooked[256];
 	int cooked_len;
 	int raw_keys;                 /* pipe mode: the shell edits, send keys raw */
 
@@ -166,7 +218,6 @@ typedef struct session {
 	 * AmigaDOS console does (a key pauses; Backspace, Ctrl-X or Return
 	 * goes on).  The typed line is shown here and sent on Return. */
 	int held;                     /* output held back: the typed line below */
-	char hold[256];
 	int hold_len;
 	long hold_top;                /* where the typed line starts: abs_top, */
 	int hold_cx, hold_cy;         /* cursor */
@@ -181,7 +232,6 @@ typedef struct session {
 	int last_status;              /* the exit status it reported then */
 	long rx_total;                /* bytes of text seen in all (for WAITFOR) */
 	int rx_esc;                   /* skipping an escape sequence */
-	char rx_recent[1024];         /* the last text, escapes left out (a ring) */
 } session;
 
 typedef struct win {
@@ -239,7 +289,7 @@ static short fgc = 1, bgc = 0;
  * 1 $FFF white, 2 $002 black (dark blue), 3 $F80 orange.  They can be
  * changed in View > MeagRE colours..., and each window can use them or
  * not.  The hardware palette is shared by the whole screen and no AES
- * switches it per window, so MSTerm does: the MeagRE colours are in the
+ * switches it per window, so MShell does: the MeagRE colours are in the
  * palette only while a window that uses them is the active (topped)
  * one, and that window alone is drawn with them. */
 static unsigned short pal12[4] = { 0x05A, 0xFFF, 0x002, 0xF80 };
@@ -265,6 +315,46 @@ static short req_fm = -99, req_gid, req_gpt;   /* the font asked for last (use_f
 static void use_font(short fm, short gid, short gpt);
 static int prop_font;             /* proportional: draw char by char */
 static unsigned char adv[256];    /* advance widths of the GDOS font */
+/* MiNT: MShell runs this much nicer than its shells' programs (BOOST= in
+ * MSHELL.INF, 0 to 10; 0 off): switching tabs, typing and drawing stay
+ * quick while a job keeps the CPU busy.  The shells get the normal
+ * priority back as they start.  Not under MagiC (no Prenice there). */
+static int pri_boost = 2, pri_done, pri_ok = -1, pri_last = 2;
+/* STREX's STATS: where MShell's own time goes (200 Hz ticks), for STRESS.REX */
+static long st_redraw_sum, st_redraw_n, st_redraw_max;
+static long st_pass_sum, st_pass_n, st_pass_max, st_bytes;
+static long st_sel_sum, st_sel_n;
+static long dclick_ticks = 60;
+static int look_gen;                /* settings changed: every tab's picture is old */
+static long img_total;              /* memory of the tabs' pictures */
+static int tab_pictures;            /* PICTURES=1 in MSHELL.INF: tabs shown again from a picture
+                                     * (off by default for now: still being tried) */
+/* a press seen while drawing: the AES keeps no clicks made while we
+ * aren't waiting for events, so redraws watch the button themselves */
+#define PEND_MAX 4
+static short pend_n, pend_x[PEND_MAX], pend_y[PEND_MAX], seen_up;
+static long hz200(void);
+static void watch_button(void)
+{
+	static long last;
+	short x, y, b, k;
+	long t = hz200();
+	/* at most every 20 ms: an AES call, dear under MultiTOS, and a click
+	 * lasts longer than that */
+	if (t - last < 4 && t >= last) return;
+	last = t;
+	graf_mkstate(&x, &y, &b, &k);
+	if (!(b & 1)) seen_up = 1;
+	else if (seen_up) {                       /* a new press: kept, in order */
+		seen_up = 0;
+		if (pend_n < PEND_MAX) { pend_x[pend_n] = x; pend_y[pend_n] = y; pend_n++; }
+	}
+}
+      /* a double click: within this (200 Hz ticks) */
+static long st_wait_sum, st_bar_sum, st_rects, st_rows;   /* inside redraws */
+static long hz200_read(void) { return *(volatile long *)0x4baL; }
+static long hz200(void) { return Supexec(hz200_read); }    /* the 200 Hz timer */
+static void set_boost(int n);
 static int use_pty = 1;           /* 0: plain pipes (PTY=0, -p, Shift at start, MagiC) */
 static int on_magic;              /* MagiC: no pseudo-terminals, so always pipes */
 
@@ -352,10 +442,11 @@ static void use_win(struct win *w);
 static void apply_settings_for(int k);
 
 /* ---------------------------------------------------------------- */
-/* resources: MSTERM.RSC, or MSTERMDE/FR/IT/ES.RSC for the language    */
+/* resources: MSHELL.RSC, or MSHELLDE/FR/IT/ES.RSC for the language    */
 /* ---------------------------------------------------------------- */
 static OBJECT *menu, *cdlg, *dlg, *fdlg, *adlg;
-static char lang[4];               /* LANG= in MSTERM.INF: en, de, fr, it, es */
+static int narrow;                 /* a screen under 640 pixels wide: the 40-column dialogs */
+static char lang[4];               /* LANG= in MSHELL.INF: en, de, fr, it, es */
 
 /* a free string from the resource (alerts and texts) */
 static const char *fstr(int n)
@@ -367,7 +458,7 @@ static const char *fstr(int n)
 
 static short alert(short def, int n) { return form_alert(def, (char *)fstr(n)); }
 
-/* the language: LANG= in MSTERM.INF, else the _AKP cookie, else English */
+/* the language: LANG= in MSHELL.INF, else the _AKP cookie, else English */
 static const char *rsc_suffix(void)
 {
 	static const char *const by_akp[] = {
@@ -394,25 +485,39 @@ static int load_rsc(void)
 	const char *suf = rsc_suffix();
 	int ok = 0;
 	if (*suf) {
-		sprintf(path, "%sMSTERM%s.RSC", app_dir, suf);
+		sprintf(path, "%sMSHELL%s.RSC", app_dir, suf);
 		ok = rsrc_load(path) != 0;
 	}
 	if (!ok) {
-		sprintf(path, "%sMSTERM.RSC", app_dir);
+		sprintf(path, "%sMSHELL.RSC", app_dir);
 		ok = rsrc_load(path) != 0;
 	}
-	if (!ok) ok = rsrc_load("MSTERM.RSC") != 0;
+	if (!ok) ok = rsrc_load("MSHELL.RSC") != 0;
 	if (!ok) {
-		form_alert(1, "[3][ MSTERM.RSC is missing. | It belongs next to | MSHELL.PRG. ][ Quit ]");
+		form_alert(1, "[3][ MSHELL.RSC is missing. | It belongs next to | MSHELL.PRG. ][ Quit ]");
 		return -1;
 	}
+	/* a screen narrower than 640 pixels (ST low resolution): the dialogs
+	 * laid out for 40 columns (same objects, so the same numbers) */
+	narrow = desk_x + desk_w < 640;
 	rsrc_gaddr(R_TREE, TR_MENU, &menu);
-	rsrc_gaddr(R_TREE, TR_ENV, &dlg);
-	rsrc_gaddr(R_TREE, TR_COLOUR, &cdlg);
-	rsrc_gaddr(R_TREE, TR_FONT, &fdlg);
-	rsrc_gaddr(R_TREE, TR_ABOUT, &adlg);
+	rsrc_gaddr(R_TREE, narrow ? TR_ENVN : TR_ENV, &dlg);
+	rsrc_gaddr(R_TREE, narrow ? TR_COLOURN : TR_COLOUR, &cdlg);
+	rsrc_gaddr(R_TREE, narrow ? TR_FONTN : TR_FONT, &fdlg);
+	rsrc_gaddr(R_TREE, narrow ? TR_ABOUTN : TR_ABOUT, &adlg);
 	menu[M_ROOT].ob_width = menu[M_BAR].ob_width = menu[M_SCREEN].ob_width =
 		desk_x + desk_w;
+	{
+		/* the drop-downs on the screen (laid out for 640 pixels) */
+		static const short drops[] = { D_DESK, D_FILE, D_EDIT, D_VIEW };
+		int i;
+		short sw = desk_x + desk_w;
+		for (i = 0; i < 4; i++) {
+			OBJECT *d = &menu[drops[i]];
+			if (d->ob_x + d->ob_width > sw - 2) d->ob_x = sw - 2 - d->ob_width;
+			if (d->ob_x < 0) d->ob_x = 0;
+		}
+	}
 	return 0;
 }
 
@@ -471,7 +576,15 @@ static int ring(session *s, int row)
 }
 
 static unsigned char *line_ch(session *s, int row) { return s->chars + (long)ring(s, row) * width; }
-static unsigned char *line_at(session *s, int row) { return s->attrs + (long)ring(s, row) * width; }
+/* the reverse-video bits of a line: one bit a cell (attr_w bytes a line) */
+#define attr_w ((width + 7) >> 3)
+static unsigned char *line_at(session *s, int row) { return s->attrs + (long)ring(s, row) * attr_w; }
+#define AT_GET(p, c) (((p)[(c) >> 3] >> ((c) & 7)) & 1)
+static void at_set(unsigned char *p, int c, int on)
+{
+	if (on) p[c >> 3] |= (unsigned char)(1 << (c & 7));
+	else p[c >> 3] &= (unsigned char)~(1 << (c & 7));
+}
 
 static void clear_cells(session *s, int row, int from, int to)
 {
@@ -479,7 +592,11 @@ static void clear_cells(session *s, int row, int from, int to)
 	if (to > width) to = width;
 	if (to <= from) return;
 	memset(line_ch(s, row) + from, ' ', to - from);
-	memset(line_at(s, row) + from, 0, to - from);
+	{
+		unsigned char *a = line_at(s, row);
+		int c;
+		for (c = from; c < to; c++) at_set(a, c, 0);
+	}
 	if (row >= 0 && row < s->rows) s->dirty[row] = 1;
 }
 
@@ -514,7 +631,7 @@ static void linefeed(session *s)
 static void copy_line(session *s, int dst, int src)
 {
 	memcpy(line_ch(s, dst), line_ch(s, src), width);
-	memcpy(line_at(s, dst), line_at(s, src), width);
+	memcpy(line_at(s, dst), line_at(s, src), attr_w);
 }
 
 static void insert_line(session *s, int r)
@@ -574,35 +691,40 @@ static void do_escape(session *s, unsigned char c)
 	case 5: if (c >= '@' && c <= '~') s->esc_state = 0; return;   /* ANSI CSI: skip */
 	case 6:                                                 /* ESC ] ... BEL */
 		if (c == 7 || c == 27) {
-			s->osc[s->osc_len] = 0;
+			s->b->osc[s->osc_len] = 0;
 			s->esc_state = 0;
-			if ((s->osc[0] == '0' || s->osc[0] == '2') && s->osc[1] == ';') set_title(s, s->osc + 2);
-			else if (!strcmp(s->osc, "777;raw")) s->raw_keys = 1;       /* msh at its prompt */
-			else if (!strcmp(s->osc, "777;cooked")) s->raw_keys = 0;    /* msh running a command */
-			else if (!strcmp(s->osc, "777;newtab")) {                     /* NEWSHELL TAB */
+			if ((s->b->osc[0] == '0' || s->b->osc[0] == '2') && s->b->osc[1] == ';') set_title(s, s->b->osc + 2);
+			else if (!strcmp(s->b->osc, "777;raw")) s->raw_keys = 1;       /* msh at its prompt */
+			else if (!strcmp(s->b->osc, "777;cooked")) s->raw_keys = 0;    /* msh running a command */
+			else if (!strcmp(s->b->osc, "777;newtab")) {                     /* NEWSHELL TAB */
 				pending_newtab = s->win; newtab_pk = s->pk;
-				snprintf(newtab_dir, sizeof newtab_dir, "%s", s->cwd);
+				snprintf(newtab_dir, sizeof newtab_dir, "%s", s->b->cwd);
 			}
-			else if (!strncmp(s->osc, "777;newwin", 10) && (!s->osc[10] || s->osc[10] == ';')) {   /* NEWSHELL */
+			else if (!strncmp(s->b->osc, "777;newwin", 10) && (!s->b->osc[10] || s->b->osc[10] == ';')) {   /* NEWSHELL */
 				pending_newwin = s;
-				snprintf(newwin_spec, sizeof newwin_spec, "%s", s->osc[10] ? s->osc + 11 : "");
+				snprintf(newwin_spec, sizeof newwin_spec, "%s", s->b->osc[10] ? s->b->osc + 11 : "");
 			}
-			else if (!strcmp(s->osc, "777;clearsb")) clear_scrollback(s);    /* the shells' clear commands */
-			else if (!strncmp(s->osc, "777;status;", 11)) {                /* at its prompt: the last command's status */
-				s->last_status = atoi(s->osc + 11);
+			else if (!strcmp(s->b->osc, "777;clearsb")) clear_scrollback(s);    /* the shells' clear commands */
+			else if (!strncmp(s->b->osc, "777;status;", 11)) {                /* at its prompt: the last command's status */
+				s->last_status = atoi(s->b->osc + 11);
 				s->at_prompt = 1;
 				rx_prompt(s);
 			}
-			else if (!strncmp(s->osc, "777;cwd;", 8)) {                    /* the shell's folder, at its prompt */
-				strncpy(s->cwd, s->osc + 8, sizeof s->cwd - 1);
-				s->cwd[sizeof s->cwd - 1] = 0;
+			else if (!strncmp(s->b->osc, "777;jobs;", 9)) {                   /* MSH's jobs, for the tab menu */
+				strncpy(s->b->jobs, s->b->osc + 9, sizeof s->b->jobs - 1);
+				s->b->jobs[sizeof s->b->jobs - 1] = 0;
+				s->b->jobs_known = 1;
 			}
-			else if (!strncmp(s->osc, "777;inverse", 11)) {                /* the inverse command */
-				const char *a = s->osc + 11;
+			else if (!strncmp(s->b->osc, "777;cwd;", 8)) {                    /* the shell's folder, at its prompt */
+				strncpy(s->b->cwd, s->b->osc + 8, sizeof s->b->cwd - 1);
+				s->b->cwd[sizeof s->b->cwd - 1] = 0;
+			}
+			else if (!strncmp(s->b->osc, "777;inverse", 11)) {                /* the inverse command */
+				const char *a = s->b->osc + 11;
 				inv_sess = s;
 				inv_val = !strcmp(a, ";on") ? 1 : !strcmp(a, ";off") ? 0 : 2;
 			}
-		} else if (s->osc_len < (int)sizeof s->osc - 1) s->osc[s->osc_len++] = c;
+		} else if (s->osc_len < (int)sizeof s->b->osc - 1) s->b->osc[s->osc_len++] = c;
 		return;
 	}
 	s->esc_state = 0;
@@ -659,13 +781,14 @@ static void term_putc(session *s, unsigned char c)
 		else s->cx = s->cols - 1;
 	}
 	line_ch(s, s->cy)[s->cx] = c;
-	line_at(s, s->cy)[s->cx] = s->rev ? 1 : 0;
+	at_set(line_at(s, s->cy), s->cx, s->rev);
 	s->dirty[s->cy] = 1;
 	s->cx++;
 }
 
 static void term_write(session *s, const char *p, long n)
 {
+	if (n > 0) s->img_ok = 0;                 /* its picture is out of date */
 	while (n-- > 0) term_putc(s, (unsigned char)*p++);
 }
 
@@ -735,7 +858,7 @@ static void text_font(void)
 }
 
 /* draw screen row r of session s at the given text area */
-static void draw_row(session *s, int r, const GRECT *area)
+static void draw_row(session *s, int r, const GRECT *area, int filled)
 {
 	int lr = r - s->view;
 	unsigned char *ch = line_ch(s, lr), *at = line_at(s, lr);
@@ -755,12 +878,12 @@ static void draw_row(session *s, int r, const GRECT *area)
 		unsigned short mask = file ? (unsigned short)(0xffffUL << (16 - ff_w)) : 0xFC00;
 		memset(rowbm, 0, (long)rowbm_words * 2 * H);
 		for (c = 0; c < ncols; c++) {
-			int inv = (at[c] & 1) ^ (c == cur && !draw_meagre) ^ is_sel(s, absl, c);
+			int inv = AT_GET(at, c) ^ (c == cur && !draw_meagre) ^ is_sel(s, absl, c);
 			int bit = c * cw, w = bit >> 4, sh = bit & 15;
 			if (ch[c] == ' ' && !inv) continue;
 			for (yy = 0; yy < H; yy++) {
 				unsigned long v = file ? ff_rows[ch[c]][ff_dbl ? yy >> 1 : yy]
-				                       : (unsigned long)font6x8[ch[c]][yy] << 8;
+				                : (unsigned long)font6x8[ch[c]][yy] << 8;
 				if (inv) v ^= mask;
 				v = (v << 16) >> sh;
 				rowbm[yy * rowbm_words + w]     |= (unsigned short)(v >> 16);
@@ -782,7 +905,7 @@ static void draw_row(session *s, int r, const GRECT *area)
 		if (cur >= 0 && draw_meagre) {
 			/* MeagRE cursor: an orange block with the character in blue */
 			short p2[4];
-			int inv = (at[cur] & 1) ^ is_sel(s, absl, cur);
+			int inv = AT_GET(at, cur) ^ is_sel(s, absl, cur);
 			p2[0] = x + cur * cw; p2[1] = y; p2[2] = p2[0] + cw - 1; p2[3] = y + H - 1;
 			vswr_mode(vdih, MD_REPLACE);
 			vsf_interior(vdih, FIS_SOLID);
@@ -798,11 +921,16 @@ static void draw_row(session *s, int r, const GRECT *area)
 		return;
 	}
 
-	fill_rect(x, y, ncols * cell_w, cell_h, bgc);
+	/* a full redraw has filled the background already: a row with nothing
+	 * on it needs no VDI call at all, and the others no second fill */
+	if (filled) {
+		for (c = 0; c < ncols && ch[c] == ' ' && !(AT_GET(at, c) ^ is_sel(s, absl, c)); c++) ;
+		if (c == ncols && cur < 0) return;
+	} else fill_rect(x, y, ncols * cell_w, cell_h, bgc);
 	for (c = 0; c < ncols; ) {
 		char buf[MAXWIDTH + 1];
-		int start = c, a = (at[c] & 1) ^ is_sel(s, absl, c), n = 0;
-		while (c < ncols && ((at[c] & 1) ^ is_sel(s, absl, c)) == a) buf[n++] = ch[c++];
+		int start = c, a = AT_GET(at, c) ^ is_sel(s, absl, c), n = 0;
+		while (c < ncols && (AT_GET(at, c) ^ is_sel(s, absl, c)) == a) buf[n++] = ch[c++];
 		buf[n] = 0;
 		if (a) fill_rect(x + start * cell_w, y, n * cell_w, cell_h, fgc);
 		vswr_mode(vdih, MD_TRANS);
@@ -944,7 +1072,17 @@ static void draw_tabbar(win *w)
 }
 
 /* redraw area of a window; if only_dirty, just rows flagged dirty */
+static void redraw_body(win *w, const GRECT *area, int only_dirty);
 static void redraw(win *w, const GRECT *area, int only_dirty)
+{
+	long t0 = hz200(), t;
+	redraw_body(w, area, only_dirty);
+	t = hz200() - t0;
+	st_redraw_sum += t; st_redraw_n++;
+	if (t > st_redraw_max) st_redraw_max = t;
+}
+
+static void redraw_body(win *w, const GRECT *area, int only_dirty)
 {
 	GRECT text, r, rowr, bar;
 	session *s = cur_sess(w);
@@ -956,14 +1094,23 @@ static void redraw(win *w, const GRECT *area, int only_dirty)
 	text_area(w, &text);
 	get_work(w, &bar);
 	bar.g_h = win_tabh(w);
-	wind_update(BEG_UPDATE);
+	{
+		long t0 = hz200();
+		wind_update(BEG_UPDATE);                  /* (waiting for the screen counted apart) */
+		st_wait_sum += hz200() - t0;
+	}
 	graf_mouse(M_OFF, 0);
 	text_font();
 	wind_get(w->wh, WF_FIRSTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
 	while (r.g_w > 0 && r.g_h > 0) {
 		if (rect_isect(area, &r)) {
 			GRECT rb = r;
-			if (!only_dirty && bar.g_h && rect_isect(&bar, &rb)) draw_tabbar_clip(w, &rb);
+			st_rects++;
+			if (!only_dirty && bar.g_h && rect_isect(&bar, &rb)) {
+				long t0 = hz200();
+				draw_tabbar_clip(w, &rb);
+				st_bar_sum += hz200() - t0;
+			}
 			rb = r;
 			if (rect_isect(&text, &rb)) {
 				set_clip(&rb, 1);
@@ -972,7 +1119,7 @@ static void redraw(win *w, const GRECT *area, int only_dirty)
 					if (only_dirty && !s->dirty[i]) continue;
 					rowr.g_x = text.g_x; rowr.g_y = text.g_y + i * cell_h;
 					rowr.g_w = text.g_w; rowr.g_h = cell_h;
-					if (rect_isect(&rb, &rowr)) draw_row(s, i, &text);
+					if (rect_isect(&rb, &rowr)) { draw_row(s, i, &text, !only_dirty); st_rows++; watch_button(); }
 				}
 				set_clip(&rb, 0);
 			}
@@ -1170,12 +1317,19 @@ static void snap(win *w, GRECT *r)
 	wind_calc(WC_BORDER, wkind, wx, wy, ww, wh2, &r->g_x, &r->g_y, &r->g_w, &r->g_h);
 }
 
+static int geom_no_redraw;                 /* switch_tab: it draws the tab itself */
 static void apply_geometry(win *w, GRECT *r)
 {
+	GRECT now;
 	snap(w, r);
-	wind_set(w->wh, WF_CURRXYWH, r->g_x, r->g_y, r->g_w, r->g_h);
+	wind_get(w->wh, WF_CURRXYWH, &now.g_x, &now.g_y, &now.g_w, &now.g_h);
+	/* the same size (a tab with another font but the same cells): no
+	 * wind_set, whose redraw by the AES only cost time */
+	if (now.g_x != r->g_x || now.g_y != r->g_y || now.g_w != r->g_w || now.g_h != r->g_h)
+		wind_set(w->wh, WF_CURRXYWH, r->g_x, r->g_y, r->g_w, r->g_h);
+	watch_button();
 	layout_win(w);
-	redraw_all(w);
+	if (!geom_no_redraw) redraw_all(w);
 	update_slider(w);
 }
 
@@ -1867,21 +2021,21 @@ static char *build_env(const char *argv0, const char *args)
  * closes while the shell is still using it, and the next program
  * that gets that memory crashes the system (a bus error in
  * pipe_wakeup writing through a pointer made of environment text).
- * So MSTerm keeps the count of its own pipes high, checking each
+ * So MShell keeps the count of its own pipes high, checking each
  * step against what it expects to find, and lowers it to 1 when the
  * shell has gone so the last close frees the pipe.  The structures
  * are MagiC's (kernel/inc/basepage.inc, kernel.inc, structs.inc).
  */
 #define MP_KEEP 0x4000
 static long mp_hdl, mp_set, mp_up, mp_was;
-static int debug_log;              /* DEBUG=1 in MSTERM.INF: MSTERM.LOG */
+static int debug_log;              /* DEBUG=1 in MSHELL.INF: MSHELL.LOG */
 
 static void mlog(const char *fmt, long a, long b, long c, long d)
 {
 	char path[300];
 	FILE *f;
 	if (!debug_log) return;
-	sprintf(path, "%sMSTERM.LOG", app_dir);
+	sprintf(path, "%sMSHELL.LOG", app_dir);
 	if ((f = fopen(path, "a")) == 0) return;
 	fprintf(f, fmt, a, b, c, d);
 	fclose(f);
@@ -1933,8 +2087,10 @@ static int start_child(session *s)
 
 	s->master = s->to_child = s->from_child = -1;
 	s->tty_mode = 0;
+	s->b->jobs[0] = 0;                        /* a new shell: no jobs yet */
+	s->b->jobs_known = 0;
 	for (i = 0; i < 200 && s->master < 0 && use_pty; i++) {
-		sprintf(name, "U:\\PIPE\\MSTERM.%d", pipe_counter++ % 1000);
+		sprintf(name, "U:\\PIPE\\MSHELL.%d", pipe_counter++ % 1000);
 		s->master = Fcreate(name, FA_SYSTEM);
 		if (s->master < 0) s->master = -1;
 	}
@@ -1977,10 +2133,10 @@ static int start_child(session *s)
 	else unsetenv("ASH_UNIX");
 	s->raw_keys = 0;
 	apply_settings_for(s->pk);
-	if (s->startdir[0] ? chdir(s->startdir) < 0 :
+	if (s->b->startdir[0] ? chdir(s->b->startdir) < 0 :
 	    (prof[s->pk].set[S_STARTDIR][0] && chdir(prof[s->pk].set[S_STARTDIR]) < 0)) {
 		char msg[300];
-		sprintf(msg, fstr(TM_STARTDIR), s->startdir[0] ? s->startdir : prof[s->pk].set[S_STARTDIR]);
+		sprintf(msg, fstr(TM_STARTDIR), s->b->startdir[0] ? s->b->startdir : prof[s->pk].set[S_STARTDIR]);
 		term_puts(s, msg);
 		term_puts(s, "\r\n");
 	}
@@ -2018,7 +2174,7 @@ static int start_child(session *s)
 	if (s->tty_mode) {
 		/* Note: we must NOT make the pseudo-tty our own controlling
 		 * terminal (Fforce(-1, ...)).  Once the shell owns it, MiNT's job
-		 * control would treat MSTerm as a background job and stop it with
+		 * control would treat MShell as a background job and stop it with
 		 * SIGTTIN/SIGTTOU - and a stopped GEM program freezes MultiTOS.
 		 * The shell attaches the terminal to itself instead. */
 		Fforce(0, slave); Fforce(1, slave); Fforce(2, slave);
@@ -2030,6 +2186,7 @@ static int start_child(session *s)
 	tail[126] = 0;
 	tail[0] = 127;                           /* arguments are in ARGV= */
 	s->child_pid = Pexec(PE_ASYNC, prog, tail, env);
+	if (s->child_pid > 0 && pri_done) Prenice((short)s->child_pid, pri_done);   /* the shell: the normal priority */
 	mlog("started the shell: pid %ld, to_child %ld, from_child %ld\n", s->child_pid,
 	     s->to_child, s->from_child, 0);
 	if (on_magic && !s->tty_mode) {
@@ -2122,7 +2279,11 @@ static long drain(session *s)
 {
 	char buf[2048];
 	long fd = s->tty_mode ? s->master : s->from_child, n, total = 0;
-	int loops = 8;
+	/* a share at a time: 8K for the tab in view, 1K for one behind, then
+	 * back to the events (keys, clicks, STREX) and the other tabs.  A busy
+	 * tab could otherwise keep MShell away from them for seconds. */
+	int loops = is_visible(s) ? 4 : 1;
+	long most = is_visible(s) ? (long)sizeof buf : 1024L;
 	if (fd < 0) return 0;
 	/* ASH: the user is typing while a command runs, so its output waits
 	 * (the command stops when the pipe fills, as on the Amiga) */
@@ -2131,7 +2292,7 @@ static long drain(session *s)
 	while (loops-- > 0) {
 		n = Finstat(fd);
 		if (n <= 0) break;
-		if (n > (long)sizeof buf) n = sizeof buf;
+		if (n > most) n = most;
 		n = Fread(fd, n, buf);
 		mlog("session %ld: read %ld bytes from handle %ld\n", (long)(s - sess) + 1, n, fd, 0);
 		if (n <= 0) break;
@@ -2139,6 +2300,7 @@ static long drain(session *s)
 		term_write(s, buf, n);
 		total += n;
 	}
+	st_bytes += total;
 	return total;
 }
 
@@ -2158,17 +2320,17 @@ static void cooked_key(session *s, int ascii)
 		s->cooked_len = 0;
 		term_puts(s, ascii == 3 ? "^C\r\n" : "^Z\r\n");
 	} else if (ascii == '\r' || ascii == '\n') {
-		s->cooked[s->cooked_len++] = '\n';
-		send_bytes(s, s->cooked, s->cooked_len);
+		s->b->cooked[s->cooked_len++] = '\n';
+		send_bytes(s, s->b->cooked, s->cooked_len);
 		s->cooked_len = 0;
 		term_puts(s, "\r\n");
 	} else if (ascii == 8 || ascii == 127) {
 		if (s->cooked_len > 0) { s->cooked_len--; term_puts(s, "\b \b"); }
 	} else if (ascii == 21) {
 		while (s->cooked_len > 0) { s->cooked_len--; term_puts(s, "\b \b"); }
-	} else if (ascii >= 32 && s->cooked_len < (int)sizeof s->cooked - 2) {
+	} else if (ascii >= 32 && s->cooked_len < (int)sizeof s->b->cooked - 2) {
 		char c = (char)ascii;
-		s->cooked[s->cooked_len++] = c;
+		s->b->cooked[s->cooked_len++] = c;
 		term_write(s, &c, 1);
 	}
 }
@@ -2238,9 +2400,9 @@ static int ash_key(session *s, int ascii)
 	}
 	if (ascii == 3) { hold_end(s); return 0; }          /* ^C: go on, and break */
 	if (ascii == '\r' || ascii == '\n') {               /* go on; the line comes next */
-		char b[sizeof s->hold + 1];
+		char b[sizeof s->b->hold + 1];
 		int n = s->hold_len;
-		memcpy(b, s->hold, n);
+		memcpy(b, s->b->hold, n);
 		b[n++] = '\r';
 		hold_end(s);
 		send_bytes(s, b, n);
@@ -2250,13 +2412,13 @@ static int ash_key(session *s, int ascii)
 		if (s->hold_len > 0) s->hold_len--;
 		if (!s->hold_len) { hold_end(s); return 1; }
 		hold_erase(s);
-		term_write(s, s->hold, s->hold_len);
+		term_write(s, s->b->hold, s->hold_len);
 		return 1;
 	}
 	if (ascii == 24 || ascii == 21) { hold_end(s); return 1; }   /* ^X: cancel, go on */
-	if (ascii >= 32 && s->hold_len < (int)sizeof s->hold - 1) {
+	if (ascii >= 32 && s->hold_len < (int)sizeof s->b->hold - 1) {
 		char c = (char)ascii;
-		s->hold[s->hold_len++] = c;
+		s->b->hold[s->hold_len++] = c;
 		term_write(s, &c, 1);
 	}
 	return 1;
@@ -2284,14 +2446,16 @@ static session *new_session(win *w)
 	if (!s) return 0;
 	memset(s, 0, sizeof *s);
 	s->chars = malloc((long)sb_lines * width);
-	s->attrs = malloc((long)sb_lines * width);
+	s->attrs = malloc((long)sb_lines * attr_w);
 	s->dirty = malloc(max_rows + 1);
-	if (!s->chars || !s->attrs || !s->dirty) {
-		free(s->chars); free(s->attrs); free(s->dirty);
+	s->b = calloc(1, sizeof *s->b);
+	if (!s->chars || !s->attrs || !s->dirty || !s->b) {
+		free(s->chars); free(s->attrs); free(s->dirty); free(s->b);
+		s->b = 0;
 		return 0;
 	}
 	memset(s->chars, ' ', (long)sb_lines * width);
-	memset(s->attrs, 0, (long)sb_lines * width);
+	memset(s->attrs, 0, (long)sb_lines * attr_w);
 	memset(s->dirty, 0, max_rows + 1);
 	s->used = 1;
 	s->win = w;
@@ -2310,18 +2474,187 @@ static void free_session(session *s)
 	/* its colours leave the pens: a new tab that gets its number has its own */
 	if (pal_applied == SID(s)) meagre_palette(0);
 	stop_child(s);
-	free(s->chars); free(s->attrs); free(s->dirty); free(s->paste_buf);
+	free(s->img); s->img = 0; s->img_ok = 0;
+	img_total -= s->img_size; s->img_size = 0;
+	free(s->chars); free(s->attrs); free(s->dirty); free(s->paste_buf); free(s->b);
+	s->b = 0;
 	s->used = 0;
+}
+
+static void mlog(const char *fmt, long a, long b, long c, long d);
+/* ---- tab pictures: one plane each, whatever the screen's depth ----
+ * Leaving a tab, its text area is copied from the screen a strip at a
+ * time (vro_cpyfm), each strip turned into the standard form (vr_trnfm),
+ * and every pixel that isn't the background kept as a 1.  Coming back,
+ * vrt_cpyfm draws that plane in the tab's text and background colours.
+ * Only copies by the VDI: nothing is drawn into memory, no screen format
+ * is assumed (the standard form is the documented one). */
+#define IMG_MAX 163840L                    /* at most this much per tab */
+#define IMG_ALL 524288L                    /* and for all of them */
+#define IMG_STRIP 8                        /* rows of pixels per strip */
+
+static short *img_dev, *img_std;           /* one strip, screen and standard form */
+static long img_strip_size;
+
+/* what a tab's picture depends on besides its text */
+static long img_sig(session *s)
+{
+	return ((long)look_gen << 20) ^ ((long)s->font_mode << 24) ^ ((long)s->gdos_id << 12) ^
+	       ((long)s->gdos_pt << 4) ^ ((long)s->inverse << 1) ^ (long)s->mcol ^
+	       ((long)s->view << 16) ^ ((long)s->sel_on << 3);
+}
+
+static void img_mfdb(MFDB *m, void *addr, short w, short h, short planes, short stand)
+{
+	m->fd_addr = addr;
+	m->fd_w = (short)((w + 15) & ~15);
+	m->fd_h = h;
+	m->fd_wdwidth = (short)((w + 15) / 16);
+	m->fd_stand = stand;
+	m->fd_nplanes = planes;
+	m->fd_r1 = m->fd_r2 = m->fd_r3 = 0;
+}
+
+/* a strip of the screen, x y w h, into img_std (standard form) */
+static int img_grab(short x, short y, short w, short h)
+{
+	short planes = scr_planes > 0 ? scr_planes : 1, pxy[8];
+	long need = (long)((w + 15) / 16) * 2L * h * planes;
+	MFDB scr, dev, std;
+	if (need > img_strip_size) {
+		free(img_dev); free(img_std);
+		img_dev = malloc(need); img_std = malloc(need);
+		img_strip_size = img_dev && img_std ? need : 0;
+		if (!img_strip_size) { free(img_dev); free(img_std); img_dev = img_std = 0; return 0; }
+	}
+	scr.fd_addr = 0;
+	img_mfdb(&dev, img_dev, w, h, planes, 0);
+	img_mfdb(&std, img_std, w, h, planes, 1);
+	pxy[0] = x; pxy[1] = y; pxy[2] = x + w - 1; pxy[3] = y + h - 1;
+	pxy[4] = 0; pxy[5] = 0; pxy[6] = w - 1; pxy[7] = h - 1;
+	vro_cpyfm(vdih, S_ONLY, pxy, &scr, &dev);
+	vr_trnfm(vdih, &dev, &std);
+	return 1;
+}
+
+/* the tab in front, shown and up to date: its text area as one plane */
+static void img_save(win *w, session *s)
+{
+	GRECT text;
+	short planes = scr_planes > 0 ? scr_planes : 1;
+	long need, bgval = 0;
+	int wd, y0 = 0, r, c, found = 0, p, k;
+	s->img_ok = 0;
+	if (!tab_pictures || !unobscured(w) || s->held) return;
+	if (s->all_dirty || s->scrolled || memchr(s->dirty, 1, s->rows)) refresh(s);
+	text_area(w, &text);
+	wd = (text.g_w + 15) / 16;
+	need = (long)wd * 2L * text.g_h;
+	if (need > IMG_MAX) return;
+	if (!s->img || s->img_size != need) {
+		if (img_total - s->img_size + need > IMG_ALL) return;
+		free(s->img);
+		img_total -= s->img_size;
+		s->img = malloc(need);
+		s->img_size = s->img ? need : 0;
+		img_total += s->img_size;
+		if (!s->img) return;
+	}
+	/* the background's value in screen memory: a blank cell's corner (VDI
+	 * pens aren't the values stored) */
+	for (r = 0; r < s->rows && !found; r++) {
+		int lr = r - s->view;
+		unsigned char *ch = line_ch(s, lr), *at = line_at(s, lr);
+		long absl = s->abs_top + lr;
+		for (c = 0; c < s->cols && c * cell_w < text.g_w; c++)
+			if (ch[c] == ' ' && !AT_GET(at, c) && !is_sel(s, absl, c) && !(s->view == 0 && r == s->cy && c == s->cx)) {
+				found = 1;
+				break;
+			}
+		if (found) break;
+	}
+	if (!found) return;                      /* not a blank cell anywhere: redraw instead */
+	wind_update(BEG_UPDATE);
+	graf_mouse(M_OFF, 0);                  /* not the pointer in the picture */
+	if (!img_grab(text.g_x + c * cell_w, text.g_y + r * cell_h, 16, 1)) goto out;
+	for (p = 0; p < planes; p++)
+		if ((unsigned short)img_std[p] & 0x8000) bgval |= 1L << p;
+	s->img_inv = 0;
+	if (planes == 1) {
+		/* one plane already: a single copy into the picture (which pen
+		 * the 1s are is noted, for drawing it back) */
+		MFDB scr, mem;
+		short pxy[8];
+		scr.fd_addr = 0;
+		img_mfdb(&mem, s->img, text.g_w, text.g_h, 1, 0);
+		pxy[0] = text.g_x; pxy[1] = text.g_y; pxy[2] = text.g_x + text.g_w - 1; pxy[3] = text.g_y + text.g_h - 1;
+		pxy[4] = 0; pxy[5] = 0; pxy[6] = text.g_w - 1; pxy[7] = text.g_h - 1;
+		vro_cpyfm(vdih, S_ONLY, pxy, &scr, &mem);
+		s->img_inv = bgval != 0;
+		y0 = text.g_h;                       /* (no strips) */
+	}
+	for (; y0 < text.g_h; y0 += IMG_STRIP) {
+		int h = text.g_h - y0 < IMG_STRIP ? text.g_h - y0 : IMG_STRIP, y;
+		if (!img_grab(text.g_x, text.g_y + y0, text.g_w, h)) goto out;
+		for (y = 0; y < h; y++) {
+			unsigned short *o = (unsigned short *)s->img + (long)(y0 + y) * wd;
+			for (k = 0; k < wd; k++) {
+				unsigned short d = 0;
+				for (p = 0; p < planes; p++) {
+					unsigned short v = (unsigned short)img_std[((long)p * h + y) * wd + k];
+					d |= (bgval >> p) & 1 ? (unsigned short)~v : v;   /* differs from the background */
+				}
+				o[k] = d;
+			}
+		}
+		watch_button();
+	}
+	s->img_w = text.g_w; s->img_h = text.g_h;
+	s->img_sig = img_sig(s);
+	s->img_ok = 1;
+	mlog("picture of tab %ld saved: %ldx%ld, %ld planes\n", (long)(s - sess) + 1, (long)text.g_w, (long)text.g_h, (long)planes);
+out:
+	graf_mouse(M_ON, 0);
+	wind_update(END_UPDATE);
+}
+
+/* the tab's picture back, if it still shows what the tab holds; 1 if so */
+static int img_show(win *w, session *s)
+{
+	GRECT text;
+	MFDB scr, mem;
+	short pxy[8], col[2];
+	if (!tab_pictures || !s->img_ok || !s->img || s->img_sig != img_sig(s) || !unobscured(w)) return 0;
+	text_area(w, &text);
+	if (text.g_w != s->img_w || text.g_h != s->img_h) return 0;
+	use_win(w);
+	use_colours(w);
+	scr.fd_addr = 0;
+	img_mfdb(&mem, s->img, text.g_w, text.g_h, 1, 0);
+	pxy[0] = 0; pxy[1] = 0; pxy[2] = text.g_w - 1; pxy[3] = text.g_h - 1;
+	pxy[4] = text.g_x; pxy[5] = text.g_y; pxy[6] = text.g_x + text.g_w - 1; pxy[7] = text.g_y + text.g_h - 1;
+	col[0] = s->img_inv ? bgc : fgc;
+	col[1] = s->img_inv ? fgc : bgc;
+	wind_update(BEG_UPDATE);
+	graf_mouse(M_OFF, 0);
+	vrt_cpyfm(vdih, MD_REPLACE, pxy, &mem, &scr, col);   /* the plane in the tab's colours */
+	graf_mouse(M_ON, 0);
+	wind_update(END_UPDATE);
+	draw_tabbar(w);
+	mlog("picture of tab %ld shown\n", (long)(s - sess) + 1, 0L, 0L, 0L);
+	return 1;
 }
 
 static void switch_tab(win *w, int idx)
 {
 	session *s;
+	int reshape, shown = 0;
 	if (idx < 0 || idx >= w->ntabs) return;
+	if (idx != w->cur && w->cur >= 0 && w->cur < w->ntabs && is_visible(w->tab[w->cur]))
+		img_save(w, w->tab[w->cur]);          /* the tab we leave, as it looks */
 	w->cur = idx;
 	s = w->tab[idx];
-	if (s->font_mode != w->lay_fm || s->gdos_id != w->lay_gid || s->gdos_pt != w->lay_gpt)
-		reshape_win(w);                       /* this tab's font: whole cells again */
+	reshape = s->font_mode != w->lay_fm || s->gdos_id != w->lay_gid || s->gdos_pt != w->lay_gpt;
 	s->activity = 0;
 	s->all_dirty = 1;
 	if (w->meagre != s->mcol) {
@@ -2330,14 +2663,45 @@ static void switch_tab(win *w, int idx)
 	}
 	w->last_slpos = w->last_slsize = -1;
 	update_titles(w);
+	watch_button();
 	update_palette();
-	redraw_all(w);
+	watch_button();
+	/* drawn once: a tab with another font (ASH beside MSH, say) is drawn
+	 * by the reshape, which used to come before a second full redraw */
+	if (reshape) {                            /* this tab's font: whole cells again */
+		geom_no_redraw = 1;
+		reshape_win(w);
+		geom_no_redraw = 0;
+	}
+	if (img_show(w, s)) shown = 1;            /* unchanged: its picture back */
+	else redraw_all(w);
 	update_slider(w);
 	s->all_dirty = 0;
 	s->scrolled = 0;
 	memset(s->dirty, 0, max_rows);
 	s->drawn_cy = s->view == 0 ? s->cy : -1;
 	s->drawn_cx = s->cx;
+	if (shown && s->drawn_cy >= 0 && s->drawn_cy < s->rows) {
+		/* the cursor's row drawn properly (ASH's orange cursor is a third
+		 * colour, which one plane can't keep) */
+		GRECT text, row;
+		text_area(w, &text);
+		row = text;
+		row.g_y = text.g_y + s->drawn_cy * cell_h;
+		row.g_h = cell_h;
+		s->dirty[s->drawn_cy] = 1;
+		redraw(w, &row, 1);
+		s->dirty[s->drawn_cy] = 0;
+	}
+}
+
+/* tabs in one window: as many as fit across the screen at TAB_MINC
+ * characters each (5 on a 320-pixel screen), at most MAXTAB; a new
+ * window takes more */
+static int max_tabs(void)
+{
+	int n = desk_w / (TAB_MINC * tab_cw);
+	return n < 2 ? 2 : n > MAXTAB ? MAXTAB : n;
 }
 
 static int add_tab(win *w)
@@ -2345,7 +2709,7 @@ static int add_tab(win *w)
 	session *s;
 	int had_bar = win_tabh(w) > 0;
 	GRECT text;
-	if (w->ntabs >= MAXTAB) {
+	if (w->ntabs >= max_tabs()) {
 		alert(1, AL_MAXTABS);
 		return -1;
 	}
@@ -2359,7 +2723,7 @@ static int add_tab(win *w)
 	s->font_mode = prof[s->pk].font_mode;            /* its shell's font, to start with */
 	s->gdos_id = prof[s->pk].gdos_id;
 	s->gdos_pt = prof[s->pk].gdos_pt;
-	strcpy(s->startdir, newtab_dir);
+	strcpy(s->b->startdir, newtab_dir);
 	newtab_dir[0] = 0;
 	w->tab[w->ntabs++] = s;
 	w->cur = w->ntabs - 1;
@@ -2471,7 +2835,7 @@ static void move_tab(win *w, int idx, win *to, const GRECT *at)
 	int i, had_bar;
 	if (idx < 0 || idx >= w->ntabs || to == w) return;
 	if (!to && w->ntabs < 2 && !at) return;       /* it has a window to itself */
-	if (to && to->ntabs >= MAXTAB) {
+	if (to && to->ntabs >= max_tabs()) {
 		alert(1, AL_MAXTABS);
 		return;
 	}
@@ -2540,7 +2904,7 @@ static void split_tab(win *w)
 	move_tab(w, w->cur, 0, &r);
 }
 
-/* A tab dragged out of the tab bar: dropped on another MSTerm window it
+/* A tab dragged out of the tab bar: dropped on another MShell window it
  * joins that window's tabs; dropped anywhere else (the desktop, another
  * program's window) it gets a window of its own there. */
 static void drag_tab(win *w, int idx, const GRECT *tab)
@@ -2549,6 +2913,11 @@ static void drag_tab(win *w, int idx, const GRECT *tab)
 	short h;
 	GRECT cur, work;
 	win *to;
+	/* only while the button is still held: an AES can take the next
+	 * click as the end of a drag that began after the button went up,
+	 * and that click is then lost (switching tabs took two or three) */
+	graf_mkstate(&mx, &my, &mb, &ks);
+	if (!(mb & 1)) return;
 	wind_update(BEG_MCTRL);
 	graf_mouse(FLAT_HAND, 0);
 	graf_dragbox(tab->g_w, tab->g_h, tab->g_x, tab->g_y,
@@ -2559,8 +2928,28 @@ static void drag_tab(win *w, int idx, const GRECT *tab)
 	if (ex - tab->g_x < 4 && tab->g_x - ex < 4 && ey - tab->g_y < 4 && tab->g_y - ey < 4)
 		return;                                     /* hardly moved: just a click */
 	get_work(w, &work);
-	if (mx >= work.g_x && mx < work.g_x + work.g_w && my >= work.g_y && my < work.g_y + work.g_h)
-		return;                                     /* still in its own window */
+	if (mx >= work.g_x && mx < work.g_x + work.g_w && my >= work.g_y && my < work.g_y + work.g_h) {
+		/* still in its own window: on the tab bar, the tab moves to where
+		 * it was dropped (the tabs between shift up one) */
+		GRECT text;
+		int tw, to_idx, i;
+		session *s;
+		text_area(w, &text);
+		if (w->ntabs < 2 || my >= text.g_y) return;
+		tw = work.g_w / w->ntabs;
+		if (tw > TAB_MAXC * tab_cw) tw = TAB_MAXC * tab_cw;
+		to_idx = (mx - work.g_x) / tw;
+		if (to_idx >= w->ntabs) to_idx = w->ntabs - 1;   /* past the last: to the end */
+		if (to_idx == idx) return;
+		s = w->tab[idx];
+		if (to_idx > idx) for (i = idx; i < to_idx; i++) w->tab[i] = w->tab[i + 1];
+		else for (i = idx; i > to_idx; i--) w->tab[i] = w->tab[i - 1];
+		w->tab[to_idx] = s;
+		w->cur = to_idx;
+		update_titles(w);
+		draw_tabbar(w);
+		return;
+	}
 	h = wind_find(mx, my);
 	to = h > 0 ? find_win(h) : 0;
 	if (to && to != w) { move_tab(w, idx, to, 0); return; }
@@ -2648,6 +3037,260 @@ static void paste_clipboard(session *s)
 	s->paste_pos = 0;
 }
 
+/* ---------------------------------------------------------------- */
+/* drag and drop: files and folders dropped on a window are typed     */
+/* into its shell as paths, in that shell's own form                  */
+/* ---------------------------------------------------------------- */
+/* The desktop (or Thing, Jinnee, a file manager) sends AP_DRAGDROP
+ * (MultiTOS and MagiC: the data comes through U:\PIPE\DRAGDROP.xx) or,
+ * from an AV server, VA_DRAGACCWIND with a pointer to the names.  Both
+ * give TOS paths, separated by spaces, folders ending in '\', names
+ * with spaces in single quotes ('' for a quote).  A drop on a tab in the
+ * tab bar goes to that tab, anywhere else to the window's current tab. */
+#define AP_DRAGDROP    63
+#define AV_PROTOKOLL   0x4700
+#define VA_PROTOSTATUS 0x4701
+#define VA_DRAGACCWIND 0x4725
+#define DD_OK   0
+#define DD_NAK  1
+#define DD_EXT  2
+
+static void dd_add(char *out, long max, long *n, const char *t)
+{
+	while (*t && *n < max - 1) out[(*n)++] = *t++;
+	out[*n] = 0;
+}
+
+/* is the path (TOS form, no trailing '\') a folder? */
+static int dd_isdir(const char *tos)
+{
+	long a;
+	if (tos[0] && tos[1] == ':' && !tos[2]) return 1;           /* "C:" */
+	a = Fattrib(tos, 0, 0);
+	return a >= 0 && (a & 0x10);
+}
+
+/* one dropped path (TOS form) in the form of the tab's shell */
+static void dd_path(session *s, const char *tos, char *out, long max, long *n)
+{
+	char p[300], q[340], *c;
+	int dir = 0, letter = 0, lower = 1, k = 0;
+	const char *rest;
+	long len;
+	snprintf(p, sizeof p, "%s", tos);
+	len = (long)strlen(p);
+	if (len > 3 && p[len - 1] == '\\') { p[--len] = 0; dir = 1; }
+	else if (len == 3 && p[1] == ':' && p[2] == '\\') { p[2] = 0; dir = 1; }
+	else dir = dd_isdir(p);
+	if (isalpha((unsigned char)p[0]) && p[1] == ':') { letter = toupper((unsigned char)p[0]); rest = p + 2; }
+	else rest = p;
+	if (*rest == '\\') rest++;
+	for (c = p; *c; c++) if (islower((unsigned char)*c)) lower = 0;   /* all capitals: a TOS file system */
+
+	switch (s->pk) {
+	case P_ASH:                               /* DH0:Folder/File (A: B: are DF0: DF1:) */
+		if (letter == 'A' || letter == 'B') k = snprintf(q, sizeof q, "DF%d:", letter - 'A');
+		else if (letter >= 'C' && letter <= 'L') k = snprintf(q, sizeof q, "DH%d:", letter - 'C');
+		else if (letter) k = snprintf(q, sizeof q, "%c:", letter);
+		for (; *rest && k < (int)sizeof q - 1; rest++) q[k++] = *rest == '\\' ? '/' : *rest;
+		q[k] = 0;
+		if (strchr(q, ' ')) { dd_add(out, max, n, "\""); dd_add(out, max, n, q); dd_add(out, max, n, "\""); }
+		else dd_add(out, max, n, q);
+		return;
+	case P_VSH: {                             /* C:[FOLDER.SUB]FILE.TXT, folders C:[FOLDER.SUB] */
+		const char *base = rest, *e;
+		for (e = rest; *e; e++) if (*e == '\\') base = e + 1;
+		if (dir) base = rest + strlen(rest);  /* the whole path is the folder */
+		k = snprintf(q, sizeof q, "%c:[", letter ? letter : 'C');
+		if (base == rest) k += snprintf(q + k, sizeof q - k, "000000");
+		for (e = rest; e < base && *e && k < (int)sizeof q - 2; e++) {
+			if (*e == '\\') { if (e[1] && e + 1 < base) q[k++] = '.'; }
+			else q[k++] = (char)toupper((unsigned char)*e);
+		}
+		/* drop the '.' left before the name */
+		if (k > 0 && q[k - 1] == '.') k--;
+		q[k++] = ']';
+		for (e = base; *e && k < (int)sizeof q - 1; e++) q[k++] = (char)toupper((unsigned char)*e);
+		q[k] = 0;
+		dd_add(out, max, n, q);
+		return;
+	}
+	case P_DOS:
+	case P_CPM:                               /* the TOS path (CPM: for MOUNT d: path) */
+		if (letter) k = snprintf(q, sizeof q, "%c:\\", letter);
+		k += snprintf(q + k, sizeof q - k, "%s", rest);
+		if (strchr(q, ' ')) { dd_add(out, max, n, "\""); dd_add(out, max, n, q); dd_add(out, max, n, "\""); }
+		else dd_add(out, max, n, q);
+		return;
+	default: {                                /* MSH: /c/folder/file, folders end in '/' */
+		int quote = 0;
+		if (letter) k = snprintf(q, sizeof q, "/%c", tolower(letter));
+		if (letter == 'U') k = 0;             /* U:\X is /X */
+		if (*rest || !letter) q[k++] = '/';
+		for (; *rest && k < (int)sizeof q - 2; rest++) {
+			char ch = *rest == '\\' ? '/' : *rest;
+			if (lower) ch = (char)tolower((unsigned char)ch);
+			if (strchr(" \t'\"$&;|<>()*?[]`!#~{}\\", ch)) quote = 1;
+			q[k++] = ch;
+		}
+		if (dir && k > 1 && q[k - 1] != '/') q[k++] = '/';
+		q[k] = 0;
+		if (quote) {
+			dd_add(out, max, n, "'");
+			for (c = q; *c; c++) {
+				char one[2];
+				one[0] = *c; one[1] = 0;
+				dd_add(out, max, n, *c == '\'' ? "'\\''" : one);
+			}
+			dd_add(out, max, n, "'");
+		} else dd_add(out, max, n, q);
+		return;
+	}
+	}
+}
+
+/* type the dropped names (a drag and drop ARGS list) into a tab */
+static void dd_type(session *s, const char *list)
+{
+	char name[300], *out;
+	long n = 0, max = 4096, old = 0;
+	const char *c = list;
+	if (!s || s->child_gone || !list) return;
+	if (s->paste_buf) old = s->paste_len - s->paste_pos;     /* a paste still going: add to it */
+	out = malloc(max + old);
+	if (!out) return;
+	if (old) { memcpy(out, s->paste_buf + s->paste_pos, old); }
+	while (*c) {
+		int k = 0;
+		while (*c == ' ') c++;
+		if (!*c) break;
+		if (*c == '\'') {                     /* 'name with spaces', '' is a quote */
+			for (c++; *c; c++) {
+				if (*c == '\'') { if (c[1] == '\'') c++; else { c++; break; } }
+				if (k < (int)sizeof name - 1) name[k++] = *c;
+			}
+		} else while (*c && *c != ' ') { if (k < (int)sizeof name - 1) name[k++] = *c; c++; }
+		name[k] = 0;
+		if (!k) continue;
+		dd_path(s, name, out + old, max, &n);
+		dd_add(out + old, max, &n, " ");
+	}
+	if (!n) { free(out); return; }
+	free(s->paste_buf);
+	s->paste_buf = out;
+	s->paste_len = old + n;
+	s->paste_pos = 0;
+}
+
+/* the tab a drop at (mx, my) is for: one in the tab bar, else the current one */
+static session *dd_target(win *w, short mx, short my)
+{
+	GRECT text, work;
+	text_area(w, &text);
+	if (my < text.g_y && w->ntabs > 1) {
+		int tw;
+		get_work(w, &work);
+		tw = work.g_w / w->ntabs;
+		if (tw > TAB_MAXC * tab_cw) tw = TAB_MAXC * tab_cw;
+		if (mx >= work.g_x && mx - work.g_x < tw * w->ntabs) {
+			int idx = (mx - work.g_x) / tw;
+			switch_tab(w, idx);
+		}
+	}
+	return cur_sess(w);
+}
+
+/* AP_DRAGDROP: msg[7] names the pipe U:\PIPE\DRAGDROP.xx */
+static void dd_receive(win *w, short *msg)
+{
+	char pipe[24], hdr[256], types[33];
+	long fd, size;
+	short hlen;
+	unsigned char reply;
+	session *s;
+	sprintf(pipe, "U:\\PIPE\\DRAGDROP.%c%c", (char)((msg[7] >> 8) & 0xff), (char)(msg[7] & 0xff));
+	fd = Fopen(pipe, 2);
+	if (fd < 0) return;
+	s = w ? dd_target(w, msg[4], msg[5]) : 0;
+	reply = s ? DD_OK : DD_NAK;
+	memset(types, 0, sizeof types);
+	memcpy(types, "ARGS", 4);                 /* the only kind we take */
+	Fwrite((short)fd, 1, &reply);
+	if (!s) { Fclose((short)fd); return; }
+	Fwrite((short)fd, 32, types);
+	for (;;) {
+		if (Fread((short)fd, 2, &hlen) != 2 || hlen < 8) break;
+		memset(hdr, 0, sizeof hdr);
+		if (hlen <= (short)sizeof hdr) {
+			if (Fread((short)fd, hlen, hdr) != hlen) break;
+		} else {                              /* keep what fits, skip the rest */
+			long left = hlen - (long)sizeof hdr;
+			char skip[64];
+			if (Fread((short)fd, sizeof hdr, hdr) != (long)sizeof hdr) break;
+			while (left > 0) {
+				long k = left > (long)sizeof skip ? (long)sizeof skip : left;
+				if (Fread((short)fd, k, skip) != k) break;
+				left -= k;
+			}
+		}
+		size = ((long)(unsigned char)hdr[4] << 24) | ((long)(unsigned char)hdr[5] << 16) |
+		       ((long)(unsigned char)hdr[6] << 8) | (long)(unsigned char)hdr[7];
+		if (!memcmp(hdr, "ARGS", 4) && size > 0 && size < 32768L) {
+			char *data = malloc(size + 1);
+			reply = data ? DD_OK : DD_NAK;
+			Fwrite((short)fd, 1, &reply);
+			if (data) {
+				if (Fread((short)fd, size, data) == size) {
+					data[size] = 0;
+					dd_type(s, data);
+				}
+				free(data);
+			}
+			break;
+		}
+		reply = DD_EXT;                       /* not that: ask for another kind */
+		Fwrite((short)fd, 1, &reply);
+	}
+	Fclose((short)fd);
+}
+
+/* AV: tell the AV server (AVSERVER=name, e.g. Thing) we take VA_DRAGACCWIND */
+static char *av_name;
+static short av_server = -1;
+static void av_register(void)
+{
+	char srv[12], *e = getenv("AVSERVER");
+	short id, m[8];
+	int i;
+	if (!e || !*e) return;
+	for (i = 0; i < 8; i++) srv[i] = *e ? (char)toupper((unsigned char)*e++) : ' ';
+	srv[8] = 0;
+	id = appl_find(srv);
+	if (id < 0) return;
+	if (!av_name) {                           /* global memory: the server reads it */
+		av_name = (char *)Mxalloc(16, 0x23);
+		if ((long)av_name == -32L || !av_name) av_name = (char *)Malloc(16);
+		if ((long)av_name <= 0) { av_name = 0; return; }
+		strcpy(av_name, "MSHELL  ");
+	}
+	m[0] = AV_PROTOKOLL; m[1] = ap_id; m[2] = 0;
+	m[3] = 0x0010;                            /* bit 4: we understand quoted names */
+	m[4] = m[5] = 0;
+	m[6] = (short)((long)av_name >> 16); m[7] = (short)(long)av_name;
+	appl_write(id, 16, m);
+	av_server = id;
+}
+
+/* leaving: tell the AV server */
+static void av_exit(void)
+{
+	short m[8];
+	if (av_server < 0) return;
+	m[0] = 0x4736; m[1] = ap_id; m[2] = 0; m[3] = ap_id;    /* AV_EXIT */
+	m[4] = m[5] = m[6] = m[7] = 0;
+	appl_write(av_server, 16, m);
+}
+
 /* send the next piece of a paste */
 static void pump_paste(session *s)
 {
@@ -2730,9 +3373,23 @@ static void mouse_select(win *w, short mx, short my, short clicks, short kstate)
 			int idx = (mx - work.g_x) / tw;
 			GRECT tab;
 			short bx, by;
+			int drag = 0;
+			long t0 = hz200();                     /* when the button went down */
 			switch_tab(w, idx);
-			graf_mkstate(&bx, &by, &mb, &ks);
-			if (mb & 1) {                          /* held down: drag it off */
+			/* held down for a moment (a third of a second): the flat hand,
+			 * and the tab can be dragged off.
+			 * An ordinary click, however the mouse moves during it, only
+			 * switches - a drag begun by moving alone could swallow the
+			 * next click. */
+			{
+				for (;;) {
+					graf_mkstate(&bx, &by, &mb, &ks);
+					if (!(mb & 1)) break;
+					if (hz200() - t0 >= 60) { drag = 1; break; }   /* 300 ms */
+					evnt_timer(10);
+				}
+			}
+			if (drag) {
 				tab.g_x = work.g_x + idx * tw;
 				tab.g_y = work.g_y;
 				tab.g_w = tw;
@@ -2790,7 +3447,7 @@ static void mouse_select(win *w, short mx, short my, short clicks, short kstate)
 }
 
 /* ---------------------------------------------------------------- */
-/* settings: environment for the shells, saved in MSTERM.INF         */
+/* settings: environment for the shells, saved in MSHELL.INF         */
 /* ---------------------------------------------------------------- */
 static const char *s_key[S_COUNT] = {
 	"PATH", "HOME", "MANPATH", "PAGER", "SHELLPRG", "STARTDIR", "EXTRA"
@@ -2798,7 +3455,7 @@ static const char *s_key[S_COUNT] = {
 
 /* Default settings: the shell's PATH and MANPATH are MSHELL's own
  * folders, assuming the installation in C:\APPS\MSHELL, and are not
- * inherited from the desktop's environment.  MSTERM.INF (written by the
+ * inherited from the desktop's environment.  MSHELL.INF (written by the
  * Environment dialog) overrides them. */
 #define INSTALL_DIR "C:\\APPS\\MSHELL"
 
@@ -2824,11 +3481,11 @@ static void settings_from_env(void)
 	}
 }
 
-/* which settings an MSTERM.INF gave for each shell */
+/* which settings an MSHELL.INF gave for each shell */
 enum { G_FONT = 1, G_GDOS = 2, G_INV = 4, G_COLS = 8, G_PAL = 16, G_ENV = 64 };
 static int prof_given[NPROF];
 
-/* one per-shell key of MSTERM.INF into profile k */
+/* one per-shell key of MSHELL.INF into profile k */
 static int prof_key(int k, const char *key, const char *val)
 {
 	profile *p = &prof[k];
@@ -2862,6 +3519,13 @@ static void load_inf(void)
 	FILE *f = fopen(inf_path, "r");
 	char line[400];
 	int k, have_kind = 0;
+	if (!f) {
+		/* settings saved before the rename: MSTERM.INF (saving writes
+		 * MSHELL.INF from then on) */
+		char old[300];
+		sprintf(old, "%sMSTERM.INF", app_dir);
+		f = fopen(old, "r");
+	}
 	if (!f) return;
 	while (fgets(line, sizeof line, f)) {
 		char *eq, *e = line + strlen(line);
@@ -2876,6 +3540,8 @@ static void load_inf(void)
 		if (!strcmp(line, "MEAGREFONT")) { strncpy(ff_path, eq, sizeof ff_path - 1); ff_path[sizeof ff_path - 1] = 0; }
 		if (!strcmp(line, "MEAGREFONTDOUBLE")) ff_dbl_pref = atoi(eq);
 		if (!strcmp(line, "PTY")) use_pty = atoi(eq) != 0;
+		else if (!strcmp(line, "PICTURES")) tab_pictures = atoi(eq) != 0;
+		else if (!strcmp(line, "BOOST")) pri_boost = atoi(eq) < 0 ? 0 : atoi(eq) > 10 ? 10 : atoi(eq);
 		if (!strcmp(line, "DEBUG")) debug_log = atoi(eq) != 0;
 		if (!strcmp(line, "LANG")) { strncpy(lang, eq, sizeof lang - 1); lang[sizeof lang - 1] = 0; }
 		if (!strcmp(line, "ASHUNIX")) ash_unix = atoi(eq) != 0;
@@ -2886,7 +3552,7 @@ static void load_inf(void)
 		}
 	}
 	fclose(f);
-	/* older MSTERM.INF files: one set of settings for every shell */
+	/* older MSHELL.INF files: one set of settings for every shell */
 	for (k = 1; k < NPROF; k++) {
 		profile *p = &prof[k], *m = &prof[P_MSH];
 		if (!(prof_given[k] & G_ENV)) memcpy(p->set, m->set, sizeof p->set);
@@ -2905,10 +3571,10 @@ static int save_inf(void)
 	int i, k;
 	store_prof();
 	if (!f) return -1;
-	fprintf(f, "# MSTERM.INF - settings for MSTerm\n");
+	fprintf(f, "# MSHELL.INF - settings for MShell\n");
 	fprintf(f, "# plain keys: MSH (and anything not given for the others);\n");
 	fprintf(f, "# ASH.x, VSH.x, CPM.x, DOS.x and OWN.x: the settings of those shells\n");
-	fprintf(f, "SCROLLBACK=%d\nPTY=%d\n", sb_lines, use_pty);
+	fprintf(f, "SCROLLBACK=%d\nPTY=%d\nBOOST=%d\n", sb_lines, use_pty, pri_boost);
 	fprintf(f, "MEAGREFONT=%s\nMEAGREFONTDOUBLE=%d\n", ff_path, ff_dbl_pref);
 	if (lang[0]) fprintf(f, "LANG=%s\n", lang);
 	fprintf(f, "PERSONALITY=%s\n", shell_kind == SH_ASH ? "meagre" : shell_kind == SH_OWN ? "own" :
@@ -3235,6 +3901,7 @@ static void restart_session(session *s)
 static void clear_scrollback(session *s)
 {
 	if (!s) return;
+	s->img_ok = 0;
 	s->filled = s->rows;
 	s->view = 0;
 	s->sel_on = 0;
@@ -3251,6 +3918,7 @@ static void quit(void)
 {
 	int i;
 	rx_close_port();
+	av_exit();
 	for (i = 0; i < MAXSESS; i++) if (sess[i].used) stop_child(&sess[i]);
 	for (i = 0; i < MAXWIN; i++)
 		if (wins[i].used) { wind_close(wins[i].wh); wind_delete(wins[i].wh); }
@@ -3298,7 +3966,7 @@ static void about(void)
  * one WINDOW line followed by its TAB lines, for each window.  The folder
  * is where the tab's shell was (shells report it at their prompt), so the
  * session opens where you left off.  DEFAULT.MSS next to MSHELL.PRG is
- * opened when MSTerm starts.
+ * opened when MShell starts.
  */
 static const char *pk_name[NPROF] = { "MSH", "ASH", "VSH", "CPM", "DOS", "OWN" };
 
@@ -3332,7 +4000,7 @@ static int save_session_file(const char *path)
 	FILE *f = fopen(path, "w");
 	int i, t;
 	if (!f) return -1;
-	fprintf(f, "# MSTerm session: WINDOW x y w h current-tab, then TAB shell colours folder\n"
+	fprintf(f, "# MShell session: WINDOW x y w h current-tab, then TAB shell colours folder\n"
 	           "# and COLOURS background text - cursor ($RGB) inverse for each tab,\n"
 	           "# FONT mode gdos-font gdos-size for a tab whose font was chosen for it\n");
 	for (i = 0; i < MAXWIN; i++) {
@@ -3343,7 +4011,7 @@ static int save_session_file(const char *path)
 		fprintf(f, "WINDOW %d %d %d %d %d\n", x, y, ww, hh, w->cur);
 		for (t = 0; t < w->ntabs; t++) {
 			session *s = w->tab[t];
-			const char *dir = s->cwd[0] ? s->cwd : s->startdir;
+			const char *dir = s->b->cwd[0] ? s->b->cwd : s->b->startdir;
 			fprintf(f, "TAB %s %d %s\n", pk_name[s->pk], s->mcol ? 1 : 0, dir);
 			fprintf(f, "COLOURS %03X %03X %03X %03X %d\n", s->pal[0], s->pal[1], s->pal[2], s->pal[3], s->inverse);
 			if (s->own_font) fprintf(f, "FONT %d %d %d\n", s->font_mode, s->gdos_id, s->gdos_pt);
@@ -3447,19 +4115,29 @@ static void next_tab(win *w, int dir)
 	switch_tab(w, (w->cur + dir + w->ntabs) % w->ntabs);
 }
 
-/* File > New shell... (Alt-M), or a click on the empty part of the tab
- * bar: a popup to open a tab or a window of any shell.  The AES's own
- * popup menu where it has one (AES 4, MagiC), else a simple one. */
-static void new_shell_popup(short mx, short my)
+/* show a popup menu (a G_BOX of n G_STRING lines, pt[1..n], text set)
+ * at the mouse, laying it out first: the AES's own popup where it has
+ * one (AES 4, MagiC), else a simple one of ours.  Returns the line
+ * chosen (1..n), or 0. */
+/* the last popup, for STREX's LASTMENU: where it was opened, the line
+ * chosen (0: none) and where the mouse was when it closed */
+static short lm_x, lm_y, lm_first, lm_choice, lm_cx, lm_cy;
+
+static int run_popup(OBJECT *pt, int n, short mx, short my, int first)
 {
-	static const int order[NPROF] = { P_MSH, P_ASH, P_VSH, P_CPM, P_DOS, P_OWN };
-	static OBJECT pt[3 + 2 * NPROF];             /* the box, then the n lines */
-	static char txt[3 + 2 * NPROF][32];
 	static int has_popup = -1;
 	short cw, ch, d, wch = 0;
-	int n = 2 + 2 * NPROF, i, choice = -1, pk;
-	win *w;
-
+	int i, choice = -1;
+	/* every button up first: the AES's popup takes a button still down
+	 * from the click before (choosing in the job menu's first part, say)
+	 * as dragging onto a line, and chose whatever was under the mouse
+	 * as soon as it went up */
+	for (i = 0; i < 300; i++) {
+		short b, k, x, y;
+		graf_mkstate(&x, &y, &b, &k);
+		if (!(b & 3)) break;
+		evnt_timer(10);
+	}
 	if (has_popup < 0) {
 		/* menu_popup: AES 4.0 and up, or an AES that says so (MagiC) */
 		short a = 0, b = 0, c = 0, e = 0;
@@ -3467,23 +4145,9 @@ static void new_shell_popup(short mx, short my)
 		if (!has_popup && appl_find("?AGI") == 0 && appl_getinfo(9, &a, &b, &c, &e)) has_popup = b != 0;
 	}
 	graf_handle(&cw, &ch, &d, &d);
-	for (i = 0; i < n; i++) {
-		int sect = i / (NPROF + 1), k = i % (NPROF + 1);
-		OBJECT *o = &pt[i + 1];
-		char *t = txt[i + 1];
-		memset(o, 0, sizeof *o);
-		o->ob_type = G_STRING;
-		o->ob_spec.free_string = t;
-		if (k == 0) {
-			/* a heading: New tab / New window */
-			snprintf(t, sizeof txt[0], " %s", fstr(sect ? FS_PP_WIN : FS_PP_TAB));
-			o->ob_state = DISABLED;
-		} else {
-			pk = order[k - 1];
-			snprintf(t, sizeof txt[0], "    %s ", dlg[env_radio[pk]].ob_spec.free_string);
-			if (pk == P_OWN && !prof[P_OWN].set[S_SHELL][0]) o->ob_state = DISABLED;   /* none set */
-		}
-		if ((short)strlen(t) > wch) wch = (short)strlen(t);
+	for (i = 1; i <= n; i++) {
+		short l = (short)strlen(pt[i].ob_spec.free_string);
+		if (l > wch) wch = l;
 	}
 	/* the box round them */
 	memset(&pt[0], 0, sizeof pt[0]);
@@ -3508,14 +4172,15 @@ static void new_shell_popup(short mx, short my)
 		MENU m, out;
 		m.mn_tree = pt;
 		m.mn_menu = 0;
-		m.mn_item = 2;
+		m.mn_item = (short)first;
 		m.mn_scroll = SCROLL_NO;
 		m.mn_keystate = 0;
 		memset(&out, 0, sizeof out);
 		if (menu_popup(&m, mx, my, &out) && out.mn_tree == pt) choice = out.mn_item;
 	} else {
 		/* our own: shown at the mouse until the next click */
-		short x = mx, y = my, bx, by, bb, bk;
+		/* placed as the AES places its own: the first item at the mouse */
+		short x = mx, y = (short)(my - (first - 1) * ch), bx, by, bb, bk;
 		if (x + pt[0].ob_width > desk_x + desk_w) x = desk_x + desk_w - pt[0].ob_width;
 		if (y + pt[0].ob_height > desk_y + desk_h) y = desk_y + desk_h - pt[0].ob_height;
 		if (x < desk_x) x = desk_x;
@@ -3533,6 +4198,139 @@ static void new_shell_popup(short mx, short my)
 		wind_update(END_MCTRL);
 		wind_update(END_UPDATE);
 	}
+	{
+		short b, k;
+		lm_x = mx; lm_y = my; lm_first = (short)first;
+		graf_mkstate(&lm_cx, &lm_cy, &b, &k);
+		lm_choice = (short)(choice < 1 || choice > n ? 0 : choice);
+	}
+	if (choice < 1 || choice > n || (pt[choice].ob_state & DISABLED)) return 0;
+	return choice;
+}
+
+/* Right-click on a tab: the job manager for an MSH tab - its jobs (the
+ * shell reports them at its prompt, OSC 777;jobs), and for the one
+ * picked: bring it to the foreground, continue it in the background, or
+ * kill it, by typing fg/bg/kill %n into the shell.  (A right-click in
+ * the text does the same for the tab in front.)  Only for shells that
+ * report jobs (MSH with job control: not under MagiC, which has none),
+ * and only at the prompt (greyed otherwise). */
+#define JB_MAX 9
+static void jobs_popup(win *w, int idx, short mx, short my)
+{
+	static OBJECT pt[JB_MAX + 3];
+	static char txt[JB_MAX + 3][52];
+	int ids[JB_MAX], stopped[JB_MAX], nj = 0, n, i, c;
+	char cmd[80];
+	const char *p;
+	session *s;
+	if (!w || idx < 0 || idx >= w->ntabs) return;
+	s = w->tab[idx];
+	if (!s || s->child_gone || !s->b->jobs_known) return;
+	if (idx != w->cur) switch_tab(w, idx);
+
+	/* the list: "id R|S command", RS (036) between */
+	n = 0;
+	memset(pt, 0, sizeof pt);
+	snprintf(txt[++n], sizeof txt[0], " %s", fstr(FS_JB_HEAD));
+	pt[n].ob_state = DISABLED;
+	for (p = s->b->jobs; *p && nj < JB_MAX; ) {
+		const char *e = strchr(p, '\036');
+		int len = e ? (int)(e - p) : (int)strlen(p), id = atoi(p);
+		const char *q = strchr(p, ' ');
+		if (id > 0 && q && q - p < len) {
+			int st = q[1] == 'S';
+			const char *c2 = q + 3 <= p + len ? q + 3 : p + len;
+			ids[nj] = id;
+			stopped[nj] = st;
+			int room = narrow ? 14 : 30;        /* the command: what fits on the screen */
+			snprintf(txt[++n], sizeof txt[0], "   [%d] %-9s %.*s ", id, fstr(st ? FS_JB_STOP : FS_JB_RUN),
+			         (int)(p + len - c2) > room ? room : (int)(p + len - c2), c2);
+			if (!s->at_prompt) pt[n].ob_state = DISABLED;
+			nj++;
+		}
+		p = e ? e + 1 : p + len;
+	}
+	if (!nj) {
+		snprintf(txt[++n], sizeof txt[0], "   %s ", fstr(FS_JB_NONE));
+		pt[n].ob_state = DISABLED;
+	}
+	for (i = 1; i <= n; i++) { pt[i].ob_type = G_STRING; pt[i].ob_spec.free_string = txt[i]; }
+	c = run_popup(pt, n, mx, my, nj ? 2 : 1);
+	if (c < 2 || !nj) return;
+	i = c - 2;
+
+	/* what to do with it */
+	memset(pt, 0, sizeof pt);
+	snprintf(txt[1], sizeof txt[0], " [%d] ", ids[i]);
+	pt[1].ob_state = DISABLED;
+	snprintf(txt[2], sizeof txt[0], "   %s (fg) ", fstr(FS_JB_FG));
+	snprintf(txt[3], sizeof txt[0], "   %s (bg) ", fstr(FS_JB_BG));
+	if (!stopped[i]) pt[3].ob_state = DISABLED;
+	snprintf(txt[4], sizeof txt[0], "   %s (kill) ", fstr(FS_JB_KILL));
+	for (n = 1; n <= 4; n++) { pt[n].ob_type = G_STRING; pt[n].ob_spec.free_string = txt[n]; }
+	c = run_popup(pt, 4, mx, my, 2);
+	if (c < 2 || !s->at_prompt) return;
+	/* ^E ^U: whatever was typed on the line goes, then the command */
+	snprintf(cmd, sizeof cmd, "\005\025%s %%%d\r", c == 2 ? "fg" : c == 3 ? "bg" : "kill", ids[i]);
+	if (s->tty_mode || s->raw_keys) send_bytes(s, cmd, (long)strlen(cmd));
+	else { for (i = 0; cmd[i]; i++) cooked_key(s, (unsigned char)cmd[i]); refresh(s); }
+}
+
+/* a right-click: on a tab, its job manager; in the text, the current tab's */
+static void right_click(short mx, short my)
+{
+	short wh = wind_find(mx, my);
+	win *w = find_win(wh);
+	GRECT text, work;
+	int tw, k;
+	short bx, by, bb, bk;
+	if (!w || !w->ntabs) return;
+	/* the menu opens once the button is let go (a click), so it always
+	 * waits for a click to choose, whichever popup the AES has */
+	for (k = 0; k < 150; k++) {
+		graf_mkstate(&bx, &by, &bb, &bk);
+		if (!(bb & 2)) break;
+		evnt_timer(20);
+	}
+	text_area(w, &text);
+	get_work(w, &work);
+	if (mx < work.g_x || mx >= work.g_x + work.g_w || my < work.g_y || my >= work.g_y + work.g_h) return;
+	if (my >= text.g_y || w->ntabs == 1) { jobs_popup(w, w->cur, mx, my); return; }   /* the text: this tab */
+	tw = work.g_w / w->ntabs;
+	if (tw > TAB_MAXC * tab_cw) tw = TAB_MAXC * tab_cw;
+	if (mx - work.g_x < tw * w->ntabs) jobs_popup(w, (mx - work.g_x) / tw, mx, my);
+}
+
+/* File > New shell... (Alt-M), or a click on the empty part of the tab
+ * bar: a popup to open a tab or a window of any shell.  The AES's own
+ * popup menu where it has one (AES 4, MagiC), else a simple one. */
+static void new_shell_popup(short mx, short my)
+{
+	static const int order[NPROF] = { P_MSH, P_ASH, P_VSH, P_CPM, P_DOS, P_OWN };
+	static OBJECT pt[3 + 2 * NPROF];             /* the box, then the n lines */
+	static char txt[3 + 2 * NPROF][32];
+	int n = 2 + 2 * NPROF, i, choice, pk;
+	win *w;
+
+	for (i = 0; i < n; i++) {
+		int sect = i / (NPROF + 1), k = i % (NPROF + 1);
+		OBJECT *o = &pt[i + 1];
+		char *t = txt[i + 1];
+		memset(o, 0, sizeof *o);
+		o->ob_type = G_STRING;
+		o->ob_spec.free_string = t;
+		if (k == 0) {
+			/* a heading: New tab / New window */
+			snprintf(t, sizeof txt[0], " %s", fstr(sect ? FS_PP_WIN : FS_PP_TAB));
+			o->ob_state = DISABLED;
+		} else {
+			pk = order[k - 1];
+			snprintf(t, sizeof txt[0], "    %s ", dlg[env_radio[pk]].ob_spec.free_string);
+			if (pk == P_OWN && !prof[P_OWN].set[S_SHELL][0]) o->ob_state = DISABLED;   /* none set */
+		}
+	}
+	choice = run_popup(pt, n, mx, my, 2);
 	if (choice < 1 || (pt[choice].ob_state & DISABLED)) return;
 	i = choice - 1;                              /* its place in the list */
 	pk = order[i % (NPROF + 1) - 1];
@@ -3578,13 +4376,35 @@ static void newshell_window(session *from, const char *spec)
 	w = open_win(from->pk, &at);
 	if (!w) return;
 	newtab_pk = from->pk;
-	snprintf(newtab_dir, sizeof newtab_dir, "%s", from->cwd);
+	snprintf(newtab_dir, sizeof newtab_dir, "%s", from->b->cwd);
 	if (add_tab(w) < 0) { newtab_dir[0] = 0; close_window(w); return; }
 	if (title[0]) {
 		session *s = cur_sess(w);
 		strcpy(s->fixed_title, title);
 		set_title(s, s->fixed_title);
 	}
+}
+
+/* the priority boost (BOOST=, View > Boost MultiShell, STREX's BOOST):
+ * MShell runs n higher than the shells.  Only on MiNT, which has
+ * Prenice(); changing it moves MShell alone, as shells already running
+ * were put at the normal priority when they started, and new ones are
+ * put there from the new setting. */
+static void set_boost(int n)
+{
+	int want = n < 0 ? 0 : n > 10 ? 10 : n;
+	if (pri_ok < 0) {
+		cookie_id = 0x4D694E54L;              /* 'MiNT' */
+		pri_ok = !on_magic && Supexec(find_cookie_super) != 0;
+		if (!pri_ok) menu_ienable(menu, I_BOOST, 0);
+	}
+	pri_boost = want;
+	if (want) pri_last = want;
+	if (pri_ok && want != pri_done) {
+		/* Prenice() lowers by delta: the new priority, or an error (< 0) */
+		if (Prenice(Pgetpid(), pri_done - want) >= 0 || want < pri_done) pri_done = want;
+	}
+	menu_icheck(menu, I_BOOST, pri_done > 0);
 }
 
 static void do_menu(short title, short item)
@@ -3600,7 +4420,8 @@ static void do_menu(short title, short item)
 	case I_SPLITTAB: split_tab(w); break;
 	case I_OPENSESS: open_session(); break;
 	case I_SAVESESS: save_session(); break;
-	case I_ENV:      env_dialog(); break;
+	case I_ENV:      env_dialog(); look_gen++; break;
+	case I_BOOST:    set_boost(pri_done ? 0 : pri_last); break;
 	case I_RESTART:  restart_session(s); break;
 	case I_CLEAR:    clear_scrollback(s); break;
 	case I_QUIT:     confirm_quit(); break;
@@ -3610,11 +4431,11 @@ static void do_menu(short title, short item)
 	case I_FSYS:     set_font(FONT_SYS); break;
 	case I_FSYS8:    set_font(FONT_SYS8); break;
 	case I_F6X8:     set_font(FONT_6X8); break;
-	case I_FFILE:    font_file_dialog(); break;
-	case I_FGDOS:    font_dialog(); break;
+	case I_FFILE:    font_file_dialog(); look_gen++; break;
+	case I_FGDOS:    font_dialog(); look_gen++; break;
 	case I_INVERSE:  set_inverse(s ? !s->inverse : 0); break;
 	case I_MEAGRECOL: { win *t = top_win(); set_meagre_cols(t ? !t->meagre : !prof[win_pk(t)].cols); break; }
-	case I_MEAGREEDIT: colour_dialog(); break;
+	case I_MEAGREEDIT: colour_dialog(); look_gen++; break;
 	case I_NEXTTAB:  next_tab(w, 1); break;
 	case I_PREVTAB:  next_tab(w, -1); break;
 	}
@@ -3639,7 +4460,7 @@ static void do_key(short key, short kstate)
 		case 0x18: open_session(); return;                       /* Alt-O */
 		case 0x1f: save_session(); return;                       /* Alt-S */
 		case 0x25: clear_scrollback(s); return;                  /* Alt-K */
-		case 0x12: env_dialog(); return;                         /* Alt-E */
+		case 0x12: env_dialog(); look_gen++; return;                         /* Alt-E */
 		case 0x13: restart_session(s); return;                   /* Alt-R */
 		case 0x2e: copy_selection(s); return;                    /* Alt-C */
 		case 0x2f: paste_clipboard(s); return;                   /* Alt-V */
@@ -3649,8 +4470,8 @@ static void do_key(short key, short kstate)
 		case 0x78: set_font(FONT_SYS); return;                   /* Alt-1 */
 		case 0x79: set_font(FONT_SYS8); return;                  /* Alt-2 */
 		case 0x7a: set_font(FONT_6X8); return;                   /* Alt-3 */
-		case 0x7b: if (ff_loaded) set_font(FONT_FILE); else font_file_dialog(); return; /* Alt-4 */
-		case 0x22: font_dialog(); return;                        /* Alt-G */
+		case 0x7b: if (ff_loaded) set_font(FONT_FILE); else font_file_dialog(); look_gen++; return; /* Alt-4 */
+		case 0x22: font_dialog(); look_gen++; return;                        /* Alt-G */
 		}
 	}
 	if (!s) return;
@@ -3691,6 +4512,7 @@ static void do_key(short key, short kstate)
 	}
 }
 
+static void do_button(short mx, short my, short clicks, short kstate);
 static void do_message(short *msg)
 {
 	GRECT r;
@@ -3698,7 +4520,13 @@ static void do_message(short *msg)
 	if (msg[0] == MN_SELECTED) { do_menu(msg[3], msg[4]); return; }
 	if (msg[0] == AP_TERM) quit();
 	w = find_win(msg[3]);
+	if (msg[0] == AP_DRAGDROP) { dd_receive(w, msg); return; }   /* (refused if not ours) */
 	if (!w) return;
+	if (msg[0] == VA_DRAGACCWIND) {
+		session *s = dd_target(w, msg[4], msg[5]);
+		dd_type(s, (const char *)(((long)msg[6] << 16) | (unsigned short)msg[7]));
+		return;
+	}
 	switch (msg[0]) {
 	case WM_REDRAW:
 		r.g_x = msg[4]; r.g_y = msg[5]; r.g_w = msg[6]; r.g_h = msg[7];
@@ -3707,6 +4535,19 @@ static void do_message(short *msg)
 	case WM_TOPPED:
 		wind_set(w->wh, WF_TOP, 0, 0, 0, 0);
 		update_palette();
+		{
+			/* a click on a window behind: the AES only tops it, and the
+			 * click itself never comes.  On the tab bar it still switches
+			 * tab (no click lost to bringing the window forward). */
+			short mx, my, mb, ks;
+			GRECT work, text;
+			graf_mkstate(&mx, &my, &mb, &ks);
+			get_work(w, &work);
+			text_area(w, &text);
+			if (w->ntabs > 1 && mx >= work.g_x && mx < work.g_x + work.g_w &&
+			    my >= work.g_y && my < text.g_y)
+				do_button(mx, my, 1, ks);
+		}
 		break;
 	case WM_UNTOPPED:      /* AES 4.0: another window was topped */
 	case WM_ONTOP:         /* AES 4.0: ours came to the top by itself */
@@ -3760,9 +4601,14 @@ static void do_message(short *msg)
 
 static void do_button(short mx, short my, short clicks, short kstate)
 {
-	win *w = top_win();
+	/* the window under the mouse, not the top one: a click is taken
+	 * at once wherever it lands in one of ours (topping it as well),
+	 * not lost because the AES or another program had a different
+	 * window on top a moment before */
+	win *w = find_win(wind_find(mx, my));
 	GRECT work;
 	if (!w) return;
+	if (top_win() != w) { wind_set(w->wh, WF_TOP, 0, 0, 0, 0); update_palette(); }
 	get_work(w, &work);
 	if (mx < work.g_x || my < work.g_y || mx >= work.g_x + work.g_w || my >= work.g_y + work.g_h)
 		return;
@@ -3775,12 +4621,14 @@ static int poll_all(void)
 	int i, busy = 0;
 	long r;
 
+	watch_button();
 	for (i = 0; i < MAXSESS; i++) {
 		session *s = &sess[i];
 		if (!s->used) continue;
 		magic_pipes_keep(s);
 		if (s->paste_buf) { pump_paste(s); busy = 1; }
 		if (drain(s) > 0) busy = 1;
+		watch_button();                   /* (a quick click while we read) */
 	}
 	for (i = 0; i < 16 && (r = Pwait3(1, 0L)) > 0; i++) {   /* WNOHANG */
 		int k;
@@ -3798,8 +4646,10 @@ static int poll_all(void)
 			}
 		}
 	}
-	for (i = 0; i < MAXSESS; i++) if (sess[i].used) refresh(&sess[i]);
+	watch_button();
+	for (i = 0; i < MAXSESS; i++) if (sess[i].used) { refresh(&sess[i]); watch_button(); }
 	rx_tick();
+	watch_button();
 	return busy;
 }
 
@@ -3815,7 +4665,7 @@ static void find_app_dir(void)
 	if (!p) p = strrchr(cmd, '/');
 	if (p) p[1] = 0; else cmd[0] = 0;
 	strcpy(app_dir, cmd);
-	sprintf(inf_path, "%sMSTERM.INF", app_dir);
+	sprintf(inf_path, "%sMSHELL.INF", app_dir);
 }
 
 static void on_signal(int sig) { (void)sig; }
@@ -3867,9 +4717,9 @@ int main(int argc, char **argv)
 	mlog("screen: %ld planes, lookup table %ld, %ld pens, direct colour %ld\n",
 	     scr_planes, scr_lut, n_colours, direct_colour);
 	if (load_rsc() < 0) { v_clsvwk(vdih); appl_exit(); return 1; }
-	/* the menus and dialogs are made for 640 pixels or more; on a narrower
-	 * screen the AES would draw drop-downs off the edge */
-	if (desk_x + desk_w < 640) {
+	/* (narrower than 640 pixels: the 40-column dialogs, see load_rsc;
+	 * narrower than those, no use) */
+	if (desk_x + desk_w < 320) {
 		alert(1, AL_LOWRES);
 		rsrc_free(); v_clsvwk(vdih); appl_exit(); return 1;
 	}
@@ -3930,6 +4780,7 @@ int main(int argc, char **argv)
 	if (!gdos_ok) menu_ienable(menu, I_FGDOS, 0);
 	menu_bar(menu, 1);
 	menu_register(ap_id, "  MShell ");
+	set_boost(pri_boost);                     /* View > Boost MultiShell */
 
 	/* each shell's font: as saved, else the system font (8x8 on low and
 	 * medium resolution); ASH starts in the MeagRE font if one is set;
@@ -3940,7 +4791,7 @@ int main(int argc, char **argv)
 		if (p->font_mode == FONT_FILE && !ff_loaded) p->font_mode = -1;
 		if (p->font_mode == FONT_GDOS && !gdos_ok) p->font_mode = -1;
 		if (p->font_mode < FONT_SYS || p->font_mode > FONT_FILE)
-			p->font_mode = (i == P_ASH && ff_loaded) ? FONT_FILE : (desk_h < 300) ? FONT_SYS8 : FONT_SYS;
+			p->font_mode = (i == P_ASH && ff_loaded) ? FONT_FILE : narrow ? FONT_6X8 : (desk_h < 300) ? FONT_SYS8 : FONT_SYS;
 	}
 	cur_pk = -1;
 	load_prof(pk_of_kind(shell_kind));
@@ -3949,7 +4800,7 @@ int main(int argc, char **argv)
 	setup_colour_dialog();
 	if (n_colours < 4) { menu_ienable(menu, I_MEAGRECOL, 0); menu_ienable(menu, I_MEAGREEDIT, 0); }
 
-	/* A stopped GEM program would freeze MultiTOS, so MSTerm ignores the
+	/* A stopped GEM program would freeze MultiTOS, so MShell ignores the
 	 * job-control signals (the shell resets them for the programs it runs)
 	 * and SIGPIPE (writing to a shell that has just ended). */
 	signal(SIGINT, on_signal);
@@ -3968,7 +4819,14 @@ int main(int argc, char **argv)
 			if (new_window() < 0) quit();
 	}
 	/* STREX: the port MSHELL.1, while REXXD runs (nothing without it) */
+	{
+		/* the double-click time the user set (Control Panel): 0 slow .. 4 fast */
+		static const short ms[5] = { 450, 330, 275, 220, 165 };
+		short r = evnt_dclick(0, 0);
+		if (r >= 0 && r <= 4) dclick_ticks = ms[r] / 5;
+	}
 	rx_port = rxs_open("MSHELL", ap_id, rx_command, NULL);
+	av_register();                            /* drops from an AV server (Thing ...) */
 
 	for (;;) {
 		short msg[8], mx, my, mb, ks, key, nc;
@@ -3976,8 +4834,12 @@ int main(int argc, char **argv)
 		 * every 100 ms once things have been quiet for a second: on a
 		 * 68000 polling at 50 Hz takes time from the programs we run. */
 		static int quiet;
+		/* single clicks from the AES (double clicks are counted below):
+		 * asked for double clicks it waits after every press, and a click
+		 * on another tab within that time came back as the second click
+		 * of the first one - the new tab's click was lost */
 		short ev = evnt_multi(MU_MESAG | MU_KEYBD | MU_TIMER | MU_BUTTON,
-		                      2, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		                      1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 		                      msg, rxs_pending(rx_port) ? 0L : quiet >= 50 && !rx_nwait ? 100L : 20L,
 		                      &mx, &my, &mb, &ks, &key, &nc);
 		if (ev & (MU_MESAG | MU_KEYBD | MU_BUTTON)) quiet = 0;
@@ -3985,12 +4847,70 @@ int main(int argc, char **argv)
 		rxs_idle(rx_port);
 		if (rx_quit) quit();
 		if (ev & MU_KEYBD) {
+			/* every key typed so far, then one wait for the echo: a fast
+			 * typist's keys went one per pass, each waiting on its echo */
+			int nk = 0;
 			do_key(key, ks);
+			while (++nk < 32) {
+				short m2[8], x2, y2, b2, k2, key2, c2;
+				short e2 = evnt_multi(MU_KEYBD | MU_TIMER, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+				                      m2, 0L, &x2, &y2, &b2, &k2, &key2, &c2);
+				if (!(e2 & MU_KEYBD)) break;
+				do_key(key2, k2);
+			}
 			wait_echo(cur_sess(top_win()));
 		}
-		if (ev & MU_BUTTON) do_button(mx, my, nc, ks);
-		if (poll_all()) quiet = 0;
-		else if (quiet < 50) quiet++;
+		{
+			/* The clicks: those pressed while we were busy (a redraw takes
+			 * longer than a click on a plain ST, and the AES keeps none made
+			 * while we aren't waiting), in order, then the one held now.
+			 * The last press seen busy, if the button hasn't been seen up
+			 * since, is the one held now: not counted twice. */
+			short qx[PEND_MAX + 1], qy[PEND_MAX + 1];
+			int q = 0, k;
+			if ((ev & MU_BUTTON) && pend_n && !seen_up) pend_n--;
+			for (k = 0; k < pend_n; k++) { qx[q] = pend_x[k]; qy[q] = pend_y[k]; q++; }
+			pend_n = 0;
+			if (ev & MU_BUTTON) { qx[q] = mx; qy[q] = my; q++; }
+			seen_up = !(mb & 1);
+			for (k = 0; k < q; k++) {
+				/* a double click: a second press soon after, near the first */
+				static long last_t = -1000;
+				static short last_x, last_y, n;
+				long t = hz200();
+				short bx, by, bb, bk;
+				int j;
+				if (t - last_t < dclick_ticks && qx[k] - last_x < 4 && last_x - qx[k] < 4 &&
+				    qy[k] - last_y < 4 && last_y - qy[k] < 4) n++;
+				else n = 1;
+				last_t = t; last_x = qx[k]; last_y = qy[k];
+				do_button(qx[k], qy[k], n, ks);
+				/* the button up before the next (the press isn't seen again) */
+				for (j = 0; j < 200; j++) {
+					graf_mkstate(&bx, &by, &bb, &bk);
+					if (!(bb & 1)) { seen_up = 1; break; }
+					if (k < q - 1) break;         /* a queued one: already let go */
+					evnt_timer(10);
+				}
+			}
+		}
+		{
+			/* the right button: the events above wait for the left one only,
+			 * so its state is watched here (it comes with every event) */
+			static int right_was;
+			int right = (mb & 2) != 0;
+			if (right && !right_was) right_click(mx, my);
+			right_was = right;
+		}
+		{
+			long t0 = hz200(), t;
+			int busy = poll_all();
+			t = hz200() - t0;
+			st_pass_sum += t; st_pass_n++;
+			if (t > st_pass_max) st_pass_max = t;
+			if (busy) quiet = 0;
+			else if (quiet < 50) quiet++;
+		}
 		if (direct_colour && pal_applied) meagre_palette(0);   /* pens back for others */
 		/* the MeagRE colours follow the active window: the AES 4.0 messages
 		 * WM_UNTOPPED / WM_ONTOP do it at once (see do_message); this also

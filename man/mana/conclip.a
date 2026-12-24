@@ -5,8 +5,8 @@ ConClip \- (nothing to do on MiNT)
 .B ConClip
 (no arguments)
 .SH DESCRIPTION
-Accepted so that MeagRE start\-up scripts run; MSTerm already copies and pastes through the GEM clipboard.
+Accepted so that MeagRE start\-up scripts run; MShell already copies and pastes through the GEM clipboard.
 .PP
 ConClip is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBConClip ?\fR shows the template and asks for the arguments.
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

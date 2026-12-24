@@ -8,9 +8,9 @@ ash \- the MeagREDOS shell
 \fBASH.TTP\fR is the MeagREDOS shell: MeagREDOS command names, templates,
 paths, patterns, variables and scripts.  It is a program of its own,
 next to MSH.TTP (the bash-like shell), and shares its line editor,
-history, job control and program launching.  Choose it in MSTerm's
+history, job control and program launching.  Choose it in MShell's
 \fBFile \(-> Environment...\fR dialog (Shell: ASH), or set
-\fBPERSONALITY=meagre\fR in MSTERM.INF.
+\fBPERSONALITY=meagre\fR in MSHELL.INF.
 .PP
 All MeagREDOS commands are built into ash (they are "resident"), so
 they need no files of their own.  \fBHelp\fR lists them, and each has a
@@ -22,7 +22,7 @@ The Unix commands of MSHELL (ls, grep, vi, top ...) are kept apart so
 that ash stays MeagREDOS: their folder is the device \fBUNIX:\fR
 (SYS:BIN) and is not on ash's path, so \fBls\fR is an unknown command
 and \fBUNIX:ls\fR runs it.  \fBPath UNIX: ADD\fR puts them all on the
-path for this shell; MSTerm's \fBUnix commands in ASH\fR setting (or
+path for this shell; MShell's \fBUnix commands in ASH\fR setting (or
 \fBASH_UNIX=1\fR) keeps them there from the start.  \fBTar\fR,
 \fBZip\fR, \fBUnZip\fR, \fBGZip\fR and \fBGUnZip\fR are MeagREDOS
 commands with templates that run the Unix archivers for you, and
@@ -150,6 +150,18 @@ EndIf
 .fi
 .SH FILES
 .TP
+.B SYS:C/
+the file and disk commands (List, Dir, Copy, Delete, Rename, Move, Type,
+Search, Sort, Join, Protect, FileNote, SetDate, MakeDir, MakeLink,
+FileSize, CountLines, Tee, MD5Sum, Date, Avail, Info, CPU, Format,
+Install, Relabel, DiskChange, SetClock, Reboot, Clip and the Request
+commands): programs of their own, as on the Amiga, so the shell itself
+stays small.  ASH runs them for those names; \fBWhich\fR shows where
+one is.  \fBResident\fR \fIname\fR copies one to the RAM disk
+(RAM:RESIDENT), where every ASH finds it first, so it loads from
+memory; a few such lines in Shell-Startup keep the commands you use
+most there.
+.TP
 .B SYS:S/Shell-Startup
 run by every new shell (on TOS drives: S\eSHELL-ST)
 .TP
@@ -174,4 +186,4 @@ are not provided.  The MeagREDOS names win over Unix tools of the same
 name (Sort, Type, Date, Echo, Cut ...); give a path to reach the Unix
 ones.
 .SH SEE ALSO
-\fBtutorial\fR(1), \fBramfs\fR(1), \fBmsh\fR(1), \fBvsh\fR(1), \fBcpm\fR(1), \fBmsterm\fR(1), \fBman a\fR \fIcommand\fR
+\fBtutorial\fR(1), \fBramfs\fR(1), \fBmsh\fR(1), \fBvsh\fR(1), \fBcpm\fR(1), \fBmshell\fR(1), \fBman a\fR \fIcommand\fR
