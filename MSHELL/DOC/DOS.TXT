@@ -64,7 +64,7 @@ Batch files
 Starting DOS
 ------------
 
-  The shells run in MSTerm, the MShell terminal (MSHELL.PRG), in windows and
+  The shells run in MShell, the MShell terminal (MSHELL.PRG), in windows and
   tabs. File > Environment... (Alt-E) chooses the shell a new tab runs: MSH,
   ASH, VSH, CP/M, DOS or a program of your own, and its settings: PATH,
   HOME, the start folder and any other variables. View > Custom colours...
@@ -132,9 +132,9 @@ Description
   (.BAT). It works on Atari files and runs Atari programs; it does not run
   PC programs (.COM and .EXE). It is a program of its own next to MSH.TTP,
   ASH.TTP, VSH.TTP and CPM.TTP and shares their line editor (arrows,
-  history, Tab), job control and program launching. Choose it in MSTerm's
+  history, Tab), job control and program launching. Choose it in MShell's
   File > Environment... dialog (Shell: DOS), or set PERSONALITY=dos in
-  MSTERM.INF; its tabs are light grey on black.
+  MSHELL.INF; its tabs are light grey on black.
 
   Case doesn't matter. HELP lists the commands and HELP command describes
   one; TUTORIAL is a safe guided tour.
@@ -173,12 +173,19 @@ Programs and redirection
   each folder of PATH, as .BAT, .PRG, .TTP, .TOS, .APP, .GTP or as given. >
   and >> send output to a file, < reads one, | pipes (through a temporary
   file, as DOS does); NUL, CON and PRN work as names. MSHELL's Unix commands
-  are found only with MSTerm's Unix commands in ... setting (ASH_UNIX=1).
+  are found only with MShell's Unix commands in ... setting (ASH_UNIX=1).
 
 Files
 -----
 
   DOS.TTP the shell, next to MSHELL.PRG
+
+  DOS\    DIR, COPY, XCOPY, DEL (ERASE), DELTREE, REN (RENAME), MOVE, TYPE,
+          MORE, FIND, SORT, TREE, ATTRIB, VOL, MEM and HELP: programs of
+          their own next to DOS.TTP, as DOS kept its utilities in C:\DOS, so
+          the shell itself stays small. COMMAND.COM's own commands (CD, MD,
+          RD, SET, PATH, PROMPT, ECHO, the batch file commands ...) are
+          built in.
 
   AUTOEXEC.BAT
           next to it: run at start
@@ -234,7 +241,7 @@ CLS
 
   CLS
 
-  Clears the screen (and MSTerm's scroll-back).
+  Clears the screen (and MShell's scroll-back).
 
 ----------------------------------------------------------------------------
 COPY

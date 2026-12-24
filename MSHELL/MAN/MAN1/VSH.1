@@ -10,8 +10,8 @@ MagiC, after the one of VMS: DCL verbs and qualifiers, VMS file
 specifications, logical names, symbols, lexical functions and command
 procedures.  It is a program of its own next to MSH.TTP and ASH.TTP and
 shares their line editor (arrows, history, Tab), job control and program
-launching.  Choose it in MSTerm's \fBFile > Environment...\fR dialog
-(Shell: VSH), or set \fBPERSONALITY=vms\fR in MSTERM.INF; its tabs are
+launching.  Choose it in MShell's \fBFile > Environment...\fR dialog
+(Shell: VSH), or set \fBPERSONALITY=vms\fR in MSHELL.INF; its tabs are
 green on black.
 .PP
 \fBTUTORIAL\fR is a safe step-by-step tour (\fBtutorial\fR(1)), and
@@ -27,6 +27,9 @@ with its qualifiers.  \fBHELP LEXICALS\fR, \fBSYMBOLS\fR, \fBLOGICALS\fR,
 \fBTYPE\fR (/PAGE), \fBCOPY\fR, \fBAPPEND\fR, \fBRENAME\fR, \fBDELETE\fR
 (a version is required: \fBDELETE X.TXT;*\fR), \fBPURGE\fR, \fBCREATE\fR,
 \fBCREATE/DIRECTORY\fR, \fBSEARCH\fR, \fBDIFFERENCES\fR, \fBEDIT\fR.
+DIRECTORY, TYPE, COPY, APPEND, RENAME, SEARCH, DIFFERENCES and HELP are
+programs of their own in MSHELL\eSYSEXE (VMS's SYS$SYSTEM), so the
+shell itself stays small; VSH passes them its logical names.
 .TP
 .B Settings and information
 \fBSET DEFAULT\fR, \fBSET PROMPT\fR, \fBSET [NO]VERIFY\fR, \fBSET [NO]ON\fR, \fBSET TERMINAL/[NO]INVERSE\fR,
@@ -87,7 +90,7 @@ drive), \fBUNIX\fR (the Unix commands, SYS$SYSTEM:[BIN]),
 .PP
 The Unix commands are not DCL commands: run them as foreign commands,
 with \fBMCR\fR or \fBRUN\fR, or \fBDEFINE DCL$PATH UNIX:\fR, and every
-command that is not a DCL verb is looked for there.  MSTerm's \fBUnix
+command that is not a DCL verb is looked for there.  MShell's \fBUnix
 commands in ASH, VSH, CP/M, DOS\fR setting defines DCL$PATH so from the start.
 .SH START-UP
 An interactive VSH runs \fBSYS$SYSTEM:SYLOGIN.COM\fR and then
@@ -95,4 +98,4 @@ An interactive VSH runs \fBSYS$SYSTEM:SYLOGIN.COM\fR and then
 \fBVSH.HIS\fR in HOME (else in the MSHELL folder).  \fBLOGOUT\fR (or ^D)
 ends the session.
 .SH SEE ALSO
-\fBmsterm\fR(1), \fBmsh\fR(1), \fBash\fR(1), \fBcpm\fR(1), \fBtutorial\fR(1)
+\fBmshell\fR(1), \fBmsh\fR(1), \fBash\fR(1), \fBcpm\fR(1), \fBtutorial\fR(1)

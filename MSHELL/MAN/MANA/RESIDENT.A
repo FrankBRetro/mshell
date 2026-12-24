@@ -5,15 +5,17 @@ Resident \- list or add resident commands
 .B Resident
 NAME,FILE,REMOVE/S,ADD/S,REPLACE/S,PURE=FORCE/S,SYSTEM/S
 .SH DESCRIPTION
-Without arguments, lists the resident (built\-in) commands. NAME FILE ADD makes NAME run FILE without a path search; REMOVE takes it away again.
+Without arguments, lists the resident commands: the ones copied to RAM:RESIDENT, and the programs named for this shell. NAME alone, for a command kept in SYS:C (List, Copy, Delete ...), copies its program to the RAM disk (RAM:RESIDENT), where every ASH finds it first, so it loads from memory; the copy is made only once, so a line in S:Shell\-Startup is enough (REPLACE copies it again). For any other program, NAME FILE makes NAME run FILE without a path search. REMOVE takes a resident command away again.
 .PP
 Resident is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBResident ?\fR shows the template and asks for the arguments.
 .SH ON MiNT
-All MeagREDOS commands are built into msh, so they are always "resident".
+TOS can't share one loaded copy of a program between shells as the Amiga does with PURE commands (a program is fixed up for where it is loaded and writes to its own data), so RESIDENT keeps a copy of the file in memory on the RAM disk instead. Without a RAM disk (MagiC), it only remembers where the command is.
 .SH EXAMPLE
 .nf
 Resident
-Resident gcc C:GNU/BIN/GCC.TTP ADD
+Resident List
+Resident Copy REMOVE
+Resident gcc C:GNU/BIN/GCC.TTP
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

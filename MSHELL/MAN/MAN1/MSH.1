@@ -7,11 +7,11 @@ msh \- a small bash-like shell for MiNT and MultiTOS
 .SH DESCRIPTION
 .B msh
 reads command lines, either typed at the prompt or from a script, and
-runs them.  It is normally started by \fBMSTerm\fR, but runs in any
+runs them.  It is normally started by \fBMShell\fR, but runs in any
 MiNT terminal.
 .PP
 MSHELL has a second shell, \fBASH.TTP\fR, with MeagREDOS commands,
-paths, patterns and scripts; MSTerm runs either, chosen in its
+paths, patterns and scripts; MShell runs either, chosen in its
 Environment dialog.  See
 \fBash\fR(1).
 .SH COMMAND LINE EDITING
@@ -181,6 +181,15 @@ does not exist gives \fBNo such file or directory\fR (127); a directory
 or a file that cannot be run gives \fBIs a directory\fR or
 \fBPermission denied\fR (126).  Messages always appear in the console
 window.
+.PP
+A file that is not a program is run as a script: by \fBmsh\fR itself
+when its first line is \fB#!/bin/msh\fR (or names \fBsh\fR or
+\fBbash\fR), or when it has no \fB#!\fR line at all, as sh does; by the
+program named on a \fB#!\fR\fIprogram\fR [\fIarg\fR] line otherwise.
+.PP
+With a U: drive (MiNT, MagiC), \fB/c/apps\fR is \fBU:\\c\\apps\fR, and
+\fBcd\fR there leaves programs on U:, as MiNTLib's own programs expect:
+they read \fB/c\fR as \fBU:\\c\fR from there.
 .SH BUILTINS
 .TP 18
 .BR cd " [\fIdir\fR|\-]"
@@ -229,7 +238,7 @@ send a signal (default TERM); \fBkill \-l\fR lists signal names
 wait for background jobs
 .TP
 .BR clear " [\-x]"
-clear the window and MSTerm's scroll-back (\fB\-x\fR keeps the scroll-back)
+clear the window and MShell's scroll-back (\fB\-x\fR keeps the scroll-back)
 .TP
 .BI open " prog args"
 let the AES start a program on its own (see GEM PROGRAMS)
@@ -258,14 +267,14 @@ the prompt.  \fB\\w\fR is the directory (with \fB~\fR for \fB$HOME\fR),
 Default: \fBmsh:\\w\\$\fR.
 .TP
 .B PATH HOME
-as described above; set them in MSTerm with \fBFile > Environment\fR.
+as described above; set them in MShell with \fBFile > Environment\fR.
 .TP
 .B MSTERM
-set by MSTerm; \fBmsh\fR then shows the current directory, or the
+set by MShell; \fBmsh\fR then shows the current directory, or the
 running command, as the tab and window title.
 .SH LIMITATIONS
 There are no control structures (\fBif\fR, \fBfor\fR, \fBwhile\fR) or
-functions.  Job control needs a terminal: in MSTerm's safe (pipe) mode there is
+functions.  Job control needs a terminal: in MShell's safe (pipe) mode there is
 no ^Z, and ^C goes to everything the shell is running.  Line editing,
 history and completion work in both modes.
 .SH SEE ALSO
@@ -273,6 +282,6 @@ history and completion work in both modes.
 .BR ash (1),
 .BR vsh (1),
 .BR cpm (1),
-.BR msterm (1),
+.BR mshell (1),
 .BR man (1),
 .BR less (1)

@@ -7,7 +7,7 @@ TITLE/A,BODY/A,GADGETS/M,PUBSCREEN/K
 .SH DESCRIPTION
 Shows a GEM alert with BODY and up to three buttons (GADGETS, also given as "Yes|No") and prints the choice: 1 for the leftmost button, 2 for the next, and 0 for the rightmost.
 .PP
-RequestChoice is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBRequestChoice ?\fR shows the template and asks for the arguments.
+RequestChoice is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/REQUESTC.TTP), as on the Amiga; RESIDENT RequestChoice keeps it on the RAM disk. Like any MeagREDOS command, \fBRequestChoice ?\fR shows the template and asks for the arguments.
 .SH ON MiNT
 GEM alerts hold five lines of about 30 characters and buttons of 10.
 .SH EXAMPLE
@@ -16,4 +16,4 @@ RequestChoice "Backup" "Copy everything now?" Yes No
 Set r `RequestChoice "Q" "Go on?" "Yes|No"`
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

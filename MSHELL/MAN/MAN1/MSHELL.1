@@ -1,11 +1,11 @@
-.TH MSTERM 1 "October 2026" "MSH tools" "User Commands"
+.TH MSHELL 1 "October 2026" "MSH tools" "User Commands"
 .SH NAME
-msterm \- MultiShell (MSHELL.PRG, formerly MSTERM.PRG): GEM console windows with tabs for MultiTOS / MiNT
+mshell \- MultiShell (MSHELL.PRG, formerly MSTERM.PRG): GEM console windows with tabs for MultiTOS / MiNT
 .SH SYNOPSIS
 .B MSHELL.PRG
 [\fB\-f s\fR|\fB8\fR|\fB6\fR] [\fB\-s\fR \fIlines\fR] [\fB\-e\fR \fIprogram\fR [\fIargs\fR...]]
 .SH DESCRIPTION
-.B MSTerm
+.B MShell
 opens GEM windows that behave as VT52 terminals (the TOS console
 standard) and runs the shell \fBMSH.TTP\fR in them.  Each window can
 hold several \fItabs\fR, and every tab runs its own shell with its own
@@ -13,9 +13,9 @@ scroll-back, so you can have up to 8 windows of 8 tabs each, memory
 permitting.  Windows can be moved, resized and fulled; the text area
 always fits whole characters and programs are told the new size.
 .PP
-Each shell runs on a MiNT pseudo-terminal pipe (\fBU:\\PIPE\\MSTERM.\fIn\fR),
+Each shell runs on a MiNT pseudo-terminal pipe (\fBU:\\PIPE\\MSHELL.\fIn\fR),
 so the kernel handles ^C, ^Z, line editing and window size.  If no
-pseudo-terminal can be made, MSTerm falls back to plain pipes and edits
+pseudo-terminal can be made, MShell falls back to plain pipes and edits
 lines itself.
 .SH FONTS
 Besides the system fonts and the built-in 6x8 font, \fBView > GDOS
@@ -47,15 +47,15 @@ In the Environment dialog the \fBShell\fR buttons show the shell of the
 current tab and choose the one new windows and tabs run; clicking one
 shows that shell's settings (its PATH, start folder, font and so on).
 OK with another shell chosen switches the current tab to it at once.  OK keeps
-the changes of every shell, Save writes them to MSTERM.INF, where the
+the changes of every shell, Save writes them to MSHELL.INF, where the
 plain keys are MSH's and \fBASH.\fR, \fBVSH.\fR, \fBCPM.\fR, \fBDOS.\fR and \fBOWN.\fR keys
-(ASH.FONT=2, VSH.PATH=...) the other shells'.  An older MSTERM.INF with
+(ASH.FONT=2, VSH.PATH=...) the other shells'.  An older MSHELL.INF with
 one set of settings gives them to every shell.
 .SH SAFE MODE
-Hold \fBShift\fR while MSTerm starts, start it with \fB\-p\fR, or put
-\fBPTY=0\fR in \fBMSTERM.INF\fR, to use plain pipes instead of
+Hold \fBShift\fR while MShell starts, start it with \fB\-p\fR, or put
+\fBPTY=0\fR in \fBMSHELL.INF\fR, to use plain pipes instead of
 pseudo-terminals.  The shell then has no job control, but line editing,
-history and Tab completion still work: MSTerm forwards keys to the
+history and Tab completion still work: MShell forwards keys to the
 shell at its prompt and edits lines itself while a program runs.  This
 avoids any problem with the pseudo-terminal support of an older MiNT.  \fBDesk > About\fR shows which mode is in use.
 .SH TABS
@@ -67,7 +67,7 @@ is running (programs may set it with \fBESC ] 0 ;\fItext\fB BEL\fR).
 .PP
 When a tab's program ends, press a key to close the tab or \fBAlt\-R\fR to
 start a new shell in it.  Closing the last tab closes the window, and
-closing the last window quits MSTerm.
+closing the last window quits MShell.
 .PP
 A shell can ask for a new window or a new tab: the MeagREDOS commands
 \fBNewShell\fR and \fBNewCLI\fR open a window, as on the Amiga
@@ -95,8 +95,42 @@ type the clipboard's text into the shell
 select the whole scroll-back
 .PP
 The clipboard folder is the one the AES knows (normally
-\fBC:\\CLIPBRD\fR); MSTerm creates it if none is set, so text can be
+\fBC:\\CLIPBRD\fR); MShell creates it if none is set, so text can be
 exchanged with any GEM program that uses the clipboard.
+.SH JOBS
+Right-click on an MSH tab (or in its text) for its job manager: the
+shell's background and stopped jobs, and for the one you pick
+\fBBring to the foreground\fR (fg), \fBContinue in the background\fR
+(bg, for a stopped job) or \fBKill\fR.  MShell types the command into
+the shell, so it works only at the prompt (the jobs are greyed while a
+command runs).  MSH tells MShell its jobs at each prompt; under MagiC
+there is no job control, and no menu.
+.SH DRAG AND DROP
+Drag files or folders from the desktop (or Thing, Jinnee, a file
+manager) onto a window, and their paths are typed into the shell at the
+cursor, each followed by a space, in the form that shell uses:
+.TP 6
+.B MSH
+\fB/c/folder/file.txt\fR, folders ending in \fB/\fR (lower case on TOS
+file systems; quoted with ' ' when a name needs it)
+.TP
+.B ASH
+\fBDH0:Folder/File.txt\fR (A: and B: are \fBDF0:\fR and \fBDF1:\fR;
+quoted with " " when a name has spaces)
+.TP
+.B VSH
+\fBC:[FOLDER]FILE.TXT\fR, folders \fBC:[FOLDER.SUB]\fR
+.TP
+.B DOS
+\fBC:\\FOLDER\\FILE.TXT\fR
+.TP
+.B CPM
+the TOS path, for \fBMOUNT\fR (CP/M has no folders)
+.PP
+Drop on a tab in the tab bar to type into that tab (it comes to the
+front); anywhere else goes to the window's current tab.  MShell takes
+the MultiTOS and MagiC drag and drop protocol (AP_DRAGDROP, the ARGS
+type) and, from an AV server named in \fBAVSERVER\fR, VA_DRAGACCWIND.
 .SH SCROLL-BACK
 Lines that scroll off the top are kept (500 per tab by default).  Use
 the window slider and arrows, or \fBShift+Up\fR / \fBShift+Down\fR to page,
@@ -119,18 +153,20 @@ the window close box closes all its tabs
 move the current tab into a window of its own; the shell goes on
 running, with its scrollback.  A tab can also be dragged out of the tab
 bar with the mouse: dropped on the desktop (or another program's window)
-it gets a new window there, dropped on another MSTerm window it joins
-that window's tabs.  A window left with no tabs closes.
+it gets a new window there, dropped on another MShell window it joins
+that window's tabs.  Dropped on its own tab bar, it moves there: drag a
+tab left or right to put the tabs in another order.  A window left with
+no tabs closes.
 .TP
 .B File > Open session...  Alt-O
 open a saved session: its windows, where they were and as big as they
 were, each with its tabs, their shells, own-colours setting and the
-folder each shell was in (the shells tell MSTerm their folder at every
+folder each shell was in (the shells tell MShell their folder at every
 prompt).  The windows open as well as those already there.
 .TP
 .B File > Save session...  Alt-S
 save the open windows and tabs as a session file (*.MSS; any name).
-\fBDEFAULT.MSS\fR next to MSHELL.PRG is opened when MSTerm starts,
+\fBDEFAULT.MSS\fR next to MSHELL.PRG is opened when MShell starts,
 instead of one new window; save a session under that name to start
 with it.  Sessions are plain text:
 \fBWINDOW\fR \fIx y w h current-tab\fR, then one
@@ -154,9 +190,9 @@ colours on and off.
 \fBUnix commands in ASH, VSH, CP/M, DOS\fR keeps the Unix commands (ls, grep,
 top ...) on ASH's, CPM's and DOS's path and on VSH's \fBDCL$PATH\fR; it is off by
 default, and ASH and VSH then run them only as \fBUNIX:ls\fR and so on
-(\fBASHUNIX=\fR in MSTERM.INF).
+(\fBASHUNIX=\fR in MSHELL.INF).
 \fBOK\fR uses the settings, \fBSave\fR also writes them to
-\fBMSTERM.INF\fR.  New shells get the new settings.  When the
+\fBMSHELL.INF\fR.  New shells get the new settings.  When the
 environment of the shell in the current tab changed, that shell is
 restarted at once with it; a new font takes effect at once without one.
 .TP
@@ -184,9 +220,9 @@ gives the MeagREShell's 8x8 characters and 80 columns on a 640-pixel
 screen.  The MeagRE's 640x256 pixels are about twice as tall as wide, as
 in ST medium resolution; on screens with square pixels (ST high, TT,
 graphics cards) each row is drawn twice so the text has the MeagRE's
-proportions (\fBMEAGREFONTDOUBLE=0\fR or \fB1\fR in MSTERM.INF overrides
+proportions (\fBMEAGREFONTDOUBLE=0\fR or \fB1\fR in MSHELL.INF overrides
 this).  The font is not supplied - copy it from your MeagRE.  With the
-ASH shell chosen, MSTerm starts in this font.
+ASH shell chosen, MShell starts in this font.
 .TP
 .B View > Inverse colours  Alt-I
 white text on black, for the tab in front only (new tabs start as their
@@ -202,7 +238,7 @@ with an orange cursor, VSH with green on black, CPM with amber on black, DOS
 with light grey on black, MSH without them.  Each tab has its own copy of
 the colours, taken from its shell's when it opens, so two tabs of one shell
 can have different ones.
-The screen has one palette, so MSTerm puts a shell's colours into it
+The screen has one palette, so MShell puts a shell's colours into it
 only while a window using them is the active (topped) one, and draws
 only that window with them; other windows and programs keep their
 colours.  With 16 or more colours, pens 12 to 15 are used; on a
@@ -238,43 +274,58 @@ plain pipes instead of pseudo-terminals (see SAFE MODE)
 run \fIprogram\fR instead of the shell
 .SH LANGUAGES
 The menus, dialogs and messages come from a resource file next to
-\fBMSHELL.PRG\fR: \fBMSTERM.RSC\fR (English) or \fBMSTERMDE.RSC\fR,
-\fBMSTERMFR.RSC\fR, \fBMSTERMIT.RSC\fR or \fBMSTERMES.RSC\fR.  MSTerm
+\fBMSHELL.PRG\fR: \fBMSHELL.RSC\fR (English) or \fBMSHELLDE.RSC\fR,
+\fBMSHELLFR.RSC\fR, \fBMSHELLIT.RSC\fR or \fBMSHELLES.RSC\fR.  MShell
 picks the one for the language in the \fB_AKP\fR cookie, or the one
 named by \fBLANG=de\fR (\fBfr\fR, \fBit\fR, \fBes\fR, \fBen\fR) in
-\fBMSTERM.INF\fR, and falls back to English.  On TOS 4 and MagiC the
-dialogs have the 3D look.  MSTerm needs a screen at least 640 pixels
-wide (ST medium or better).
+\fBMSHELL.INF\fR, and falls back to English.  On TOS 4 and MagiC the
+dialogs have the 3D look.
+.PP
+MShell also runs in ST low resolution (320 pixels: 40 columns of the
+system font).  There the dialogs are laid out for 40 columns, a window
+holds up to 5 tabs, the shells start in the 6x8 font (53 columns), and
+the Environment dialog shows 26 characters of each setting: an AES with
+scrolling text fields (MagiC, XaAES, N.AES) scrolls through the rest,
+on others keep longer settings in \fBMSHELL.INF\fR.
 .SH STREX
-While STREX's \fBREXXD\fR runs, MSTerm has an ARexx-style port,
+While STREX's \fBREXXD\fR runs, MShell has an ARexx-style port,
 \fBMSHELL.1\fR: scripts can open windows and tabs with any shell in any
 folder (\fBNEWWINDOW\fR, \fBNEWTAB\fR), type into them (\fBSEND\fR,
 \fBSENDKEY\fR), run a command and wait for its exit status (\fBRUN\fR),
 wait for text (\fBWAITFOR\fR), read the screen (\fBGETTEXT\fR) and open
 or save sessions.  Every shell runs scripts with \fBRX\fR.  DOC\eSTREX.TXT
 lists the commands; STREX\eWORKSPC.REX and STREX\eRUNTEST.REX are examples,
-STREX\eTERMTEST.REX tests MSTerm itself, and STREX\eRUNALL.REX starts
-MSTerm and runs every test.
+STREX\eTERMTEST.REX tests MShell itself, STREX\eJOBTEST.REX MSH's job
+control, STREX\eSTRESS.REX how quick it stays with busy tabs (STREX\eSTRESALL.REX
+runs it with 2 and 4, or 8 too with FULL, the boost off and on), and
+STREX\eRUNALL.REX starts
+MShell and runs every test.
 \fBSTREX=OFF\fR in the environment turns the port off.
 .SH FILES
 .TP
-.B MSTERM.INF
+.B MSHELL.INF
 settings, kept next to \fBMSHELL.PRG\fR: PATH, HOME, MANPATH, PAGER,
-SHELLPRG, STARTDIR, EXTRA, FONT, GDOSFONT, GDOSPT, SCROLLBACK, INVERSE
-and PTY, one
+SHELLPRG, STARTDIR, EXTRA, FONT, GDOSFONT, GDOSPT, SCROLLBACK, INVERSE,
+PTY and BOOST, one
 \fIKEY\fB=\fIvalue\fR per line.  Saved from the Environment dialog.
+\fBBOOST=\fIn\fR (0 to 10, normally 2): on MiNT, MShell runs that much
+higher in priority than the shells and their programs, so switching
+tabs, typing and drawing stay quick while a job keeps the processor
+busy; 0 turns it off.  \fBView > Boost MultiShell\fR turns it on and
+off while MShell runs (and STREX's \fBBOOST\fR sets it).  (Not under
+MagiC.)
 .TP
 .B MSH.TTP
 the shell, looked for next to \fBMSHELL.PRG\fR unless \fBShell\fR is
 set in the Environment dialog or \fB$MSHELL\fR names another.
 .SH DEFAULT SETTINGS
-Without an \fBMSTERM.INF\fR, MSTerm assumes the installation in
+Without an \fBMSHELL.INF\fR, MShell assumes the installation in
 \fBC:\\APPS\\MSHELL\fR: the shell's \fBPATH\fR is \fBC:\\APPS\\MSHELL\\BIN\fR and
 \fBMANPATH\fR is \fBC:\\APPS\\MSHELL\\MAN\fR, and the desktop's own PATH is not
-passed on.  The supplied \fBMSTERM.INF\fR says the same.  Change them in
+passed on.  The supplied \fBMSHELL.INF\fR says the same.  Change them in
 \fBFile > Environment...\fR (and press \fBSave\fR) when installed elsewhere.
 .SH ENVIRONMENT
-MSTerm sets \fBTERM=vt52\fR, \fBCOLUMNS\fR, \fBLINES\fR, \fBMSTERM\fR,
+MShell sets \fBTERM=vt52\fR, \fBCOLUMNS\fR, \fBLINES\fR, \fBMSTERM\fR,
 \fBMSTERM_ID\fR (the session number, shown as the CLI number by the
 MeagREDOS shell) \fBMSH_PERSONALITY\fR (\fBmint\fR,
 \fBmeagre\fR or \fBvms\fR, which shell was chosen) and, when Unix commands in ASH is

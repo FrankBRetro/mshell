@@ -7,10 +7,10 @@ CACHE/S,BURST/S,NOCACHE/S,NOBURST/S,DATACACHE/S,NODATACACHE/S,INSTCACHE/S,NOINST
 .SH DESCRIPTION
 Shows the processor and FPU (from the _CPU and _FPU cookies). The cache switches are accepted but MiNT manages the caches, so they change nothing.
 .PP
-CPU is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBCPU ?\fR shows the template and asks for the arguments.
+CPU is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/CPU.TTP), as on the Amiga; RESIDENT CPU keeps it on the RAM disk. Like any MeagREDOS command, \fBCPU ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 CPU
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

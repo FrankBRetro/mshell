@@ -5,8 +5,8 @@ EndShell \- close this shell
 .B EndShell
 (no arguments)
 .SH DESCRIPTION
-Closes this shell (and its MSTerm tab).
+Closes this shell (and its MShell tab).
 .PP
 EndShell is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBEndShell ?\fR shows the template and asks for the arguments.
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

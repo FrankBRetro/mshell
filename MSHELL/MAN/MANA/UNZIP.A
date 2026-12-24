@@ -17,4 +17,4 @@ UnZip docs.zip TO RAM:docs
 UnZip docs.zip readme.txt PRINT
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

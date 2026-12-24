@@ -7,10 +7,10 @@ FILE/A/M
 .SH DESCRIPTION
 Prints the size of files in bytes.
 .PP
-FileSize is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBFileSize ?\fR shows the template and asks for the arguments.
+FileSize is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/FILESIZE.TTP), as on the Amiga; RESIDENT FileSize keeps it on the RAM disk. Like any MeagREDOS command, \fBFileSize ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 FileSize big.dat
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

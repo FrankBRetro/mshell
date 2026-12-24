@@ -7,7 +7,7 @@ DAY,DATE,TIME,TO=VER/K
 .SH DESCRIPTION
 Shows the date and time, or sets them: give a date (30\-Oct\-26, Today, Yesterday, a weekday) and/or a time (HH:MM or HH:MM:SS). TO writes the date to a file.
 .PP
-Date is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBDate ?\fR shows the template and asks for the arguments.
+Date is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/DATE.TTP), as on the Amiga; RESIDENT Date keeps it on the RAM disk. Like any MeagREDOS command, \fBDate ?\fR shows the template and asks for the arguments.
 .SH ON MiNT
 Setting the clock needs the right privileges under MiNT. SETCLOCK SAVE also stores it in the hardware clock.
 .SH EXAMPLE
@@ -17,4 +17,4 @@ Date 30\-Oct\-26 10:58:00
 Date 11:00
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

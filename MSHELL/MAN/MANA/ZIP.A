@@ -17,4 +17,4 @@ Zip backup.zip WORK:src ALL
 Zip backup.zip old.txt DELETE
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

@@ -73,7 +73,7 @@ The Unix commands
 -----------------
 
   The Unix commands of MSHELL are kept apart, under UNIX:. UNIX:ls runs ls;
-  Path UNIX: ADD puts them all on the path; MSTerm's "Unix commands in ..."
+  Path UNIX: ADD puts them all on the path; MShell's "Unix commands in ..."
   setting does that from the start. Tar, Zip, UnZip, GZip and GUnZip are
   MeagREDOS commands that run them with templates.
 
@@ -81,7 +81,7 @@ The Unix commands
 Starting ASH
 ------------
 
-  The shells run in MSTerm, the MShell terminal (MSHELL.PRG), in windows and
+  The shells run in MShell, the MShell terminal (MSHELL.PRG), in windows and
   tabs. File > Environment... (Alt-E) chooses the shell a new tab runs: MSH,
   ASH, VSH, CP/M, DOS or a program of your own, and its settings: PATH,
   HOME, the start folder and any other variables. View > Custom colours...
@@ -146,9 +146,9 @@ Description
   ASH.TTP is the MeagREDOS shell: MeagREDOS command names, templates, paths,
   patterns, variables and scripts. It is a program of its own, next to
   MSH.TTP (the bash-like shell), and shares its line editor, history, job
-  control and program launching. Choose it in MSTerm's File ->
+  control and program launching. Choose it in MShell's File ->
   Environment... dialog (Shell: ASH), or set PERSONALITY=meagre in
-  MSTERM.INF.
+  MSHELL.INF.
 
   All MeagREDOS commands are built into ash (they are "resident"), so they
   need no files of their own. Help lists them, and each has a manual page in
@@ -158,7 +158,7 @@ Description
   The Unix commands of MSHELL (ls, grep, vi, top ...) are kept apart so that
   ash stays MeagREDOS: their folder is the device UNIX: (SYS:BIN) and is not
   on ash's path, so ls is an unknown command and UNIX:ls runs it. Path UNIX:
-  ADD puts them all on the path for this shell; MSTerm's Unix commands in
+  ADD puts them all on the path for this shell; MShell's Unix commands in
   ASH setting (or ASH_UNIX=1) keeps them there from the start. Tar, Zip,
   UnZip, GZip and GUnZip are MeagREDOS commands with templates that run the
   Unix archivers for you, and Status lists the processes (UNIX:top for a
@@ -289,6 +289,17 @@ Scripts
 
 Files
 -----
+
+  SYS:C/  the file and disk commands (List, Dir, Copy, Delete, Rename, Move,
+          Type, Search, Sort, Join, Protect, FileNote, SetDate, MakeDir,
+          MakeLink, FileSize, CountLines, Tee, MD5Sum, Date, Avail, Info,
+          CPU, Format, Install, Relabel, DiskChange, SetClock, Reboot, Clip
+          and the Request commands): programs of their own, as on the Amiga,
+          so the shell itself stays small. ASH runs them for those names;
+          Which shows where one is. Resident name copies one to the RAM disk
+          (RAM:RESIDENT), where every ASH finds it first, so it loads from
+          memory; a few such lines in Shell-Startup keep the commands you
+          use most there.
 
   SYS:S/Shell-Startup
           run by every new shell (on TOS drives: S\SHELL-ST)
@@ -488,7 +499,7 @@ CLIP                                                     - the GEM clipboard
   prints the clipboard; COUNT prints 1 if there is something in it. Only
   unit 0 exists.
 
-  On MiNT: MSTerm's Copy and Paste use the same clipboard.
+  On MiNT: MShell's Copy and Paste use the same clipboard.
 
   Examples:
     Clip "some text"
@@ -500,7 +511,7 @@ CONCLIP                                            - (nothing to do on MiNT)
 
   Template:  ConClip (no arguments)
 
-  Accepted so that MeagRE start-up scripts run; MSTerm already copies and
+  Accepted so that MeagRE start-up scripts run; MShell already copies and
   pastes through the GEM clipboard.
 
 ----------------------------------------------------------------------------
@@ -671,7 +682,7 @@ ENDCLI                                                    - close this shell
 
   Template:  EndCLI (no arguments)
 
-  Closes this shell (and its MSTerm tab).
+  Closes this shell (and its MShell tab).
 
 ----------------------------------------------------------------------------
 ENDIF                                                      - end an IF block
@@ -685,7 +696,7 @@ ENDSHELL                                                  - close this shell
 
   Template:  EndShell (no arguments)
 
-  Closes this shell (and its MSTerm tab).
+  Closes this shell (and its MShell tab).
 
 ----------------------------------------------------------------------------
 ENDSKIP                                                      - end of a SKIP
@@ -726,6 +737,14 @@ EXECUTE                                                       - run a script
     ; the script S:backup (SYS:S/backup):
     .KEY dir/A,quiet/S
     Copy <dir> TO A:backup ALL <quiet>
+
+----------------------------------------------------------------------------
+EXIT                        - close this shell (as EndCLI; for Unix fingers)
+
+  Template:  Exit (no arguments)
+
+  Closes this shell, as EndCLI does: not an AmigaDOS command, but there for
+  anyone who types exit out of habit.
 
 ----------------------------------------------------------------------------
 FAILAT                                     - return code that stops a script
@@ -875,8 +894,9 @@ HELP                                                     - list the commands
 
   Template:  Help (no arguments)
 
-  Lists the built-in commands. Any command followed by ? shows its template
-  and asks for the arguments.
+  Lists the commands: the ones in the shell and the ones kept as programs in
+  SYS:C. Any command followed by ? shows its template and asks for the
+  arguments.
 
   Examples:
     Help
@@ -1091,7 +1111,7 @@ NEWCLI                                    - open a new shell in a new window
 
   Template:  NewCLI WINDOW,FROM,TAB/S
 
-  Opens a new shell in a new MSTerm window, as on the Amiga. WINDOW places
+  Opens a new shell in a new MShell window, as on the Amiga. WINDOW places
   it: "CON:x/y/width/height/title" gives its position and size in pixels
   (any of them may be left out) and its title. With TAB the new shell opens
   in a new tab of this window instead.
@@ -1106,7 +1126,7 @@ NEWSHELL                                  - open a new shell in a new window
 
   Template:  NewShell WINDOW,FROM,TAB/S
 
-  Opens a new shell in a new MSTerm window, as on the Amiga. WINDOW places
+  Opens a new shell in a new MShell window, as on the Amiga. WINDOW places
   it: "CON:x/y/width/height/title" gives its position and size in pixels
   (any of them may be left out) and its title. With TAB the new shell opens
   in a new tab of this window instead.
@@ -1128,7 +1148,7 @@ PATH                                               - the command search path
 
   On MiNT: The Unix commands (ls, grep, top ...) are not on ASH's path: run
   them as UNIX:ls, or add them all with PATH UNIX: ADD. ASHUNIX=1 in
-  MSTERM.INF (Unix commands in ASH, in MSTerm's Environment dialog) keeps
+  MSHELL.INF (Unix commands in ASH, in MShell's Environment dialog) keeps
   them on the path from the start.
 
   Examples:
@@ -1296,15 +1316,25 @@ RESIDENT                                     - list or add resident commands
   Template:  Resident NAME,FILE,REMOVE/S,ADD/S,REPLACE/S,PURE=FORCE/S,
                       SYSTEM/S
 
-  Without arguments, lists the resident (built-in) commands. NAME FILE ADD
-  makes NAME run FILE without a path search; REMOVE takes it away again.
+  Without arguments, lists the resident commands: the ones copied to
+  RAM:RESIDENT, and the programs named for this shell. NAME alone, for a
+  command kept in SYS:C (List, Copy, Delete ...), copies its program to the
+  RAM disk (RAM:RESIDENT), where every ASH finds it first, so it loads from
+  memory; the copy is made only once, so a line in S:Shell-Startup is enough
+  (REPLACE copies it again). For any other program, NAME FILE makes NAME run
+  FILE without a path search. REMOVE takes a resident command away again.
 
-  On MiNT: All MeagREDOS commands are built into msh, so they are always
-  "resident".
+  On MiNT: TOS can't share one loaded copy of a program between shells as
+  the Amiga does with PURE commands (a program is fixed up for where it is
+  loaded and writes to its own data), so RESIDENT keeps a copy of the file
+  in memory on the RAM disk instead. Without a RAM disk (MagiC), it only
+  remembers where the command is.
 
   Examples:
     Resident
-    Resident gcc C:GNU/BIN/GCC.TTP ADD
+    Resident List
+    Resident Copy REMOVE
+    Resident gcc C:GNU/BIN/GCC.TTP
 
 ----------------------------------------------------------------------------
 RUN                                        - run a command in the background
@@ -1347,10 +1377,10 @@ RX                                              - run a STREX (ARexx) script
   running scripts, as on the Amiga. NAME is the script (.REX is added if
   needed), ARGS the rest of the line, passed to it. The return code is the
   script's. RX must be on the path, or in the folder named by the variable
-  STREX. Scripts can drive MSTerm through its port, MSHELL.1: open tabs and
+  STREX. Scripts can drive MShell through its port, MSHELL.1: open tabs and
   windows, type into them, run commands and read the screen.
 
-  On MiNT: Runs STREX's RX.TTP; MSTerm's STREX commands are listed in
+  On MiNT: Runs STREX's RX.TTP; MShell's STREX commands are listed in
   DOC/STREX.TXT.
 
   Examples:
@@ -1426,11 +1456,11 @@ SETENV                                        - set or list global variables
     SetEnv
 
 ----------------------------------------------------------------------------
-SETFONT                                           - (use MSTerm's View menu)
+SETFONT                                           - (use MShell's View menu)
 
   Template:  SetFont NAME,SIZE/N,SCALE/S,PROP/S,ITALIC/S,BOLD/S,UNDERLINE/S
 
-  Not available: choose the font in MSTerm's View menu.
+  Not available: choose the font in MShell's View menu.
 
 ----------------------------------------------------------------------------
 SETKEYBOARD                                        - (not available on MiNT)
@@ -1679,7 +1709,8 @@ WHICH                                           - where a command comes from
   Template:  Which FILE/A,NORES/S,RES/S,ALL/S
 
   Shows where a command comes from: INTERNAL (part of the shell), RES (a
-  built-in resident command) or the program file. ALL shows every match; RES
+  built-in resident command), the program in SYS:C or RAM:RESIDENT for the
+  commands kept as programs, or the program file. ALL shows every match; RES
   and NORES look only at resident commands or only at files.
 
   Examples:

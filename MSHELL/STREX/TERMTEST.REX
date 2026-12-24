@@ -6,7 +6,8 @@
    each tab keeping its own in several windows), and the errors it
    should give.
 
-     RX TERMTEST              (MultiShell and REXXD must be running)
+     RX TERMTEST              (REXXD must be running; MultiShell is
+                              started if it isn't, and quit again)
      RX TERMTEST SLOW         the same, slowly enough to watch the looks
 
    It works in tabs and a window of its own and closes them at the end,
@@ -28,8 +29,23 @@ end
 call open 'termlog', logdir'TERMTEST.LOG', 'W'
 call writeln 'termlog', 'TERMTEST.LOG' date() time()
 trace off                     /* failed commands are expected here: no trace lines */
+port = 'MSHELL.1'
+call setclip 'MSHELL_TEST_STARTED', ''
 signal on syntax
-address 'MSHELL.1'
+/* MultiShell: started from the folder above this script (MSHELL\STREX\)
+   if it isn't running yet, and quit again at the end */
+if \show('P', port) then do
+  call out 'Starting' logdir'MSHELL.PRG ...'
+  address command 'RUN' logdir'MSHELL.PRG'
+  do 30 while \show('P', port); call delay 50; end
+  if \show('P', port) then do
+    call out 'MultiShell did not open its port' port '(is REXXD running?).'
+    exit 20
+  end
+  call setclip 'MSHELL_TEST_STARTED', 1
+  call delay 50                       /* its first window */
+end
+address value port
 tests = 0; failed = 0; mine = ''; wtabs = ''
 parse upper arg opt .
 pace = 0; if opt = 'SLOW' then pace = 40     /* fiftieths of a second */
@@ -155,7 +171,7 @@ do i = 1 to words(wtabs)
     'FONT' n fn; r = result
     call check rc = 0 & word(r, 1) = fn & datatype(word(r, 2), 'W') & datatype(word(r, 3), 'W'),,
       'FONT' fn 'in tab' n '('shell_of_tab(n)')', r
-    call show n, 'TT_FONT_'fn
+    call show_text n, 'TT_FONT_'fn
     cell.fn = subword(r, 2, 2)
   end
 end
@@ -176,7 +192,7 @@ if words(wtabs) >= 3 then do
   'FONT' a; r = result
   call check word(r, 1) = '6X8', 'a tab keeps its font when others change', r
   'SELECT' c
-  call show c, 'TT_HIDDEN_FONT'
+  call show_text c, 'TT_HIDDEN_FONT'
   'FONT' c; r = result
   call check word(r, 1) = 'SYS8', 'a font set while the tab was behind shows when it comes forward', r
   'FONT' b; r = result
@@ -201,7 +217,7 @@ do while r <> '' & gd < 3
     'FONT' t 'GDOS' fid pt; g = result
     call check rc = 0 & word(g, 1) = 'GDOS' & word(g, 4) = fid,,
       'FONT GDOS' fid '('strip(fname)')' pt'pt', g
-    call show t, 'TT_GDOS_'fid'_'pt
+    call show_text t, 'TT_GDOS_'fid'_'pt
     if datatype(word(g, 3), 'W') then do
       call check word(g, 3) >= last, '  'pt'pt is no smaller than the size before', g
       last = word(g, 3)
@@ -244,7 +260,7 @@ else do
     if ps = 'STANDARD' then
       call check rc = 0 & word(r, 1) = 'ON', 'PRESET STANDARD (the shell''s own) in tab' n, r
     else call check rc = 0 & r = 'ON' pal.ps, 'PRESET' ps 'in tab' n '('shell_of_tab(n)')', r
-    call show n, 'TT_PRESET_'ps
+    call show_text n, 'TT_PRESET_'ps
   end
 
   /* custom colours, in hex, with or without $, any case */
@@ -259,7 +275,7 @@ else do
     'SELECT' n
     'COLOURS' n c1; r = result
     call check rc = 0 & r = 'ON' w1c, 'COLOURS' c1 'in tab' n, r
-    call show n, 'TT_CUSTOM_'k
+    call show_text n, 'TT_CUSTOM_'k
   end
   'COLORS' t '357 BDF 9AC 0F8'; r = result
   call check rc = 0 & r = 'ON 357 BDF 9AC 0F8', 'COLORS (US spelling) as COLOURS', r
@@ -274,7 +290,7 @@ else do
     'COLOURS' a; r = result
     call check r = 'ON' pal.OCEAN, 'a tab keeps its colours when a tab behind it changes', r
     'SELECT' b
-    call show b, 'TT_BEHIND'
+    call show_text b, 'TT_BEHIND'
     'COLOURS' b; r = result
     call check r = 'ON' pal.AMBER, 'colours set while the tab was behind show when it comes forward', r
     'SELECT' a
@@ -286,23 +302,23 @@ else do
 
   /* colours with inverse, and with the fonts */
   'INVERSE' t 'ON'
-  call show t, 'TT_INVERSE_PAPER'
+  call show_text t, 'TT_INVERSE_PAPER'
   'COLOURS' t; r = result
   call check r = 'ON' pal.PAPER, 'INVERSE leaves the colours alone', r
   do f = 1 to 3
     fn = word('6X8 SYS8 SYSTEM', f)
     'FONT' t fn
-    call show t, 'TT_PAPER_'fn
+    call show_text t, 'TT_PAPER_'fn
   end
   'INVERSE' t 'OFF'
 
   /* off and on again: the tab's colours come back */
   'COLOURS' t 'OFF'; r = result
   call check rc = 0 & r = 'OFF', 'COLOURS OFF: the desktop''s colours', r
-  call show t, 'TT_OFF'
+  call show_text t, 'TT_OFF'
   'COLOURS' t 'ON'; r = result
   call check rc = 0 & r = 'ON' pal.PAPER, 'COLOURS ON: the tab''s own colours back', r
-  call show t, 'TT_ON'
+  call show_text t, 'TT_ON'
 
   /* mistakes */
   'COLOURS' t 'GGG 000 000 000'
@@ -338,7 +354,7 @@ if datatype(r, 'W') then do
     parse var looks lp lf ';' looks
     'FONT' n lf
     if havecol then 'PRESET' n lp
-    call show n, 'TT_'translate(sh)'_'lp'_'lf
+    call show_text n, 'TT_'translate(sh)'_'lp'_'lf
     'FONT' n; r = result
     call check word(r, 1) = lf, sh 'in the third window draws in' lf, r
   end
@@ -461,6 +477,7 @@ call check count_tabs(r) = before, 'CLOSE: the tabs are as they were', r
 
 call out ''
 call out version':' tests 'tests,' failed 'failed'
+call quit_mine
 exit (failed > 0) * 10
 
 /* ------------------------------------------------------------------------ */
@@ -482,9 +499,12 @@ look_pause: procedure expose pace
   return 0
 
 /* RUN a line in a tab, to draw text in its look */
-show: procedure expose pace
+show_text: procedure expose pace
   parse arg tab, text
-  'RUN' tab '"echo' text'"'
+  sh = shell_of_tab(tab)
+  if sh = 'VSH' then 'RUN' tab 'WRITE SYS$OUTPUT "'text'"'   /* DCL has no echo */
+  else if sh = 'CPM' then 'RUN' tab text                   /* nor CP/M: it shows "TEXT?" */
+  else 'RUN' tab '"echo' text'"'
   call look_pause
   return rc
 
@@ -573,11 +593,22 @@ has_line: procedure
 give_up:
   parse arg why
   call out 'Stopped:' why
+  call quit_mine
   exit 20
 
 syntax:
   call out 'STREX error' rc 'in line' sigl': is MultiShell running, with REXXD?'
+  call quit_mine
   exit 20
+
+/* MultiShell quits again if this script started it (a clip, not a
+   variable: this can be reached from inside a procedure) */
+quit_mine:
+  if getclip('MSHELL_TEST_STARTED') = 1 then do
+    call setclip 'MSHELL_TEST_STARTED', ''
+    address 'MSHELL.1' 'QUIT'
+  end
+  return
 
 /* say a line, and write it to the log */
 out: procedure

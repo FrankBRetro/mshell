@@ -7,10 +7,10 @@ FILE/M,APPEND/S
 .SH DESCRIPTION
 Copies the standard input to the standard output and to the files given (APPEND adds to them).
 .PP
-Tee is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBTee ?\fR shows the template and asks for the arguments.
+Tee is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/TEE.TTP), as on the Amiga; RESIDENT Tee keeps it on the RAM disk. Like any MeagREDOS command, \fBTee ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 List | Tee RAM:list.txt
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

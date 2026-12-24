@@ -18,4 +18,4 @@
   STREX.TXT     scripting MShell with STREX (the Atari's ARexx)
 
   Read them with less (less DOC/ASH.TXT), TYPE, MORE or any text editor.
-  MSTerm itself, the terminal, is described in man msterm.
+  MShell itself, the terminal, is described in man mshell.

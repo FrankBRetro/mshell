@@ -7,10 +7,10 @@ BODY/A,TITLE/K,TEXT=STRING/K,PUBSCREEN/K
 .SH DESCRIPTION
 Asks for a line of text in a GEM dialog and prints it. TITLE is the title, TEXT the starting text. Return code 5 if cancelled.
 .PP
-RequestString is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBRequestString ?\fR shows the template and asks for the arguments.
+RequestString is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/REQUESTS.TTP), as on the Amiga; RESIDENT RequestString keeps it on the RAM disk. Like any MeagREDOS command, \fBRequestString ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE
 .nf
 Set name `RequestString "Your name?"`
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

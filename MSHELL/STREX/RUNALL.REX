@@ -1,6 +1,7 @@
 /* RUNALL.REX - starts MultiShell (if it isn't running) and runs every
-   test: TERMTEST.REX (MultiShell itself, through its port MSHELL.1), then
-   MSHELL's selftest of every shell and command, in an MSH tab of its own
+   test: TERMTEST.REX (MultiShell itself, through its port MSHELL.1),
+   JOBTEST.REX (MSH's job control, on MiNT), then MSHELL's selftest
+   of every shell and command, in an MSH tab of its own
    so it can be watched.  At the end it says how both went.
 
      RX STREX\RUNALL           (from the MSHELL folder; REXXD must run)
@@ -71,6 +72,13 @@ term = rc
 address value port
 call out ''
 
+/* --- 1b: JOBTEST, MSH's job control --------------------------------- */
+call out '--- JOBTEST: job control in an MSH tab'
+address REXX here'JOBTEST.REX'
+jobs = rc
+address value port
+call out ''
+
 /* --- 2: the selftest of every shell and command ---------------------- */
 call out '--- selftest all: every shell and command (this takes a while)'
 if top <> '' & pos(':', top) > 0 then 'NEWTAB SHELL msh DIR' left(top, length(top) - 1)
@@ -105,11 +113,15 @@ if term = 0 then call out 'TERMTEST: all passed'
 else if term = 10 then call out 'TERMTEST: some FAILED (see above)'
 else if term = 5 then call out 'TERMTEST: not found next to RUNALL.REX'
 else call out 'TERMTEST: could not run (RC' term')'
+if jobs = 0 then call out 'JOBTEST: all passed'
+else if jobs = 5 then call out 'JOBTEST: skipped (no pseudo-terminals here: MagiC)'
+else if jobs = 10 then call out 'JOBTEST: some FAILED (see above)'
+else call out 'JOBTEST: could not run (RC' jobs')'
 if summary = '' then summary = 'no summary (see tab' tab')'
 call out 'selftest:' summary
 if which <> '' then call out '         ' which '(the tab stays open)'
-call out '(logs: RUNALL.LOG, TERMTEST.LOG and SELFTEST.LOG next to MSHELL.PRG)'
-if term = 0 & self = 0 then do
+call out '(logs: RUNALL.LOG, TERMTEST.LOG, JOBTEST.LOG and SELFTEST.LOG next to MSHELL.PRG)'
+if term = 0 & self = 0 & (jobs = 0 | jobs = 5) then do
   call out 'Everything passed.'
   exit 0
 end

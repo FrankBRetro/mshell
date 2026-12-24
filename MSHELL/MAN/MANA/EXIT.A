@@ -1,0 +1,12 @@
+.TH EXIT A "December 2026" "ash 2.1.2" "MeagREDOS commands"
+.SH NAME
+Exit \- close this shell (as EndCLI; for Unix fingers)
+.SH TEMPLATE
+.B Exit
+(no arguments)
+.SH DESCRIPTION
+Closes this shell, as EndCLI does: not an AmigaDOS command, but there for anyone who types exit out of habit.
+.PP
+Exit is part of the shell itself of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBExit ?\fR shows the template and asks for the arguments.
+.SH SEE ALSO
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

@@ -1,6 +1,6 @@
 # MSH.RC - start-up file for msh.  msh runs the first it finds of
 # $HOME\MSH.RC, $HOME/.mshrc and MSH.RC next to MSH.TTP.
-# HOME can be set in MSTerm: File > Environment...
+# HOME can be set in MShell: File > Environment...
 
 alias ll='ls -l'
 alias la='ls -A'

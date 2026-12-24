@@ -66,7 +66,7 @@ SUBMIT files
 Starting CPM
 ------------
 
-  The shells run in MSTerm, the MShell terminal (MSHELL.PRG), in windows and
+  The shells run in MShell, the MShell terminal (MSHELL.PRG), in windows and
   tabs. File > Environment... (Alt-E) chooses the shell a new tab runs: MSH,
   ASH, VSH, CP/M, DOS or a program of your own, and its settings: PATH,
   HOME, the start folder and any other variables. View > Custom colours...
@@ -134,9 +134,9 @@ Description
   3 utilities built in. It works on Atari files and runs Atari programs; it
   does not run CP/M-80 (8080/Z80) programs. It is a program of its own next
   to MSH.TTP, ASH.TTP and VSH.TTP and shares their line editor (arrows,
-  history, Tab), job control and program launching. Choose it in MSTerm's
+  history, Tab), job control and program launching. Choose it in MShell's
   File > Environment... dialog (Shell: CP/M), or set PERSONALITY=cpm in
-  MSTERM.INF; its tabs are amber on black.
+  MSHELL.INF; its tabs are amber on black.
 
   HELP lists the commands, HELP command describes one and HELP DRIVES the
   drives.
@@ -147,7 +147,7 @@ Drives and user areas
   CP/M has no folders. Each drive is a folder on the Atari: by default
   CPM\A, CPM\B ... next to CPM.TTP (A: and B: are made at the first start;
   make CPM\C and so on for more), or any folder given with MOUNT or with
-  CPM_A=folder ... CPM_P in the environment (MSTerm's Environment dialog,
+  CPM_A=folder ... CPM_P in the environment (MShell's Environment dialog,
   Extra). CPM_ROOT moves the folder holding A, B ...
 
   User area 0 is the drive's folder itself; user areas 1 to 15 are its
@@ -170,7 +170,7 @@ Programs
   becomes the file's Atari path; other words go as they are (programs start
   in the current drive and user area's folder, so plain names work).
 
-  The Unix commands (ls, grep ...) are off the path unless MSTerm's Unix
+  The Unix commands (ls, grep ...) are off the path unless MShell's Unix
   commands in ASH, VSH, CP/M, DOS is on (ASH_UNIX=1); MOUNT P:
   C:\APPS\MSHELL\BIN reaches them as P:LS.
 
@@ -179,6 +179,12 @@ Programs
 
 Files
 -----
+
+  CPM\CMD\
+          PIP, STAT, DUMP, SHOW and HELP: programs of their own, as CP/M's
+          transient commands were, so the shell itself stays small (STAT
+          d:=R/O is done by the shell). The CCP's own commands (DIR, ERA,
+          REN, TYPE, USER) are built in.
 
   A:PROFILE.SUB
           run when CPM starts, from A: user 0, as CP/M 3 does (a sample with
@@ -216,7 +222,7 @@ CLS
 
   CLS [KEEP]
 
-  Not CP/M: clears the screen and MSTerm's scroll-back ([KEEP] keeps the
+  Not CP/M: clears the screen and MShell's scroll-back ([KEEP] keeps the
   scroll-back).
 
 ----------------------------------------------------------------------------

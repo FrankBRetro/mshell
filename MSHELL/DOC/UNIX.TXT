@@ -7,7 +7,7 @@
   These commands are programs in the BIN folder of MSHELL
   (C:\APPS\MSHELL\BIN when installed as the README says). MSH runs them by
   name. In ASH they are UNIX:ls and so on (Path UNIX: ADD puts them on the
-  path), in VSH with DEFINE DCL$PATH UNIX:, and in CPM and DOS when MSTerm's
+  path), in VSH with DEFINE DCL$PATH UNIX:, and in CPM and DOS when MShell's
   "Unix commands in ..." setting is on. man <command> shows each page in the
   shell.
 
@@ -27,7 +27,7 @@ CONTENTS
   grep      print lines that match a pattern
   gunzip    compress or expand files
   gzip      compress or expand files
-  inverse   inverse colours in MSTerm
+  inverse   inverse colours in MShell
   less      view text a screen at a time
   ls        list directory contents
   man       display manual pages
@@ -906,7 +906,7 @@ Notes
 inverse
 ============================================================================
 
-  Inverse colours in MSTerm.
+  Inverse colours in MShell.
 
 Synopsis
 --------
@@ -916,13 +916,13 @@ Synopsis
 Description
 -----------
 
-  inverse swaps the text and background colours of the MSTerm tab it runs
+  inverse swaps the text and background colours of the MShell tab it runs
   in, as View > Inverse colours does: white text on black instead of black
   on white, or the same with the tab's own colours. Without an argument it
   switches between the two. The setting is the tab's: other tabs, of this
   shell or any other, keep theirs, and a saved session keeps it.
 
-  It only works in MSTerm, which it tells with the escape ESC ] 777 ;
+  It only works in MShell, which it tells with the escape ESC ] 777 ;
   inverse ; on BEL.
 
 Examples
@@ -1106,7 +1106,7 @@ Environment
   PAGER   program used to show the page; default less. Set it to an empty
           string to print straight to the window.
 
-  Both can be set from the MSTerm File > Environment dialog.
+  Both can be set from the MShell File > Environment dialog.
 
 Supported macros
 ----------------
@@ -1334,7 +1334,7 @@ Synopsis
 --------
 
   selftest [-kv] [-l logfile] [command...]
-  selftest -d | -p
+  selftest -d | -p | -s
 
 Description
 -----------
@@ -1386,6 +1386,12 @@ Options
 
   -p      only time the library calls every command relies on (stat, time,
           mktime, Fxattr ...), to find what is slow on a machine
+
+  -s      only time how long every command takes to start, run and end
+          (three times each, average and best), each given something
+          harmless: a file that isn't there, an option that only prints its
+          usage, or empty input. Nothing is changed or deleted and nothing
+          waits for a key. For finding the commands that are slow to start.
 
   -l logfile
           log to this file instead; -l - for no log
@@ -1515,7 +1521,7 @@ Options
 Examples
 --------
 
-  tail -n 20 MSTERM.LOG
+  tail -n 20 MSHELL.LOG
           the last 20 lines of a log
 
   tail -f SELFTEST.LOG

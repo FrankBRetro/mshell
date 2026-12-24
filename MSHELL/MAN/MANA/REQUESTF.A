@@ -7,7 +7,7 @@ DRAWER,FILE/K,PATTERN/K,TITLE/K,POSITIVE/K,NEGATIVE/K,ACCEPTPATTERN/K,REJECTPATT
 .SH DESCRIPTION
 Shows the GEM file selector and prints the chosen file (in quotes). DRAWER is the starting directory, FILE the starting name, PATTERN the files shown, TITLE the title. DRAWERSONLY prints only the directory. Return code 5 if cancelled.
 .PP
-RequestFile is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBRequestFile ?\fR shows the template and asks for the arguments.
+RequestFile is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/REQUESTF.TTP), as on the Amiga; RESIDENT RequestFile keeps it on the RAM disk. Like any MeagREDOS command, \fBRequestFile ?\fR shows the template and asks for the arguments.
 .SH ON MiNT
 MULTISELECT is not possible with the GEM file selector.
 .SH EXAMPLE
@@ -15,4 +15,4 @@ MULTISELECT is not possible with the GEM file selector.
 RequestFile DRAWER WORK: PATTERN #?.txt TITLE "Pick a file"
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

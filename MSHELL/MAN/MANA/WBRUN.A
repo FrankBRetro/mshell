@@ -15,4 +15,4 @@ The same as msh's open.
 WBRun C:GAMES/TETRIS.PRG
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)

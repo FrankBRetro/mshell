@@ -7,7 +7,7 @@ DRIVE=DEVICE/K/A,NAME/K/A,OFS/S,FFS/S,INTL=INTERNATIONAL/S,NOICONS/S,QUICK/S,HD/
 .SH DESCRIPTION
 Formats a floppy disk in DF0: (A:) or DF1: (B:) as a TOS/MS\-DOS disk: 80 cylinders, 2 sides, 9 sectors (720K), or 18 sectors (1.44M) with HD. NAME becomes the volume label. QUICK only writes a new boot sector, FATs and an empty root directory (no low\-level format). It asks before it starts.
 .PP
-Format is a built-in (resident) command of ash, the MeagREDOS shell (see \fBash\fR(1)). Like any MeagREDOS command, \fBFormat ?\fR shows the template and asks for the arguments.
+Format is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/FORMAT.TTP), as on the Amiga; RESIDENT Format keeps it on the RAM disk. Like any MeagREDOS command, \fBFormat ?\fR shows the template and asks for the arguments.
 .SH ON MiNT
 Hard disk partitions can't be formatted with it. OFS, FFS, INTL and NOICONS are accepted and ignored.
 .SH EXAMPLE
@@ -16,4 +16,4 @@ Format DRIVE DF0: NAME Backup
 Format DRIVE A: NAME Work QUICK
 .fi
 .SH SEE ALSO
-\fBash\fR(1), \fBmsh\fR(1), \fBmsterm\fR(1)
+\fBash\fR(1), \fBmsh\fR(1), \fBmshell\fR(1)
