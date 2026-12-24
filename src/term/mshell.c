@@ -1529,9 +1529,9 @@ static void set_font(int mode);
 /* View > MeagRE font...: pick a font file with the file selector */
 static void font_file_dialog(void)
 {
-	static char dir[300], name[20];
+	static char dir[300], name[256];          /* (long names: 256 each) */
 	short btn = 0;
-	char full[330], *bs;
+	char full[600], *bs;
 	if (!dir[0]) {
 		if (ff_path[0]) {
 			strncpy(dir, ff_path, sizeof dir - 1);
@@ -1543,6 +1543,7 @@ static void font_file_dialog(void)
 	strcpy(full, dir);
 	bs = strrchr(full, '\\');
 	if (bs) bs[1] = 0;
+	if (strlen(full) + strlen(name) >= sizeof ff_path) return;   /* too long a path */
 	strcat(full, name);
 	if (load_font_file(full, 1) < 0) return;
 	strcpy(ff_path, full);
@@ -3086,6 +3087,7 @@ static void dd_path(session *s, const char *tos, char *out, long max, long *n)
 	else rest = p;
 	if (*rest == '\\') rest++;
 	for (c = p; *c; c++) if (islower((unsigned char)*c)) lower = 0;   /* all capitals: a TOS file system */
+	if (lower && Dpathconf(p, 3) > 12) lower = 0;   /* a drive with long names: as it is */
 
 	switch (s->pk) {
 	case P_ASH:                               /* DH0:Folder/File (A: B: are DF0: DF1:) */
@@ -3980,7 +3982,7 @@ static int pk_from_name(const char *n)
 /* the file selector, for a *.MSS file: 1 = chosen (full name in out) */
 static int pick_session(char *out, int max, int title, const char *defname)
 {
-	static char dir[300], name[20];
+	static char dir[300], name[256];          /* (long names: 256 each) */
 	short btn = 0;
 	char *bs;
 	if (!dir[0]) sprintf(dir, "%s*.MSS", app_dir);
@@ -3990,8 +3992,14 @@ static int pick_session(char *out, int max, int title, const char *defname)
 	bs = strrchr(out, '\\');
 	if (bs) bs[1] = 0;
 	else out[0] = 0;
-	if (!strchr(name, '.')) strcat(name, ".MSS");
-	strncat(out, name, max - strlen(out) - 1);
+	/* no extension on the name (the part after its last dot, any case):
+	 * .MSS added, if there's room for it on the drive */
+	if (!strrchr(name, '.')) {
+		long lim = Dpathconf(out[0] ? out : ".", 3);
+		if (lim > 12 || (long)strlen(name) <= 8) strcat(name, ".MSS");
+	}
+	if (strlen(out) + strlen(name) >= (size_t)max) return 0;
+	strcat(out, name);
 	return 1;
 }
 
@@ -4707,6 +4715,10 @@ int main(int argc, char **argv)
 
 	ap_id = appl_init();
 	if (ap_id < 0) return 1;
+	/* long file names from the file selector (we take 256-byte names), and
+	 * AP_TERM understood (we quit); AES 4 and up only - older ones would
+	 * try to start a program when we quit */
+	if (_AESversion >= 0x0400) shel_write(9, 0x0101, 0, NULL, NULL);
 	if (!open_vdi()) { appl_exit(); return 1; }
 	wind_get(0, WF_WORKXYWH, &desk_x, &desk_y, &desk_w, &desk_h);
 
