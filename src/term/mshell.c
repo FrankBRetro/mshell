@@ -4110,11 +4110,26 @@ static void open_session(void)
 	if (open_session_file(path) < 0) alert(1, AL_SESREAD);
 }
 
+/* a file changed on a drive: the desktop's windows on it shown again
+ * (SH_WDRAW, word 3 the drive, 0 = A:, -1 = all) */
+static void tell_desktop(const char *path)
+{
+	short msg[8];
+	memset(msg, 0, sizeof msg);
+	msg[0] = 72;                              /* SH_WDRAW */
+	msg[1] = ap_id;
+	msg[3] = (path && isalpha((unsigned char)path[0]) && path[1] == ':')
+	         ? (short)(toupper((unsigned char)path[0]) - 'A') : -1;
+	if (_AESversion >= 0x0400) shel_write(7, 0, 0, (char *)msg, NULL);   /* to every program */
+	else appl_write(0, 16, msg);              /* (single TOS: the desktop) */
+}
+
 static void save_session(void)
 {
 	char path[400];
 	if (!pick_session(path, sizeof path, TM_SESSAVE, "DEFAULT.MSS")) return;
 	if (save_session_file(path) < 0) alert(1, AL_SESWRITE);
+	else tell_desktop(path);
 }
 
 static void next_tab(win *w, int dir)
@@ -4839,6 +4854,9 @@ int main(int argc, char **argv)
 	}
 	rx_port = rxs_open("MSHELL", ap_id, rx_command, NULL);
 	av_register();                            /* drops from an AV server (Thing ...) */
+	/* the arrow: as the autostart program nobody else sets it, and the
+	 * busy bee stayed on screen */
+	graf_mouse(ARROW, 0);
 
 	for (;;) {
 		short msg[8], mx, my, mb, ks, key, nc;
