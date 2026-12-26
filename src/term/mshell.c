@@ -2283,23 +2283,31 @@ static long drain(session *s)
 	/* a share at a time: 8K for the tab in view, 1K for one behind, then
 	 * back to the events (keys, clicks, STREX) and the other tabs.  A busy
 	 * tab could otherwise keep MShell away from them for seconds. */
-	int loops = is_visible(s) ? 4 : 1;
-	long most = is_visible(s) ? (long)sizeof buf : 1024L;
+	/* and no longer than 100 ms: 8K of text take 12 seconds to draw on an
+	 * 8 MHz 68000.  Small pieces first, so the clock is looked at often
+	 * enough; larger ones where that is quick. */
+	long left = is_visible(s) ? 8192L : 1024L;
+	long most = 256L, t0 = hz200(), t1;
 	if (fd < 0) return 0;
 	/* ASH: the user is typing while a command runs, so its output waits
 	 * (the command stops when the pipe fills, as on the Amiga) */
 	if (!s->child_gone && (s->held ||
 	    (s->pk == P_ASH && !s->tty_mode && !s->raw_keys && s->cooked_len > 0))) return 0;
-	while (loops-- > 0) {
+	while (left > 0) {
 		n = Finstat(fd);
 		if (n <= 0) break;
 		if (n > most) n = most;
+		if (n > left) n = left;
 		n = Fread(fd, n, buf);
 		mlog("session %ld: read %ld bytes from handle %ld\n", (long)(s - sess) + 1, n, fd, 0);
 		if (n <= 0) break;
 		rx_feed(s, buf, n);
 		term_write(s, buf, n);
 		total += n;
+		left -= n;
+		t1 = hz200() - t0;
+		if (t1 >= 20) break;
+		most = t1 < 2 ? (long)sizeof buf : 256L;
 	}
 	st_bytes += total;
 	return total;
