@@ -1,0 +1,42 @@
+.TH WC 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+wc \- count lines, words and bytes
+.SH SYNOPSIS
+.B wc
+[\fB\-clLmw\fR] [\fIfile\fR ...]
+.SH DESCRIPTION
+.B wc
+counts the lines, the words and the bytes of each file, or of what it
+reads if there is none (or for \fB\-\fR), and writes the numbers in this
+order, with the name of the file.  With more than one file there is a
+line with the total.  A word is what is between blanks, tabs and line
+ends.
+.PP
+The lines are the line ends that are there: a last line without one is
+not counted.
+.SH OPTIONS
+.TP
+.B \-l
+Only the lines.
+.TP
+.B \-w
+Only the words.
+.TP
+.B \-c
+Only the bytes.
+.TP
+.B \-m
+Only the characters: the same as the bytes on the Atari.
+.TP
+.B \-L
+The width of the widest line; a tab goes to the next multiple of 8.
+.SH EXAMPLES
+.TP
+.B ps | wc \-l
+how many processes there are, and one line for the heading
+.TP
+.B wc \-w *.TXT
+the words of all texts
+.SH SEE ALSO
+.BR grep (1),
+.BR uniq (1)

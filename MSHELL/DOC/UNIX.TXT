@@ -49,6 +49,7 @@ CONTENTS
   uptime    how long the system has been running
   vi        screen text editor
   w         show the shells that are running and what they are doing
+  wc        count lines, words and bytes
   xargs     build and run command lines from standard input
   zcat      compress or expand files
   zip       package and compress files into a zip archive
@@ -2097,6 +2098,52 @@ Options
   -h      No header.
 
   -s      Short format: without time and memory.
+
+
+============================================================================
+wc
+============================================================================
+
+  Count lines, words and bytes.
+
+Synopsis
+--------
+
+  wc [-clLmw] [file ...]
+
+Description
+-----------
+
+  wc counts the lines, the words and the bytes of each file, or of what it
+  reads if there is none (or for -), and writes the numbers in this order,
+  with the name of the file. With more than one file there is a line with
+  the total. A word is what is between blanks, tabs and line ends.
+
+  The lines are the line ends that are there: a last line without one is not
+  counted.
+
+Options
+-------
+
+  -l      Only the lines.
+
+  -w      Only the words.
+
+  -c      Only the bytes.
+
+  -m      Only the characters: the same as the bytes on the Atari.
+
+  -L      The width of the widest line; a tab goes to the next multiple of
+          8.
+
+Examples
+--------
+
+  ps | wc -l
+          how many processes there are, and one line for the heading
+
+  wc -w *.TXT
+          the words of all texts
 
 
 ============================================================================

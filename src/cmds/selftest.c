@@ -64,6 +64,7 @@ static const test tests[] = {
 	{ "sort -r fruit.txt",               0,          0,   "cherry\nbanana", 0,          0,      0 },
 	{ "uniq sorted.txt",                 0,          0,   "apple\nbanana\n", 0,         0,      0 },
 	{ "uniq -c sorted.txt",              0,          0,   "2 apple",      0,            0,      0 },
+	{ "wc -l fruit.txt",                 0,          0,   "4 fruit.txt",  0,            0,      0 },
 	{ "tail -n 2 fruit.txt",             0,          0,   "cherry\napple\n", 0,         0,      0 },
 	{ "tail -c 6 fruit.txt",             0,          0,   "pple",        0,            0,      0 },
 	{ "inverse toggle",                  0,          ANY, 0,              0,            0,      0 },
@@ -652,6 +653,7 @@ static const char *const perf_cmds[] = {
 	"cat",                          /* reads NUL: */
 	"sort",
 	"uniq",
+	"wc",
 	"cut -f 1",
 	"tail",
 	"grep x",

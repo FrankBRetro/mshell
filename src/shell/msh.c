@@ -72,7 +72,6 @@ long _stksize = 32768L;
 #define MAXCMDS   16
 #define MAXREDIR  8
 #define HISTMAX   200
-#define MAXJOBS   24
 #define MAXALIAS  64
 
 #ifdef __MINT__
@@ -129,7 +128,8 @@ typedef struct {
 	int have_tmodes;
 	ttystate tmodes;              /* terminal modes when it stopped */
 } job;
-static job jobs[MAXJOBS];
+static job **jobs;                /* as many as were ever needed at once; */
+static int njobs;                 /* a job stays where it is, so a job * is good */
 static int cur_job, prev_job;     /* job ids for %+ and %- */
 static int job_control;           /* own process groups + terminal handover */
 static pid_t shell_pgid;
@@ -943,11 +943,19 @@ static job *job_new(const char *cmd)
 {
 	int i, maxid = 0;
 	job *j = 0;
-	for (i = 0; i < MAXJOBS; i++) {
-		if (jobs[i].used) { if (jobs[i].id > maxid) maxid = jobs[i].id; }
-		else if (!j) j = &jobs[i];
+	for (i = 0; i < njobs; i++) {
+		if (jobs[i]->used) { if (jobs[i]->id > maxid) maxid = jobs[i]->id; }
+		else if (!j) j = jobs[i];
 	}
-	if (!j) return 0;
+	if (!j) {
+		job **more = malloc((njobs + 1) * sizeof *more);
+		j = malloc(sizeof *j);
+		if (!more || !j) { free(more); free(j); return 0; }
+		if (njobs) memcpy(more, jobs, njobs * sizeof *more);
+		free(jobs);
+		jobs = more;
+		jobs[njobs++] = j;
+	}
 	memset(j, 0, sizeof *j);
 	j->used = 1;
 	j->id = maxid + 1;
@@ -971,7 +979,7 @@ static void job_current(job *j)
 static job *job_by_id(int id)
 {
 	int i;
-	for (i = 0; i < MAXJOBS; i++) if (jobs[i].used && jobs[i].id == id) return &jobs[i];
+	for (i = 0; i < njobs; i++) if (jobs[i]->used && jobs[i]->id == id) return jobs[i];
 	return 0;
 }
 
@@ -1091,8 +1099,8 @@ static int continue_job(job *j, int fg)
 static int reap_jobs(int report)
 {
 	int i, k, st, printed = 0;
-	for (i = 0; i < MAXJOBS; i++) {
-		job *j = &jobs[i];
+	for (i = 0; i < njobs; i++) {
+		job *j = jobs[i];
 		if (!j->used || !j->background) continue;
 		for (k = 0; k < j->npids; k++) {
 			if (j->pst[k] == P_DEAD) continue;
@@ -1137,8 +1145,8 @@ static void report_jobs(void)
 	int i, n = 0;
 	if (!title_ok || meagre_mode || !job_control) return;
 	list[0] = 0;
-	for (i = 0; i < MAXJOBS; i++) {
-		job *j = &jobs[i];
+	for (i = 0; i < njobs; i++) {
+		job *j = jobs[i];
 		char cmd[36];
 		int k;
 		if (!j->used || !j->background) continue;
@@ -1163,15 +1171,15 @@ static job *find_job(const char *spec)
 	if (!strcmp(spec, "%-")) return job_by_id(prev_job);
 	if (spec[0] == '%') spec++;
 	if (isdigit((unsigned char)spec[0])) return job_by_id(atoi(spec));
-	for (i = 0; i < MAXJOBS; i++)
-		if (jobs[i].used && !strncmp(jobs[i].cmd, spec, strlen(spec))) return &jobs[i];
+	for (i = 0; i < njobs; i++)
+		if (jobs[i]->used && !strncmp(jobs[i]->cmd, spec, strlen(spec))) return jobs[i];
 	return 0;
 }
 
 static int stopped_jobs(void)
 {
 	int i, n = 0;
-	for (i = 0; i < MAXJOBS; i++) if (jobs[i].used && jobs[i].stopped) n++;
+	for (i = 0; i < njobs; i++) if (jobs[i]->used && jobs[i]->stopped) n++;
 	return n;
 }
 
@@ -1179,9 +1187,9 @@ static int stopped_jobs(void)
 static void hangup_jobs(void)
 {
 	int i;
-	for (i = 0; i < MAXJOBS; i++) if (jobs[i].used) {
-		kill_job(&jobs[i], SIGHUP);
-		if (jobs[i].stopped) kill_job(&jobs[i], SIGCONT);
+	for (i = 0; i < njobs; i++) if (jobs[i]->used) {
+		kill_job(jobs[i], SIGHUP);
+		if (jobs[i]->stopped) kill_job(jobs[i], SIGCONT);
 	}
 }
 
@@ -1410,8 +1418,8 @@ static int b_jobs(int argc, char **argv)
 {
 	int i, longf = argc > 1 && !strcmp(argv[1], "-l");
 	reap_jobs(1);
-	for (i = 0; i < MAXJOBS; i++) {
-		job *j = &jobs[i];
+	for (i = 0; i < njobs; i++) {
+		job *j = jobs[i];
 		char mark;
 		if (!j->used || !j->background) continue;
 		mark = j->id == cur_job ? '+' : j->id == prev_job ? '-' : ' ';
@@ -1518,8 +1526,8 @@ static int b_wait(int argc, char **argv)
 			if (!j && argv[i][0] != '%') {
 				int k;
 				pid_t pid = atoi(argv[i]);
-				for (k = 0; k < MAXJOBS && !j; k++)
-					if (jobs[k].used && jobs[k].pids[0] == pid) j = &jobs[k];
+				for (k = 0; k < njobs && !j; k++)
+					if (jobs[k]->used && jobs[k]->pids[0] == pid) j = jobs[k];
 				if (!j) {
 					int st;
 					if (sh_waitpid(pid, &st, 0) == pid) r = status_of(st);
@@ -1533,10 +1541,10 @@ static int b_wait(int argc, char **argv)
 		}
 		return r;
 	}
-	for (i = 0; i < MAXJOBS; i++) {
-		if (!jobs[i].used || jobs[i].stopped) continue;
-		wait_job(&jobs[i]);
-		if (!job_alive(&jobs[i])) { r = status_of(jobs[i].status); job_free(&jobs[i]); }
+	for (i = 0; i < njobs; i++) {
+		if (!jobs[i]->used || jobs[i]->stopped) continue;
+		wait_job(jobs[i]);
+		if (!job_alive(jobs[i])) { r = status_of(jobs[i]->status); job_free(jobs[i]); }
 	}
 	return r;
 }
@@ -1852,7 +1860,7 @@ static int run_pipeline(pipeline *pl, const char *text, int bg)
 	}
 
 	j = job_new(text);
-	if (!j) { fprintf(stderr, "msh: too many jobs\n"); return 1; }
+	if (!j) { fprintf(stderr, "msh: no memory for another job\n"); return 1; }
 
 	for (i = 0; i < pl->n; i++) {
 		command *c = &pl->c[i];
@@ -2024,7 +2032,7 @@ static int spawn_background_shell(const char *text)
 	pid_t pid;
 	if (!self_path) { fprintf(stderr, "msh: cannot find msh to run '%s' in the background\n", text); free(t); return 1; }
 	j = job_new(text);
-	if (!j) { fprintf(stderr, "msh: too many jobs\n"); free(t); return 1; }
+	if (!j) { fprintf(stderr, "msh: no memory for another job\n"); free(t); return 1; }
 	argv2[0] = "msh"; argv2[1] = "-c"; argv2[2] = t; argv2[3] = 0;
 	fflush(stdout); fflush(stderr);
 	if (tp_pexec_only()) {
@@ -2352,7 +2360,7 @@ static int key_waiting(int ms)
 	fd_set fds;
 	struct timeval tv;
 	int i, any = 0;
-	for (i = 0; i < MAXJOBS; i++) if (jobs[i].used && jobs[i].background) any = 1;
+	for (i = 0; i < njobs; i++) if (jobs[i]->used && jobs[i]->background) any = 1;
 	if (!any) return 1;                         /* nothing to watch: just read */
 #ifdef __MINT__
 	if (is_magic()) {

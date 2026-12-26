@@ -643,6 +643,7 @@ APPENDIX A: THE UNIX COMMANDS
   uptime    how long the system has been running
   vi        screen text editor
   w         show the shells that are running and what they are doing
+  wc        count lines, words and bytes
   xargs     build and run command lines from standard input
   zcat      compress or expand files
   zip       package and compress files into a zip archive

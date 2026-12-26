@@ -60,7 +60,7 @@ DOS     = $(wildcard src/shell/dos/*.c)
 
 # commands made from one source file
 SIMPLE  = cp rm mv ls cat echo pwd mkdir chmod du df grep xargs cd man less \
-          find sort uniq cut tail time vi inverse tutorial selftest date
+          find sort uniq wc cut tail time vi inverse tutorial selftest date
 # commands that use the compression library
 ZTOOLS  = gzip tar zip
 # commands that read the process table
