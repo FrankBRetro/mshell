@@ -96,6 +96,7 @@ static const test tests[] = {
 	{ "top -b -n 1",                     0,          0,   0,              0,            0,      0 },
 	{ "uptime",                          0,          0,   0,              0,            0,      0 },
 	{ "w",                               0,          0,   0,              0,            0,      0 },
+	{ "killall -l",                      0,          0,   "SIGTERM",      0,            0,      0 },
 	/* the shells themselves: builtins, an external command, a pipeline */
 	{ "msh -c \"echo one\"",             0,          0,   "one",          0,            0,      0 },
 	{ "msh -c \"ls d\"",                 0,          0,   "x.txt",        0,            0,      0 },

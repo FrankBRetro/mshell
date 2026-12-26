@@ -1,6 +1,6 @@
 ============================================================================
                       MSHELL MSH - The bash-like shell
-                 MShell 2.1.2 for MiNT, MultiTOS and MagiC
+                  MShell 2.2 for MiNT, MultiTOS and MagiC
              Copyright (c) 2026 Francis C Bullen - MIT License
 ============================================================================
 
@@ -622,6 +622,7 @@ APPENDIX A: THE UNIX COMMANDS
   gunzip    compress or expand files
   gzip      compress or expand files
   inverse   inverse colours in MShell
+  killall   end every process with a name
   less      view text a screen at a time
   ls        list directory contents
   man       display manual pages

@@ -64,7 +64,7 @@ SIMPLE  = cp rm mv ls cat echo pwd mkdir chmod du df grep xargs cd man less \
 # commands that use the compression library
 ZTOOLS  = gzip tar zip
 # commands that read the process table
-PTOOLS  = ps top uptime
+PTOOLS  = ps top uptime killall
 # second names for the same program
 ALIASES = gunzip:gzip zcat:gzip unzip:zip w:uptime
 

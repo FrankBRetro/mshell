@@ -1,6 +1,6 @@
 ============================================================================
                  MSHELL UNIX - The Unix commands of MSHELL
-                 MShell 2.1.2 for MiNT, MultiTOS and MagiC
+                  MShell 2.2 for MiNT, MultiTOS and MagiC
              Copyright (c) 2026 Francis C Bullen - MIT License
 ============================================================================
 
@@ -28,6 +28,7 @@ CONTENTS
   gunzip    compress or expand files
   gzip      compress or expand files
   inverse   inverse colours in MShell
+  killall   end every process with a name
   less      view text a screen at a time
   ls        list directory contents
   man       display manual pages
@@ -932,6 +933,65 @@ Examples
 
   inverse on
           light text on a dark background
+
+
+============================================================================
+killall
+============================================================================
+
+  End every process with a name.
+
+Synopsis
+--------
+
+  killall [-SIGNAL | -s SIGNAL] [-qvw] name ...
+  killall -l
+
+Description
+-----------
+
+  killall sends a signal to all processes with one of the names given.
+  Without a signal it is TERM, which asks a program to end; KILL ends it at
+  once, and what it has not saved is lost.
+
+  The names are those that ps(1) shows. Upper and lower case are the same,
+  and so are teapot and teapot.app. The kernel keeps eight letters of a
+  name, so a longer one is compared up to there.
+
+  The shell that runs killall is left alone, and killall itself.
+
+Options
+-------
+
+  -SIGNAL, -s SIGNAL
+          the signal, as a number or a name: -9, -KILL, -s HUP
+
+  -l      list the signals
+
+  -q      quiet: no message when there is no such process
+
+  -v      say which processes got the signal
+
+  -w      wait until they have ended, ten seconds at most
+
+Exit status
+-----------
+
+  0 when each name was found and every signal sent, 1 when not, 2 for wrong
+  options.
+
+Examples
+--------
+
+    killall plasma             ask all PLASMA programs to end
+    killall -9 gzip            end them at once
+    killall -w find && echo gone
+
+Notes
+-----
+
+  Needs MiNT, MultiTOS, SpriNT or MagiC: plain TOS runs one program at a
+  time. kill, for one process or a job (%1), is a command of the shells.
 
 
 ============================================================================

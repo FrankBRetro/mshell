@@ -1,0 +1,51 @@
+.TH KILLALL 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+killall \- end every process with a name
+.SH SYNOPSIS
+.B killall
+[\fB\-\fISIGNAL\fR | \fB\-s\fR \fISIGNAL\fR] [\fB\-qvw\fR] \fIname\fR ...
+.br
+.B killall \-l
+.SH DESCRIPTION
+.B killall
+sends a signal to all processes with one of the names given.  Without a
+signal it is TERM, which asks a program to end; KILL ends it at once, and
+what it has not saved is lost.
+.PP
+The names are those that \fBps\fR(1) shows.  Upper and lower case are the
+same, and so are \fBteapot\fR and \fBteapot.app\fR.  The kernel keeps eight
+letters of a name, so a longer one is compared up to there.
+.PP
+The shell that runs \fBkillall\fR is left alone, and \fBkillall\fR itself.
+.SH OPTIONS
+.TP
+\fB\-\fISIGNAL\fR, \fB\-s\fR \fISIGNAL\fR
+the signal, as a number or a name: \fB\-9\fR, \fB\-KILL\fR, \fB\-s HUP\fR
+.TP
+.B \-l
+list the signals
+.TP
+.B \-q
+quiet: no message when there is no such process
+.TP
+.B \-v
+say which processes got the signal
+.TP
+.B \-w
+wait until they have ended, ten seconds at most
+.SH EXIT STATUS
+0 when each name was found and every signal sent, 1 when not, 2 for wrong
+options.
+.SH EXAMPLES
+.nf
+killall plasma             \fIask all PLASMA programs to end\fR
+killall -9 gzip            \fIend them at once\fR
+killall -w find && echo gone
+.fi
+.SH NOTES
+Needs MiNT, MultiTOS, SpriNT or MagiC: plain TOS runs one program at a
+time.  \fBkill\fR, for one process or a job (\fB%1\fR), is a command of
+the shells.
+.SH SEE ALSO
+.BR ps (1),
+.BR top (1)
