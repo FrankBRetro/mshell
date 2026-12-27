@@ -1,0 +1,7 @@
+BUILD.S
+BUILD.RSP
+FORMS.S
+FORMS.H
+EXPORTS.H
+__pycache__/
+*.INF

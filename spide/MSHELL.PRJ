@@ -1,0 +1,60 @@
+; MShell for SpriNTtoMac is a SpIDE project
+project "MShell"
+version "2.2"
+type c
+cpu 68030
+forms 1
+kind form
+multitask 1
+init app_start
+with hints keyboard themes looks glass
+file "SHELL.FRM"
+file "ENV.FRM"
+file "COLOURS.FRM"
+file "FONTS.FRM"
+file "ABOUT.FRM"
+file "MAIN.C"
+file "ENGINE.C"
+file "SMALL.C"
+menu "File"
+ item "New window\t@N" click=m_newwin
+ item "New tab\t@T" click=m_newtab
+ item "New shell...\t@M" click=m_newpick
+ item "Close tab\t@W" click=m_closetab
+ item "Tab to new window\t@D" click=m_splittab
+ line
+ item "Open session...\t@O" click=m_opensess
+ item "Save session...\t@S" click=m_savesess
+ line
+ item "Environment...\t@E" click=m_env
+ item "Restart shell\t@R" click=m_restart
+ line
+ item "Clear scrollback\t@K" click=m_clear
+ line
+ item "Quit\t@Q" click=m_quit
+menu "Edit"
+ item "Copy\t@C" click=m_copy
+ item "Paste\t@V" click=m_paste
+ line
+ item "Select all\t@A" click=m_selall
+menu "View"
+ item "System font\t@1" click=m_fsys
+ item "System font 8x8\t@2" click=m_fsys8
+ item "6x8 font\t@3" click=m_f6x8
+ item "GDOS font...\t@G" click=m_fgdos
+ item "MeagRE font...\t@4" click=m_ffile
+ line
+ item "Inverse colours\t@I" click=m_inverse
+ item "Shell colours\t@P" click=m_cols
+ item "Custom colours..." click=m_custom
+ line
+ item "Boost MultiShell" click=m_boost
+ item "Next tab\tC-Tab" click=m_next
+ item "Previous tab" click=m_prev
+menu "Window"
+ item "Next" click=win_menu_next
+ item "Tile" click=win_menu_tile
+ item "Cascade" click=win_menu_cascade
+ line
+ item "Theme..." click=theme_choose
+ item "Show hints" click=hints_menu
