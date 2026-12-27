@@ -1,5 +1,5 @@
 ; SpIDE form
-form colours "MShell - colours" dialog 480 240 close=on_col_done
+form colours "MShell - colours" dialog 480 240 done=on_col_done
 label lshell 16 12 96 16 "Shell:"
 label shell 120 12 120 16 ""
 label h0 160 32 16 16 "R"

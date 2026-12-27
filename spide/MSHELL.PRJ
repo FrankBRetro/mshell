@@ -12,6 +12,7 @@ file "SHELL.FRM"
 file "ENV.FRM"
 file "COLOURS.FRM"
 file "FONTS.FRM"
+file "GLASS.FRM"
 file "ABOUT.FRM"
 file "MAIN.C"
 file "ENGINE.C"
@@ -47,6 +48,7 @@ menu "View"
  item "Inverse colours\t@I" click=m_inverse
  item "Shell colours\t@P" click=m_cols
  item "Custom colours..." click=m_custom
+ item "See-through..." click=m_glass
  line
  item "Boost MultiShell" click=m_boost
  item "Next tab\tC-Tab" click=m_next

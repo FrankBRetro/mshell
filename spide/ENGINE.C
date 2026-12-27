@@ -537,6 +537,105 @@ void engine_colours_done(int ok)
     col_tab = NULL;
 }
 
+/* ---- see-through ---- each tab has its own. The sessions of the old program have no room for it, so it is kept here; a session's buffers tell if it is still the
+ * same one */
+static struct
+{
+    const void *whose;
+    GLASS g;
+} pane[MAXSESS];
+static session *glass_tab;
+static const void *glass_whose;
+
+static GLASS *pane_of(const session *s)
+{
+    int i = s - sess;
+    if (pane[i].whose != s->b)
+    {
+        pane[i].whose = s->b;
+        ui_glass_first(s->pk, &pane[i].g);
+    }
+    return &pane[i].g;
+}
+
+int engine_paper(int window, int *x, int *y, int *w, int *h, short *rgb, GLASS *g)
+{
+    win *v = find_win(window);
+    session *s = ended ? NULL : cur_sess(v);
+    GRECT t;
+    int i;
+    if (!s)
+    {
+        return 0;
+    }
+    for (i = 0; i < MAXSESS; i++)               /* a slot that is free now may get the same memory again */
+    {
+        if (!sess[i].used)
+        {
+            pane[i].whose = NULL;
+        }
+    }
+    get_work(v, &t);
+    *x = t.g_x;
+    *y = t.g_y + win_tabh(v);
+    *w = t.g_w;
+    *h = t.g_h - win_tabh(v);
+    if (v->meagre)
+    {
+        unsigned short p = s->pal[s->inverse ? 1 : 0];
+        rgb[0] = (p >> 8 & 15) * 17;
+        rgb[1] = (p >> 4 & 15) * 17;
+        rgb[2] = (p & 15) * 17;
+    }
+    else
+    {
+        vq_color(vdih, s->inverse ? 1 : 0, 0, rgb);
+        for (i = 0; i < 3; i++)
+        {
+            rgb[i] = (short)((rgb[i] * 255L + 500) / 1000);
+        }
+    }
+    *g = *pane_of(s);
+    return 1;
+}
+
+const char *engine_glass_open(GLASS *g)
+{
+    static char b[40];
+    win *w = top_win();
+    glass_tab = cur_sess(w);
+    if (!glass_tab)
+    {
+        return NULL;
+    }
+    glass_whose = glass_tab->b;
+    *g = *pane_of(glass_tab);
+    sprintf(b, "%d %.20s", w->cur + 1, glass_tab->kind[0] ? glass_tab->kind : "MSH");
+    return b;
+}
+
+int engine_glass_alive(void)
+{
+    return !ended && glass_tab && glass_tab->used && glass_tab->b == glass_whose;
+}
+
+int engine_glass_shell(void)
+{
+    return glass_tab->pk;
+}
+
+void engine_glass_set(const GLASS *g, int all)
+{
+    int i;
+    for (i = 0; i < MAXSESS; i++)
+    {
+        if (sess[i].used && (all || &sess[i] == glass_tab))
+        {
+            *pane_of(&sess[i]) = *g;
+        }
+    }
+}
+
 /* the GDOS's fonts */
 int engine_fonts(int *at, int *size)
 {

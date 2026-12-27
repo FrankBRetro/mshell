@@ -18,6 +18,7 @@ typedef struct
 {
     TABBAR bar;                                 /* as it was drawn */
     GRECT outside;                              /* the window, when it is not an icon */
+    short pane[9];                              /* what SpriNTtoMac was told last: how solid, blurred, the colour, and where */
 } VIEW;
 
 static FORM *waiting[WINDOWS];                  /* made, but not open yet */
@@ -288,6 +289,56 @@ static void draw_tabs(FORM *f, const TABBAR *t, const GRECT *clip)
     vswr_mode(app_vdi, 1);
 }
 
+/* ---- see-through ---- on SpriNTtoMac one sees through the background of the text, each tab as far as its user wants */
+
+static int can_glass;                           /* this system has it */
+
+static int pane(FORM *f, GRECT *r, short *rgb, int *blur)
+{
+    GLASS g;
+    int x, y, w, h;
+    if (!can_glass || !f->data || f->win <= 0 || f->iconified || !engine_paper(f->win, &x, &y, &w, &h, rgb, &g))
+    {
+        return 0;
+    }
+    r->x = x;
+    r->y = y;
+    r->w = w;
+    r->h = h;
+    if (g.solid)
+    {
+        *blur = g.blur;
+        return g.solid;
+    }
+    return (int)glass_hook(GL_SOLID, NULL);
+}
+
+/* the library asks this for every object */
+static int own_glass(CONTROL *c, GRECT *r, short *rgb, int *blur)
+{
+    return c->type == CT_CANVAS && c->form && c->form->data ? pane(c->form, r, rgb, blur) : 0;
+}
+
+static void look_at_pane(FORM *f)
+{
+    VIEW *v = f->data;
+    GRECT r = { 0, 0, 0, 0 };
+    short now[9];
+    int blur = 1;
+    memset(now, 0, sizeof now);
+    now[0] = pane(f, &r, now + 2, &blur);
+    now[1] = blur;
+    now[5] = r.x;
+    now[6] = r.y;
+    now[7] = r.w;
+    now[8] = r.h;
+    if (now[0] && memcmp(now, v->pane, sizeof now))
+    {
+        memcpy(v->pane, now, sizeof now);
+        glass_hook(GL_PARTS, f);
+    }
+}
+
 /* what has changed in the tabs is shown. The old program tells nobody when one is new, has a new name or has something to read */
 static void look_at_tabs(void)
 {
@@ -300,6 +351,10 @@ static void look_at_tabs(void)
         if (!v || f->iconified)
         {
             continue;
+        }
+        if (can_glass)
+        {
+            look_at_pane(f);
         }
         engine_tabs(f->win, &now);
         if (!memcmp(&now, &v->bar, sizeof now))
@@ -630,7 +685,6 @@ void on_col_slide(FORM *f, CONTROL *c)
     if (!engine_colours_alive())
     {
         form_close(&frm_colours);
-        col_end(0);
         return;
     }
     engine_colour((int)c->tag, (int)ctl_value(c));
@@ -651,8 +705,8 @@ void on_col_set(FORM *f, CONTROL *c)
 void on_col_ok(FORM *f, CONTROL *c)
 {
     (void)c;
+    col_end(1);                                 /* before it is closed: that is what Cancel does, too */
     form_close(f);
-    col_end(1);
 }
 
 void on_col_done(FORM *f, CONTROL *c)            /* Cancel, or its box */
@@ -660,6 +714,144 @@ void on_col_done(FORM *f, CONTROL *c)            /* Cancel, or its box */
     (void)f;
     (void)c;
     col_end(0);
+}
+
+/* ---- how solid a tab's background is ---- seen at once; Cancel takes it back */
+
+static GLASS glass_now, glass_was;
+static int glass_open;
+
+/* what was chosen last for a shell is for its new tabs, too */
+void ui_glass_first(int shell, GLASS *g)
+{
+    char name[12];
+    long v;
+    sprintf(name, "glass%d", shell);
+    v = setting_number(name, 0);
+    g->solid = v < 0 || v > 1100 ? 0 : v % 1000 && v % 1000 < 10 ? 10 : v % 1000 > 100 ? 100 : v % 1000;
+    g->blur = v >= 1000 || !v;
+}
+
+static void glass_keep(int shell)
+{
+    char name[12];
+    sprintf(name, "glass%d", shell);
+    set_setting_number(name, glass_now.solid ? glass_now.solid + (glass_now.blur ? 1000 : 0) : 0);
+}
+
+static void glass_show(void)
+{
+    char b[12];
+    int solid = glass_now.solid ? glass_now.solid : (int)glass_hook(GL_SOLID, NULL);
+    ctl_set(&glass_theme, !glass_now.solid);
+    ctl_enable(&glass_solid, glass_now.solid != 0);
+    ctl_enable(&glass_blur, glass_now.solid && glass_now.solid < 100);
+    ctl_set(&glass_solid, solid);
+    ctl_set(&glass_blur, glass_now.blur);
+    sprintf(b, "%d %%", solid);
+    ctl_set_text(&glass_number, b);
+}
+
+void m_glass(FORM *f, CONTROL *c)
+{
+    const char *who;
+    char b[60];
+    (void)f;
+    (void)c;
+    if (frm_glass.win <= 0)
+    {
+        who = can_glass ? engine_glass_open(&glass_now) : NULL;
+        if (!who)
+        {
+            return;
+        }
+        glass_was = glass_now;
+        glass_open = 1;
+        sprintf(b, "The text of tab %s", who);
+        ctl_set_text(&glass_who, b);
+        glass_show();
+    }
+    form_show(&frm_glass);
+}
+
+static void glass_end(int ok)
+{
+    if (glass_open)
+    {
+        glass_open = 0;
+        if (!ok && engine_glass_alive())
+        {
+            engine_glass_set(&glass_was, 0);
+            look_at_tabs();
+        }
+    }
+}
+
+static void glass_try(void)
+{
+    if (!engine_glass_alive())                  /* its tab has gone */
+    {
+        form_close(&frm_glass);
+        return;
+    }
+    engine_glass_set(&glass_now, 0);
+    look_at_tabs();
+}
+
+void on_glass_change(FORM *f, CONTROL *c)
+{
+    (void)f;
+    if (c == &glass_theme)
+    {
+        glass_now.solid = ctl_value(c) ? 0 : (short)glass_hook(GL_SOLID, NULL);
+    }
+    else
+    {
+        glass_now.blur = (short)ctl_value(c);
+    }
+    glass_show();
+    glass_try();
+}
+
+void on_glass_slide(FORM *f, CONTROL *c)
+{
+    char b[12];
+    (void)f;
+    glass_now.solid = (short)ctl_value(c);
+    sprintf(b, "%d %%", glass_now.solid);
+    ctl_set_text(&glass_number, b);
+    ctl_enable(&glass_blur, glass_now.solid < 100);
+    glass_try();
+}
+
+void on_glass_ok(FORM *f, CONTROL *c)
+{
+    int i;
+    if (engine_glass_alive())
+    {
+        if (c->tag)
+        {
+            for (i = 0; i < SHELLS; i++)
+            {
+                glass_keep(i);
+            }
+        }
+        else
+        {
+            glass_keep(engine_glass_shell());
+        }
+        engine_glass_set(&glass_now, (int)c->tag);
+    }
+    glass_end(1);
+    form_close(f);
+    look_at_tabs();
+}
+
+void on_glass_done(FORM *f, CONTROL *c)          /* Cancel, or its box */
+{
+    (void)f;
+    (void)c;
+    glass_end(0);
 }
 
 /* ---- GDOS fonts ---- */
@@ -783,6 +975,12 @@ void app_start(void)
     hook_first = message;
     hook_keys = key;
     hook_end = at_end;
+    can_glass = app_glass(-1);
+    menu_enable(&menu_m_glass, can_glass);
+    if (can_glass)
+    {
+        glass_own = own_glass;
+    }
     if (!engine_start(n, _argv))
     {
         app_quit();
