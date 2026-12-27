@@ -6,7 +6,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <theme.h>
-#include <toolbar.h>
 #include "../src/term/mshell_r.h"
 #include "ENGINE.H"
 #include "MENU.H"
@@ -213,11 +212,10 @@ void ui_room(int window, int what, short *x, short *y, short *w, short *h)
     *h = r.h;
 }
 
-/* from a window to its inside, or the other way round: the tool bar belongs to the border */
+/* from a window to its inside, or the other way round */
 void ui_borders(int to_inside, int x, int y, int w, int h, short *ox, short *oy, short *ow, short *oh)
 {
     const int kind = NAME | CLOSER | FULLER | MOVER | SIZER | UPARROW | DNARROW | VSLIDE;
-    int bar = shell_view.y * app_ch / 16;
     GRECT in, out;
     in.x = x;
     in.y = y;
@@ -227,16 +225,16 @@ void ui_borders(int to_inside, int x, int y, int w, int h, short *ox, short *oy,
     {
         in.x--;
         in.w += 2;
-        in.y -= bar + 1;
-        in.h += bar + 2;
+        in.y--;
+        in.h += 2;
     }
     wind_calc(to_inside ? WC_WORK : WC_BORDER, kind, &in, &out);
     if (to_inside)
     {
         out.x++;
         out.w -= 2;
-        out.y += bar + 1;
-        out.h -= bar + 2;
+        out.y++;
+        out.h -= 2;
     }
     *ox = out.x;
     *oy = out.y;
@@ -494,29 +492,6 @@ static void menu_texts(void)
             menu_label(m, b);
         }
     }
-}
-
-static void button(CONTROL *c, const short *what, int most)
-{
-    int n = (int)ctl_value(c);
-    if (n >= 0 && n < most && what[n])
-    {
-        command(what[n]);
-    }
-}
-
-void on_bar(FORM *f, CONTROL *c)
-{
-    static const short what[] = { I_NEWWIN, I_NEWTAB, I_NEWPICK, I_CLOSETAB };
-    (void)f;
-    button(c, what, 4);
-}
-
-void on_more(FORM *f, CONTROL *c)
-{
-    static const short what[] = { I_COPY, I_PASTE, 0, I_FGDOS, I_MEAGREEDIT, I_ENV };
-    (void)f;
-    button(c, what, 6);
 }
 
 int ui_popup(int x, int y, char *lines, int first)

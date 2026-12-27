@@ -12,9 +12,8 @@ the same for both.
 
 ## What is new
 
-- **A tool bar**: new window, new tab, a tab or window with another shell, close the tab; copy, paste; GDOS font, the colours of the tab, environment.
 - **Dialogs that do not block.** While *Environment*, *Custom colours* or *GDOS font* is open, the shells go on and all windows can be used. *Custom colours* shows them in the tab at once, also in high colour; *Cancel* takes them back.
-- **The looks of other systems**: *Window > Theme*. The tabs, the tool bar and the dialogs follow it, and so does the see-through setting of SpriNTtoMac. The text itself keeps the colours of its tab.
+- **The looks of other systems**: *Window > Theme*. The tabs and the dialogs follow it, and so does the see-through setting of SpriNTtoMac. The text itself keeps the colours of its tab.
 - **Icons**: with AES 4.1 or newer a window can be made an icon. Its shells go on.
 - **Hints**: *Window > Show hints*, and the Help key.
 

@@ -80,7 +80,7 @@ class Tests(unittest.TestCase):
         self.go('key AltT\nidle 5\nexpect 2 MSH\ntype who\nkey Return\nuntil I am MSH.TTP\nclicktext 1 MSH\nidle 5\nabsent I am\nshot a.ppm\nclicktext 2 MSH\nidle 3\nexpect I am MSH\nkey AltW\nidle 5\nabsent 2 MSH\nabsent I am\n')
 
     def test_bar_click(self):                   # its empty end offers all shells
-        self.go('key AltT\nidle 5\nclick 500 75\nshot p.ppm\nkey Down\nkey Down\nkey Return\nidle 9\nexpect 3 ASH\n' + self.QUIT, end='')
+        self.go('key AltT\nidle 5\nclick 500 51\nshot p.ppm\nkey Down\nkey Down\nkey Return\nidle 9\nexpect 3 ASH\n' + self.QUIT, end='')
 
     def test_new_shell(self):
         self.go('key AltM\nkey Down\nkey Down\nkey Down\nkey Down\nkey Return\nidle 9\nexpect 2 CPM\nshot c.ppm\ntype who\nkey Return\nuntil I am CPM.TTP\n' + self.QUIT, end='')
