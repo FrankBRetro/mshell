@@ -903,8 +903,8 @@ void engine_click(int x, int y, int clicks, int shift)
         pend_n--;                               /* the one that is held now */
     }
     waiting_clicks(shift);
+    seen_up = 0;                                /* it is held: what is drawn while it selects must not take it for a new one */
     clicked(x, y, clicks, shift);
-    seen_up = 0;
     quiet = 0;
 }
 
