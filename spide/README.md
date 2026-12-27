@@ -17,6 +17,11 @@ make test               # on the simulated Atari
 make SPIDE_CPU=68000 SPIDE=/some/where/MSHELL.PRG
 ```
 
+The one for the 68000 is made for an ST: no themes, looks, see-through windows and hints, and a 32 KB stack. It takes about 340 KB when it starts and 65 KB more for each tab, and gives that back when the tab is
+closed. (The MShell of the folder above: 200 KB, and about the same for a tab.)
+
+What programs write is drawn only as long as nobody presses a key, clicks or sends a command: on a busy 8 MHz ST a tab then changes in about 3.5 seconds instead of 6 (`STREX\STRESALL.REX`, four busy tabs, SpriNT).
+
 It needs the spasm project beside this repository, and a C compiler of this computer for its tools. The tests also need `MSHELL*.RSC` in `../MSHELL`, from the `make` of the folder above. In SpIDE on the Atari: open `MSHELL.PRJ`
 and choose *Build*. The sources of `../src/term` have to be there.
 

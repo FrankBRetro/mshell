@@ -13,17 +13,23 @@ BIN     = $(abspath $(SPASM))/bin
 LIB     = $(abspath $(SPASM))/lib
 NAME    = MSHELL
 SRC     = $(wildcard *.C *.H *.FRM *.IMG ../src/term/*.c ../src/term/*.h) $(NAME).PRJ
-STACK   = 65536
+STACK   ?= 65536
 
 # another processor, and another place:  make SPIDE_CPU=68000 SPIDE=/some/where/NAME.PRG
 SPIDE_CPU = 68030
 SPIDE     = $(NAME).PRG
 
+# on an ST memory counts: the version for the 68000 has no themes, looks, see-through windows and hints, and the stack of the MShell above
+ifeq ($(SPIDE_CPU),68000)
+WITHOUT   = hints,themes,looks,glass
+STACK     = 32768
+endif
+
 all: $(SPIDE)
 
 $(SPIDE): $(SRC) $(wildcard $(LIB)/*.c $(LIB)/*.h)
 	@$(MAKE) -s -C $(SPASM) tools library
-	$(BIN)/spform "-L$(LIB)" $(NAME).PRJ
+	$(BIN)/spform "-L$(LIB)" $(if $(WITHOUT),-without=$(WITHOUT)) $(NAME).PRJ
 	$(BIN)/spcc -quiet @BUILD.RSP -m$(SPIDE_CPU)
 	$(BIN)/spasm -quiet -nosym -DSTACK=$(STACK) -Ftos -tos-flags=7 -o $@ BUILD.S
 	@rm -f BUILD.S BUILD.RSP FORMS.S

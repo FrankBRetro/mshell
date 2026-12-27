@@ -9,6 +9,8 @@
      RX STREX\STRESALL BOOST 4      the boost on at 4 instead of 2
      RX STREX\STRESALL LIMIT 3      FAILED past 3 seconds instead of 2
      RX STREX\STRESALL FULL         with 8 busy tabs as well (a long run)
+     RX STREX\STRESALL SPIDE        the version made with SpIDE, SPIDE\MSHELL.PRG
+                                    (quit any other MShell first)
 
    RC is 0 when every run passed, else 10 (20 if one couldn't run).
    Everything said also goes to STRESALL.LOG next to MSHELL.PRG.      */
@@ -30,11 +32,12 @@ trace off
 port = 'MSHELL.1'
 
 args = translate(arg(1))
-boost = 2; limit = 2; full = 0
+boost = 2; limit = 2; full = 0; prog = 'MSHELL.PRG'
 do k = 1 to words(args)
   if word(args, k) = 'BOOST' & datatype(word(args, k + 1), 'W') then boost = word(args, k + 1)
   if word(args, k) = 'LIMIT' & datatype(word(args, k + 1), 'N') then limit = word(args, k + 1)
   if word(args, k) = 'FULL' then full = 1
+  if word(args, k) = 'SPIDE' then prog = 'SPIDE\MSHELL.PRG'
 end
 
 call out 'MultiShell: every stress test'
@@ -43,8 +46,8 @@ call out ''
 /* --- MultiShell, started if need be (and quit again at the end) ------ */
 started = 0
 if \show('P', port) then do
-  call out 'Starting' top'MSHELL.PRG ...'
-  address command 'RUN' top'MSHELL.PRG'
+  call out 'Starting' top || prog '...'
+  address command 'RUN' top || prog
   do 30 while \show('P', port); call delay 50; end
   if \show('P', port) then do
     call out 'MultiShell did not open its port' port '(is REXXD running?).'
@@ -54,7 +57,9 @@ if \show('P', port) then do
   call delay 50
 end
 address value port
-'VERSION'; call out 'Testing' result'.'
+'VERSION'; v = result
+if started then call out 'Testing' v',' top || prog'.'
+else call out 'Testing' v', the one that was running already.'
 'BOOST'
 has_boost = rc = 0
 if has_boost then call out 'Priority boost now' result'; each run compares 0 and' boost'.'

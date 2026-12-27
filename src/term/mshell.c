@@ -1071,7 +1071,53 @@ static void draw_tabbar(win *w)
 	wind_update(END_UPDATE);
 }
 
-/* redraw area of a window; if only_dirty, just rows flagged dirty */
+/* A version of this program that can ask cheaply whether an event waits
+ * (../../spide) defines DRAW_STOPS(): the rows not drawn by then stay
+ * flagged and come with the next refresh() */
+#ifdef DRAW_STOPS
+#define ROWS_DIRTY 2
+#else
+#define DRAW_STOPS() 0
+#define ROWS_DIRTY 1                       /* as ever */
+#endif
+static int draw_left;                      /* the last redraw stopped early */
+
+/* the dirty rows, one after the other in all visible pieces; what is drawn
+ * is no longer dirty.  0: too many pieces */
+#define PIECES 16
+static int redraw_rows(win *w, session *s, const GRECT *text, const GRECT *area)
+{
+	GRECT p[PIECES], r, row;
+	int n = 0, i, k, last = -1;
+	wind_get(w->wh, WF_FIRSTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+	while (r.g_w > 0 && r.g_h > 0) {
+		if (rect_isect(area, &r) && rect_isect(text, &r)) {
+			if (n == PIECES) return 0;
+			p[n++] = r;
+		}
+		wind_get(w->wh, WF_NEXTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+	}
+	st_rects += n;
+	for (i = 0; i < s->rows; i++) {
+		if (!s->dirty[i]) continue;
+		for (k = 0; k < n; k++) {
+			row.g_x = text->g_x; row.g_y = text->g_y + i * cell_h;
+			row.g_w = text->g_w; row.g_h = cell_h;
+			if (!rect_isect(&p[k], &row)) continue;
+			if (last != k) { set_clip(&p[k], 1); last = k; }
+			draw_row(s, i, text, 0);
+			st_rows++;
+		}
+		s->dirty[i] = 0;
+		watch_button();
+		if (DRAW_STOPS() && memchr(s->dirty, 1, s->rows)) { draw_left = 1; break; }
+	}
+	if (last >= 0) set_clip(&p[last], 0);
+	return 1;
+}
+
+/* redraw area of a window; if only_dirty, just rows flagged dirty; 2: it
+ * may stop when an event waits */
 static void redraw_body(win *w, const GRECT *area, int only_dirty);
 static void redraw(win *w, const GRECT *area, int only_dirty)
 {
@@ -1101,6 +1147,11 @@ static void redraw_body(win *w, const GRECT *area, int only_dirty)
 	}
 	graf_mouse(M_OFF, 0);
 	text_font();
+	if (only_dirty == 2 && redraw_rows(w, s, &text, area)) {
+		graf_mouse(M_ON, 0);
+		wind_update(END_UPDATE);
+		return;
+	}
 	wind_get(w->wh, WF_FIRSTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
 	while (r.g_w > 0 && r.g_h > 0) {
 		if (rect_isect(area, &r)) {
@@ -1219,14 +1270,23 @@ static void refresh(session *s)
 
 	if (s->view > 0 && !s->all_dirty) {
 		memset(s->dirty, 0, max_rows);
-	} else if (s->all_dirty || s->scrolled >= s->rows) {
+	} else if (s->all_dirty || (ROWS_DIRTY == 1 && s->scrolled >= s->rows)) {
 		redraw(w, &text, 0);
 	} else {
-		if (s->scrolled > 0) {
+		if (s->scrolled >= s->rows) memset(s->dirty, 1, s->rows);
+		else if (s->scrolled > 0) {
 			if (unobscured(w) && !s->sel_on) blit_up(s, &text, s->scrolled);
 			else for (i = 0; i < s->rows; i++) s->dirty[i] = 1;
 		}
-		redraw(w, &text, 1);
+		redraw(w, &text, ROWS_DIRTY);
+		if (draw_left) {                  /* (the cursor's row is one of those left, or drawn) */
+			draw_left = 0;
+			s->scrolled = 0;
+			s->drawn_cy = -1;
+			s->drawn_cx = s->cx;
+			if (s->cy >= 0 && s->cy < s->rows) s->dirty[s->cy] = 1;
+			return;
+		}
 	}
 	memset(s->dirty, 0, max_rows);
 	s->all_dirty = 0;
@@ -4660,6 +4720,7 @@ static int poll_all(void)
 		if (s->paste_buf) { pump_paste(s); busy = 1; }
 		if (drain(s) > 0) busy = 1;
 		watch_button();                   /* (a quick click while we read) */
+		if (DRAW_STOPS()) break;
 	}
 	for (i = 0; i < 16 && (r = Pwait3(1, 0L)) > 0; i++) {   /* WNOHANG */
 		int k;
@@ -4678,7 +4739,7 @@ static int poll_all(void)
 		}
 	}
 	watch_button();
-	for (i = 0; i < MAXSESS; i++) if (sess[i].used) { refresh(&sess[i]); watch_button(); }
+	for (i = 0; i < MAXSESS; i++) if (sess[i].used) { if (DRAW_STOPS()) break; refresh(&sess[i]); watch_button(); }
 	rx_tick();
 	watch_button();
 	return busy;

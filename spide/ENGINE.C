@@ -91,6 +91,12 @@ static int sh_part(int type, int n, void *where);
 #define environ sh_environ
 #define exit(code) sh_exit()
 #define main old_main
+/* asked after every row that is drawn: the VDI is much quicker with this than MultiTOS's AES */
+static int sh_mkstate(short *x, short *y, short *b, short *k);
+#define graf_mkstate(x, y, b, k) sh_mkstate(x, y, b, k)
+/* output waits for the user: a redraw ends when a key, a message (from a script, too) or a click is there */
+#define DRAW_STOPS() (pend_n > 0 || _app_waiting(MU_MESAG | MU_KEYBD))
+int _app_waiting(int events);
 #include "../src/term/mshell.c"
 #undef main
 #undef exit
@@ -863,6 +869,13 @@ int engine_key(int key, int shift)
         wait_echo(cur_sess(top_win()));
     }
     quiet = 0;
+    return 1;
+}
+
+static int sh_mkstate(short *x, short *y, short *b, short *k)
+{
+    vq_mouse(vdih, b, x, y);
+    *k = (short)(Kbshift(-1) & 15);
     return 1;
 }
 
