@@ -3085,7 +3085,7 @@ int main(int argc, char **argv)
 	}
 	shell_signals();
 	signal(SIGPIPE, SIG_DFL);
-#if defined(LIBCMINI) && !defined(WITH_MEAGRE) && !defined(WITH_VMS) && !defined(WITH_CPM) && !defined(WITH_DOS)
+#if !defined(WITH_MEAGRE) && !defined(WITH_VMS) && !defined(WITH_CPM) && !defined(WITH_DOS)
 	{
 		/* started in C:\APPS (say): over to u:\c\apps, as MiNTLib's chdir
 		 * would put us, so that programs given "/c/..." find the drive */
