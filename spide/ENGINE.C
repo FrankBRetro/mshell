@@ -895,13 +895,23 @@ static void clicked(int x, int y, int clicks, int shift)
 static void waiting_clicks(int shift)
 {
     short x[PEND_MAX], y[PEND_MAX];
-    int n = pend_n, i;
+    int n = 0, i;
+    for (i = 0; i < pend_n; i++)                /* the window may have moved */
+    {
+        if (pend_moved(i))
+        {
+            pend_x[n] = pend_x[i];
+            pend_y[n++] = pend_y[i];
+        }
+    }
     memcpy(x, pend_x, sizeof x);
     memcpy(y, pend_y, sizeof y);
     pend_n = 0;
     for (i = 0; i < n && !ended; i++)
     {
+        replaying = 1;
         clicked(x[i], y[i], 1, shift);
+        replaying = 0;
     }
 }
 
@@ -911,7 +921,7 @@ void engine_click(int x, int y, int clicks, int shift)
     {
         return;
     }
-    if (pend_n && !seen_up)
+    if (pend_n && !seen_up && pend_held)
     {
         pend_n--;                               /* the one that is held now */
     }

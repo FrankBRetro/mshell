@@ -333,21 +333,41 @@ static int tab_pictures;            /* PICTURES=1 in MSHELL.INF: tabs shown agai
  * aren't waiting for events, so redraws watch the button themselves */
 #define PEND_MAX 4
 static short pend_n, pend_x[PEND_MAX], pend_y[PEND_MAX], seen_up;
+static short pend_held;             /* the press held now is the last of them */
+static short pend_ox[PEND_MAX], pend_oy[PEND_MAX], pend_wh[PEND_MAX];   /* where its window was */
+static short pend_sure[PEND_MAX];  /* it began in there: 0 if nobody saw that */
+static int replaying;               /* such a press: the button went up long ago */
 static long hz200(void);
+static int press_inside(short x, short y, short *wh, short *ox, short *oy);
+static int pend_moved(int k);
 static void watch_button(void)
 {
-	static long last;
-	short x, y, b, k;
+	static long last, up_at = -1000;
+	static short up_x, up_y;                  /* where the mouse was before the press */
+	short x, y, b, k, h;
 	long t = hz200();
 	/* at most every 20 ms: an AES call, dear under MultiTOS, and a click
 	 * lasts longer than that */
 	if (t - last < 4 && t >= last) return;
 	last = t;
 	graf_mkstate(&x, &y, &b, &k);
-	if (!(b & 1)) seen_up = 1;
+	if (!(b & 1)) { seen_up = 1; up_x = x; up_y = y; up_at = t; }
 	else if (seen_up) {                       /* a new press: kept, in order */
 		seen_up = 0;
-		if (pend_n < PEND_MAX) { pend_x[pend_n] = x; pend_y[pend_n] = y; pend_n++; }
+		pend_held = 0;
+		/* only if it began inside one of our windows: the title bar is the
+		 * AES's.  The press that drags the window was taken for one on a
+		 * tab, as the mouse is on the tab bar while the window follows it.
+		 * Not looked for 50 ms (a row can take longer on a busy ST), or
+		 * the mouse was quick: nobody knows where it began, and it only
+		 * counts if the window is still there later (see pend_moved) */
+		int sure = t - up_at <= 10 && x - up_x < 12 && up_x - x < 12 && y - up_y < 12 && up_y - y < 12;
+		if (pend_n < PEND_MAX && (!sure || press_inside(up_x, up_y, &h, &h, &h)) &&
+		    press_inside(x, y, &pend_wh[pend_n], &pend_ox[pend_n], &pend_oy[pend_n])) {
+			pend_sure[pend_n] = sure;
+			pend_x[pend_n] = x; pend_y[pend_n] = y; pend_n++;
+			pend_held = 1;
+		}
 	}
 }
       /* a double click: within this (200 Hz ticks) */
@@ -3451,7 +3471,7 @@ static void mouse_select(win *w, short mx, short my, short clicks, short kstate)
 			 * An ordinary click, however the mouse moves during it, only
 			 * switches - a drag begun by moving alone could swallow the
 			 * next click. */
-			{
+			if (!replaying) {
 				for (;;) {
 					graf_mkstate(&bx, &by, &mb, &ks);
 					if (!(mb & 1)) break;
@@ -3495,6 +3515,7 @@ static void mouse_select(win *w, short mx, short my, short clicks, short kstate)
 		if (was) { s->all_dirty = 1; refresh(s); }
 	}
 	/* drag */
+	if (replaying) return;                    /* (a button that is down now is another press) */
 	wind_update(BEG_MCTRL);
 	for (;;) {
 		long nl;
@@ -4690,6 +4711,31 @@ static void do_message(short *msg)
 	}
 }
 
+/* is this place in the contents of one of our windows, and where are they? */
+static int press_inside(short x, short y, short *wh, short *ox, short *oy)
+{
+	win *w = find_win(wind_find(x, y));
+	GRECT r;
+	if (!w) return 0;
+	get_work(w, &r);
+	*wh = w->wh; *ox = r.g_x; *oy = r.g_y;
+	return x >= r.g_x && y >= r.g_y && x < r.g_x + r.g_w && y < r.g_y + r.g_h;
+}
+
+/* the window has moved since the press: the same place in it.  0: it has
+ * gone, or it was the press that moved it */
+static int pend_moved(int k)
+{
+	win *w = find_win(pend_wh[k]);
+	GRECT r;
+	if (!w) return 0;
+	get_work(w, &r);
+	if (!pend_sure[k] && (r.g_x != pend_ox[k] || r.g_y != pend_oy[k])) return 0;
+	pend_x[k] += r.g_x - pend_ox[k];
+	pend_y[k] += r.g_y - pend_oy[k];
+	return 1;
+}
+
 static void do_button(short mx, short my, short clicks, short kstate)
 {
 	/* the window under the mouse, not the top one: a click is taken
@@ -4967,8 +5013,8 @@ int main(int argc, char **argv)
 			 * since, is the one held now: not counted twice. */
 			short qx[PEND_MAX + 1], qy[PEND_MAX + 1];
 			int q = 0, k;
-			if ((ev & MU_BUTTON) && pend_n && !seen_up) pend_n--;
-			for (k = 0; k < pend_n; k++) { qx[q] = pend_x[k]; qy[q] = pend_y[k]; q++; }
+			if ((ev & MU_BUTTON) && pend_n && !seen_up && pend_held) pend_n--;
+			for (k = 0; k < pend_n; k++) if (pend_moved(k)) { qx[q] = pend_x[k]; qy[q] = pend_y[k]; q++; }
 			pend_n = 0;
 			if (ev & MU_BUTTON) { qx[q] = mx; qy[q] = my; q++; }
 			seen_up = !(mb & 1);
@@ -4983,7 +5029,9 @@ int main(int argc, char **argv)
 				    qy[k] - last_y < 4 && last_y - qy[k] < 4) n++;
 				else n = 1;
 				last_t = t; last_x = qx[k]; last_y = qy[k];
+				replaying = k < q - 1 || !(ev & MU_BUTTON);
 				do_button(qx[k], qy[k], n, ks);
+				replaying = 0;
 				/* the button up before the next (the press isn't seen again) */
 				for (j = 0; j < 200; j++) {
 					graf_mkstate(&bx, &by, &bb, &bk);
