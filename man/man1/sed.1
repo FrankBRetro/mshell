@@ -1,0 +1,59 @@
+.TH SED 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+sed \- edit a stream of lines
+.SH SYNOPSIS
+.B sed
+[\-nEs] [\-i[suffix]] [\-e script] [\-f file] [script] [file...]
+.SH DESCRIPTION
+.B sed
+reads lines, does with each what the script says, and prints it.
+.PP
+A command can have an address, or two with a comma for all from here to there: a number, $ (the last line), /text/, first~step, and behind the comma +N.  ! means all others.
+.SH OPTIONS AND COMMANDS
+.TP
+.B \-n
+Print only what p prints.
+.TP
+.B \-E
+Extended regular expressions: + ? | ( ) without \e.
+.TP
+.B \-i[suffix]
+Change the files themselves; with a suffix the old ones stay under that name.  On a TOS disk a name has only one dot.
+.TP
+.B \-s
+Count the lines of each file by itself.
+.TP
+.B \-e script, \-f file
+A script, or a file with one.  Several are possible.
+.TP
+.B s/a/b/
+Replace the first a by b.  Behind it: g all, 2 the second, p print it, i upper or lower case, w file.  In b & is what was found and \e1 a part in \e( \e).
+.TP
+.B d p = q
+Delete; print; print the number of the line; end.
+.TP
+.B a i c
+With a text behind: add it below; above; instead.
+.TP
+.B y/ab/xy/
+Replace characters.
+.TP
+.B n N D P h H g G x
+The next line, and the hold space.
+.TP
+.B : b t T { }
+Labels, jumps and blocks.
+.TP
+.B r w l
+Read a file in; write to one; show control characters.
+.SH EXAMPLES
+.nf
+sed 's/colour/color/g' a.txt
+sed \-n '10,20p' long.txt
+sed \-i 's/\er$//' text.txt
+.fi
+.SH SEE ALSO
+.BR grep (1),
+.BR msh (1),
+.BR tr (1),
+.BR vi (1)

@@ -1,0 +1,25 @@
+.TH NICE 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+nice \- run a command with another nice value
+.SH SYNOPSIS
+.B nice
+[\-n N|\-N] command [args...]
+.SH DESCRIPTION
+.B nice
+starts a command that takes less of the processor, or more.  0 is normal, 20 only gets what the others leave over, below 0 it goes before them.  Without a value it is 10.
+.PP
+MagiC has no nice values: there the command runs as always.
+.SH OPTIONS
+.TP
+.B \-n N, \-N
+The value, from \-20 to 20.
+.SH EXAMPLES
+.nf
+nice \-20 fbench
+nice gzip big.tar &
+.fi
+.SH SEE ALSO
+.BR msh (1),
+.BR ps (1),
+.BR renice (1),
+.BR top (1)

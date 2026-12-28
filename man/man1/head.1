@@ -1,0 +1,29 @@
+.TH HEAD 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+head \- print the first part of files
+.SH SYNOPSIS
+.B head
+[\-n N|\-N] [\-c N] [\-q|\-v] [file...]
+.SH DESCRIPTION
+.B head
+prints the first ten lines of each file, or of its input.
+.SH OPTIONS
+.TP
+.B \-n N, \-N
+Print N lines.
+.TP
+.B \-c N
+Print N bytes.
+.TP
+.B \-q, \-v
+Never, or always, print the names of the files.
+.SH EXAMPLES
+.nf
+head \-20 readme.txt
+ls | head \-3
+.fi
+.SH SEE ALSO
+.BR cat (1),
+.BR less (1),
+.BR msh (1),
+.BR tail (1)

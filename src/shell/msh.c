@@ -1549,23 +1549,6 @@ static int b_wait(int argc, char **argv)
 	return r;
 }
 
-/* open: hand a program to the AES to start on its own, like a double
- * click on the desktop (not a job of this shell) */
-static int b_open(int argc, char **argv)
-{
-	char *prog;
-	if (argc < 2) { fprintf(stderr, "usage: open program [args...]\n"); return 2; }
-	prog = find_program(argv[1]);
-	if (!prog) return report_not_found(argv[1]);
-	if (gem_launch(prog, argv + 1) < 0) {
-		fprintf(stderr, "open: %s: the AES could not start it\n", argv[1]);
-		free(prog);
-		return 1;
-	}
-	free(prog);
-	return 0;
-}
-
 /* clear [-x]: the screen, and (in MShell, without -x) the scroll-back too */
 static int b_clear(int argc, char **argv)
 {
@@ -1576,6 +1559,99 @@ static int b_clear(int argc, char **argv)
 
 static int b_true(int argc, char **argv) { (void)argc; (void)argv; return 0; }
 static int b_false(int argc, char **argv) { (void)argc; (void)argv; return 1; }
+
+/* test, [: 0 if it is so, 1 if not, 2 if that is no question */
+static char **t_arg;
+static int t_n, t_bad;
+
+static long t_num(const char *s)
+{
+	char *e;
+	long n = strtol(s, &e, 10);
+	if (!*s || *e) { fprintf(stderr, "test: %s: not a number\n", s); t_bad = 1; }
+	return n;
+}
+
+static int t_or(void);
+
+static int t_one(void)
+{
+	static const char *const two[] = { "=", "==", "!=", "-eq", "-ne", "-lt", "-le", "-gt", "-ge", "-nt", "-ot", 0 };
+	struct stat a, b;
+	char *s;
+	int i, r;
+
+	if (t_n < 1) { t_bad = 1; return 0; }
+	if (t_n >= 3) for (i = 0; two[i]; i++) if (!strcmp(t_arg[1], two[i])) {
+		char *l = t_arg[0], *q = t_arg[2];
+		t_arg += 3; t_n -= 3;
+		switch (i) {
+		case 0: case 1: return !strcmp(l, q);
+		case 2: return strcmp(l, q) != 0;
+		case 3: return t_num(l) == t_num(q);
+		case 4: return t_num(l) != t_num(q);
+		case 5: return t_num(l) <  t_num(q);
+		case 6: return t_num(l) <= t_num(q);
+		case 7: return t_num(l) >  t_num(q);
+		case 8: return t_num(l) >= t_num(q);
+		case 9:  return stat(l, &a) == 0 && (stat(q, &b) < 0 || a.st_mtime > b.st_mtime);
+		default: return stat(q, &b) == 0 && (stat(l, &a) < 0 || a.st_mtime < b.st_mtime);
+		}
+	}
+	s = *t_arg++; t_n--;
+	if (!strcmp(s, "!") && t_n) return !t_one();
+	if (!strcmp(s, "(") && t_n) {
+		r = t_or();
+		if (t_n < 1 || strcmp(*t_arg, ")")) { t_bad = 1; return 0; }
+		t_arg++; t_n--;
+		return r;
+	}
+	if (s[0] == '-' && s[1] && !s[2] && strchr("nzedfrwxsh", s[1]) && t_n) {
+		char *q = *t_arg++;
+		t_n--;
+		if (s[1] == 'n') return *q != 0;
+		if (s[1] == 'z') return !*q;
+		if (stat(q, &a) < 0) return 0;
+		switch (s[1]) {
+		case 'd': return S_ISDIR(a.st_mode) != 0;
+		case 'f': return S_ISREG(a.st_mode) != 0;
+		case 's': return a.st_size > 0;
+		case 'h': return 0;
+		case 'w': return (a.st_mode & 0222) != 0;
+		case 'x': return S_ISDIR(a.st_mode) || (a.st_mode & 0111);
+		}
+		return 1;
+	}
+	return *s != 0;
+}
+
+static int t_and(void)
+{
+	int r = t_one();
+	while (t_n && !strcmp(*t_arg, "-a")) { t_arg++; t_n--; r = t_one() & r; }
+	return r;
+}
+
+static int t_or(void)
+{
+	int r = t_and();
+	while (t_n && !strcmp(*t_arg, "-o")) { t_arg++; t_n--; r = t_and() | r; }
+	return r;
+}
+
+static int b_test(int argc, char **argv)
+{
+	int r;
+	if (!strcmp(argv[0], "[")) {
+		if (strcmp(argv[argc - 1], "]")) { fprintf(stderr, "[: ] is missing\n"); return 2; }
+		argc--;
+	}
+	if (argc < 2) return 1;
+	t_arg = argv + 1; t_n = argc - 1; t_bad = 0;
+	r = t_or();
+	if (t_n || t_bad) { if (!t_bad) fprintf(stderr, "test: %s: not understood\n", *t_arg); else if (t_n < 1) fprintf(stderr, "test: something is missing\n"); return 2; }
+	return !r;
+}
 static int b_type(int argc, char **argv);
 static int b_help(int argc, char **argv);
 
@@ -1600,7 +1676,8 @@ static const struct { const char *name; bfunc f; const char *help; } builtins[] 
 	{ "kill",    b_kill,    "kill [-sig] pid|%n  send a signal (kill -l lists them)" },
 	{ "wait",    b_wait,    "wait [%n|pid]       wait for background jobs" },
 	{ "clear",   b_clear,   "clear [-x]          clear the screen and scroll-back (-x: keep it)" },
-	{ "open",    b_open,    "open prog [args]    let the AES start a program on its own" },
+	{ "test",    b_test,    "test EXPR | [ EXPR ] compare texts or numbers, or look at a file" },
+	{ "[",       b_test,    "[ EXPR ]            the same as test" },
 	{ "help",    b_help,    "help                this list" },
 	{ "true",    b_true,    "true                return success" },
 	{ "false",   b_false,   "false               return failure" },

@@ -1,0 +1,24 @@
+.TH SEQ 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+seq \- print numbers in a row
+.SH SYNOPSIS
+.B seq
+[\-s text] [\-w] [first [step]] last
+.SH DESCRIPTION
+.B seq
+prints the numbers from first (1) to last, one in a line.
+.SH OPTIONS
+.TP
+.B \-s text
+Between the numbers, instead of a new line.
+.TP
+.B \-w
+All as wide as the widest, with zeros.
+.SH EXAMPLES
+.nf
+seq 5
+seq \-s , 10 \-2 0
+.fi
+.SH SEE ALSO
+.BR msh (1),
+.BR xargs (1)

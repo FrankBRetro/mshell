@@ -1,0 +1,26 @@
+.TH DIFF 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+diff \- show the lines in which two texts differ
+.SH SYNOPSIS
+.B diff
+[\-u] [\-q] [\-b] file1 file2
+.SH DESCRIPTION
+.B diff
+prints the lines that have to be taken out of file1 (<) and put in from file2 (>).
+.SH OPTIONS
+.TP
+.B \-u
+Unified: with three lines around, as for \fBpatch\fR.
+.TP
+.B \-q
+Only tell that they differ.
+.TP
+.B \-b
+Several blanks are like one, and those at the end of a line don't count, nor does the CR of an Atari text.
+.SH EXAMPLES
+.nf
+diff \-u old.c new.c > new.dif
+.fi
+.SH SEE ALSO
+.BR cmp (1),
+.BR msh (1)

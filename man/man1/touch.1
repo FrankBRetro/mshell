@@ -1,0 +1,21 @@
+.TH TOUCH 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+touch \- set the date of files to now
+.SH SYNOPSIS
+.B touch
+[\-c] file...
+.SH DESCRIPTION
+.B touch
+gives files the date and time of now.  A file that isn't there is made, empty.
+.SH OPTIONS
+.TP
+.B \-c
+Make no files.
+.SH EXAMPLES
+.nf
+touch new.txt
+.fi
+.SH SEE ALSO
+.BR date (1),
+.BR ls (1),
+.BR msh (1)

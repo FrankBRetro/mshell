@@ -60,13 +60,14 @@ DOS     = $(wildcard src/shell/dos/*.c)
 
 # commands made from one source file
 SIMPLE  = cp rm mv ls cat echo pwd mkdir chmod du df grep xargs cd man less \
-          find sort uniq wc cut tail time vi inverse tutorial selftest date
+          find sort uniq wc cut tail time sleep vi inverse tutorial selftest date \
+          head touch tee rmdir tr nice uname cmp diff hexdump basename seq sed
 # commands that use the compression library
 ZTOOLS  = gzip tar zip
 # commands that read the process table
-PTOOLS  = ps pstree top uptime killall renice
+PTOOLS  = ps pstree top uptime killall renice free
 # second names for the same program
-ALIASES = gunzip:gzip zcat:gzip unzip:zip w:uptime
+ALIASES = gunzip:gzip zcat:gzip unzip:zip w:uptime dirname:basename close:open
 
 uc      = $(shell echo '$(1)' | tr a-z A-Z)
 # upper case, name part cut to 8 characters (TOS 8.3)
@@ -141,7 +142,7 @@ VCMDS   := $(shell sed -n 's/^VERBX."\([A-Z]*\)", \(c_[a-z0-9_]*\),.*/\1:\2/p' s
 VCMD_TTPS = $(foreach c,$(VCMDS),$(OUT)/SYSEXE/$(call uc8,$(firstword $(subst :, ,$(c)))).TTP)
 SHELLH  = src/shell/util.h src/shell/extcmd.h
 
-TOOLS   = $(foreach t,$(SIMPLE) $(ZTOOLS) $(PTOOLS),$(BIN)/$(call uc,$(t)).TTP) \
+TOOLS   = $(foreach t,$(SIMPLE) $(ZTOOLS) $(PTOOLS) open,$(BIN)/$(call uc,$(t)).TTP) \
           $(foreach a,$(ALIASES),$(BIN)/$(call uc,$(firstword $(subst :, ,$(a)))).TTP)
 PAGES   = $(foreach p,$(wildcard man/man1/*.1),$(MAN)/$(call uc,$(notdir $(p))))
 DOCS    = $(patsubst DOC/%,$(OUT)/DOC/%,$(wildcard DOC/*.TXT))
@@ -260,6 +261,10 @@ define PTOOL_RULE
 $(BIN)/$(call uc,$(1)).TTP: $(C)/$(1).c $(C)/procinfo.c $(C)/procinfo.h $(C)/mcpu.h $(C)/common.h $(C)/tosproc.h $(C)/faststat.h | $(BIN)
 	$$(CC) $$(CFLAGS) $$(LDFLAGS) -o $$@ $(C)/$(1).c $(C)/procinfo.c
 endef
+
+# open talks to the AES, and to the desktop with the STREX SDK
+$(BIN)/OPEN.TTP: $(C)/open.c src/term/rxsdk.c src/term/rexxst.h $(C)/common.h $(C)/tosproc.h $(C)/faststat.h | $(BIN)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(C)/open.c src/term/rxsdk.c $(GEMLIB)
 
 define ALIAS_RULE
 $(BIN)/$(call uc,$(1)).TTP: $(BIN)/$(call uc,$(2)).TTP

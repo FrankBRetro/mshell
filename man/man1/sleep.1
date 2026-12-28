@@ -1,0 +1,25 @@
+.TH SLEEP 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+sleep \- wait for a time
+.SH SYNOPSIS
+.B sleep
+\fInumber\fR[\fBs\fR|\fBm\fR|\fBh\fR|\fBd\fR]...
+.SH DESCRIPTION
+.B sleep
+waits, and leaves the processor to the other programs meanwhile.  The
+number is in seconds, or with a letter behind it in minutes (\fBm\fR),
+hours (\fBh\fR) or days (\fBd\fR).  It may have a fraction: 0.5 is half a
+second.  Several times are added up.  The longest is 23 days.
+.PP
+Control-C ends it early.
+.SH EXAMPLES
+.nf
+sleep 5; echo tea                \fIafter five seconds\fR
+sleep 1m 30s                     \fIone and a half minutes\fR
+(sleep 10m; echo eggs) &         \fIthe shell stays free\fR
+.fi
+.SH EXIT STATUS
+0 when the time is over, 1 if the time is not one.
+.SH SEE ALSO
+.BR msh (1),
+.BR time (1)

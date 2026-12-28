@@ -1,0 +1,59 @@
+.TH OPEN 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+open \- open something, as a double click on the desktop
+.SH SYNOPSIS
+.B open
+[\fIwhere\fR] \fIprogram\fR [\fIargs\fR...]
+.br
+.B open
+[\fIwhere\fR] \fIfile\fR... | \fIfolder\fR...
+.br
+.B open \-w
+\fIN\fR | \fB\-n\fR | \fB\-r\fR \fIresolution\fR
+.br
+.B open \-l
+.SH DESCRIPTION
+Starts a \fIprogram\fR by itself, not as a job of the shell.  A \fIfile\fR
+is opened with the program that is installed for it on the desktop, and a
+\fIfolder\fR as a window of the desktop.
+.PP
+With \fIwhere\fR it happens in another workspace, and that one is shown.
+Without a program, a file or a folder \fBopen\fR only goes to that workspace,
+or makes it.
+.PP
+All this but the simplest, a program in the workspace that is shown, is done
+by the AES and the desktop of SpriNT, which \fBopen\fR asks through their
+STREX ports.  REXXD, which knows the ports, is started if it isn't running
+yet; it is looked for in $STREX, on the PATH and in \eSTREX.
+.SH OPTIONS
+.TP
+.B \-w N
+In workspace N.
+.TP
+.B \-n
+In a new workspace like this one.
+.TP
+.B \-r low|medium|high
+In a new workspace with this resolution of an ST.  Or a number, as for
+Setscreen(); 256 more for 2 colours, 512 more for 4.
+.TP
+.B \-s
+The new one is a window here (SpriNTtoMac).
+.TP
+.B \-b
+In the background: this workspace stays the one that is shown.
+.TP
+.B \-l
+Lists the workspaces and the programs in them.
+.SH EXAMPLES
+.nf
+open note.txt
+open .
+open \-r low fpaint picture.img
+open \-b \-w 2 fbench
+.fi
+.SH SEE ALSO
+.BR close (1),
+.BR killall (1),
+.BR msh (1),
+.BR nice (1)

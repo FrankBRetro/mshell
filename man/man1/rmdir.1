@@ -1,0 +1,21 @@
+.TH RMDIR 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+rmdir \- remove empty directories
+.SH SYNOPSIS
+.B rmdir
+[\-p] directory...
+.SH DESCRIPTION
+.B rmdir
+removes directories that are empty.  \fBrm \-r\fR removes one with all in it.
+.SH OPTIONS
+.TP
+.B \-p
+Then the ones that it is in, too: rmdir \-p a/b/c is like rmdir a/b/c a/b a.
+.SH EXAMPLES
+.nf
+rmdir old
+.fi
+.SH SEE ALSO
+.BR mkdir (1),
+.BR msh (1),
+.BR rm (1)

@@ -1,0 +1,26 @@
+.TH HEXDUMP 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+hexdump \- show a file in hexadecimal
+.SH SYNOPSIS
+.B hexdump
+[\-C] [\-s skip] [\-n length] [file...]
+.SH DESCRIPTION
+.B hexdump
+shows the bytes of a file, sixteen in a line, as numbers and as characters.  Lines like the one before are left out, with a *.
+.SH OPTIONS
+.TP
+.B \-s skip
+Begin there.  0x in front makes it hexadecimal.
+.TP
+.B \-n length
+So many bytes.
+.TP
+.B \-C
+For Unix scripts: it always looks like that.
+.SH EXAMPLES
+.nf
+hexdump \-n 64 fcal.prg
+.fi
+.SH SEE ALSO
+.BR cmp (1),
+.BR msh (1)

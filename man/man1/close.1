@@ -1,0 +1,34 @@
+.TH CLOSE 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+close \- end programs, and close folders and workspaces
+.SH SYNOPSIS
+.B close
+\fIprogram\fR... | \fIfolder\fR...
+.br
+.B close \-w
+\fIN\fR...
+.br
+.B close \-a
+.SH DESCRIPTION
+Asks a \fIprogram\fR to end, as the system does when it goes down: it can
+still ask whether to save something.  It is found in all workspaces, by its
+name or its number in \fBopen \-l\fR.  Not every program knows this;
+\fBkillall\fR ends those, without a question.
+.PP
+A \fIfolder\fR is a window of the desktop that is shown.
+.SH OPTIONS
+.TP
+.B \-w N
+Closes workspace N, and ends all in it.  The first one stays.
+.TP
+.B \-a
+Closes all windows of the desktop.
+.SH EXAMPLES
+.nf
+close fcal
+close /c/apps
+close \-w 2
+.fi
+.SH SEE ALSO
+.BR killall (1),
+.BR open (1)

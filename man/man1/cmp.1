@@ -1,0 +1,24 @@
+.TH CMP 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+cmp \- compare two files byte by byte
+.SH SYNOPSIS
+.B cmp
+[\-l|\-s] file1 file2
+.SH DESCRIPTION
+.B cmp
+tells where two files begin to differ.  It says nothing if they are the same.
+.SH OPTIONS
+.TP
+.B \-l
+All places: the number of the byte, and both in hexadecimal.
+.TP
+.B \-s
+Say nothing: only the exit status.
+.SH EXAMPLES
+.nf
+cmp old.prg new.prg
+.fi
+.SH SEE ALSO
+.BR diff (1),
+.BR hexdump (1),
+.BR msh (1)

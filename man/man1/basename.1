@@ -1,0 +1,17 @@
+.TH BASENAME 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+basename \- the last part of a path
+.SH SYNOPSIS
+.B basename
+path [suffix]
+.SH DESCRIPTION
+.B basename
+prints a path without the folders in front, and without the suffix if it ends with that.  \fBdirname\fR prints the folders.
+.SH EXAMPLES
+.nf
+basename /c/text/note.txt .txt
+.fi
+.SH SEE ALSO
+.BR dirname (1),
+.BR msh (1),
+.BR pwd (1)

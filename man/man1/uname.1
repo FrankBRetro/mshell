@@ -1,0 +1,39 @@
+.TH UNAME 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+uname \- show which system this is
+.SH SYNOPSIS
+.B uname
+[\-asnrvmp]
+.SH DESCRIPTION
+.B uname
+prints the name of the system: SpriNT, MiNT, FreeMiNT, MagiC or TOS.
+.SH OPTIONS
+.TP
+.B \-a
+All of these.
+.TP
+.B \-s
+The system.
+.TP
+.B \-n
+The name of the computer: $HOSTNAME, or atari.
+.TP
+.B \-r
+The release.  SpriNT gives the one of MiNT that it is like.
+.TP
+.B \-v
+The version in full.
+.TP
+.B \-m
+The machine: ST, STE, TT or Falcon.
+.TP
+.B \-p
+The processor.
+.SH EXAMPLES
+.nf
+uname \-a
+.fi
+.SH SEE ALSO
+.BR free (1),
+.BR msh (1),
+.BR uptime (1)

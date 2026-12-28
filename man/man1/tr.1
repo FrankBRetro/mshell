@@ -1,0 +1,30 @@
+.TH TR 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+tr \- replace, squeeze or delete characters
+.SH SYNOPSIS
+.B tr
+[\-c] [\-s] [\-d] set1 [set2]
+.SH DESCRIPTION
+.B tr
+copies its input to its output and replaces each character of set1 by the one at the same place in set2.  The last one of set2 stands for all that are missing there.
+.PP
+Sets can have ranges (a\-z), \en \er \et \e\e, octal numbers (\e015) and [:upper:] [:lower:] [:digit:] [:alpha:] [:alnum:] [:space:] [:punct:].
+.SH OPTIONS
+.TP
+.B \-d
+Delete the characters of set1.
+.TP
+.B \-s
+Of several same ones in a row leave one.
+.TP
+.B \-c
+All characters that are not in set1.
+.SH EXAMPLES
+.nf
+tr \-d '\er' < atari.txt > unix.txt
+tr a\-z A\-Z < note.txt
+.fi
+.SH SEE ALSO
+.BR cut (1),
+.BR msh (1),
+.BR sed (1)
