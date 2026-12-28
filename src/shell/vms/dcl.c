@@ -850,6 +850,8 @@ static char *v_host_path(const char *spec, const char *def, const char *fac)
 	v_spec sp;
 	int r = v_parse_spec(spec, &sp);
 	char full[700];
+	if (*spec == '_') spec++;
+	if (!strcasecmp(spec, "NL:") || !strcasecmp(spec, "NLA0:")) return xstrdup("/dev/null");  /* the null device */
 	if (r == -2) {
 		v_msg(fac, 'E', "OPENIN", "error opening %s as input", spec);
 		v_msg2("RMS", 'F', "DEV", "error in device name or inappropriate device type for operation");

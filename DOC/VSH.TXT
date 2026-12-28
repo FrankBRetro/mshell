@@ -691,7 +691,8 @@ SPAWN
   Format:  SPAWN [command]
 
   Runs a command in a new VSH, or without one starts a new VSH session;
-  LOGOUT returns from it. /NOWAIT runs the command in the background.
+  LOGOUT returns from it. /NOWAIT runs the command in the background,
+  /OUTPUT=file (NLA0: for none) sends what it says elsewhere.
 
   Qualifiers: /NOWAIT /WAIT /LOG /PROCESS=value /INPUT=value /OUTPUT=value
               /SYMBOLS /LOGICAL_NAMES

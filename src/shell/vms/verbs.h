@@ -142,7 +142,7 @@ VERBI("SHOW", c_show, "OUTPUT=", 0, 0, 0, 1,
       "Shows information: the current directory, the time, the processes, logical names, symbols, memory, drives.")
 VERBI("SPAWN", c_spawn, "NOWAIT,WAIT,LOG,PROCESS=,INPUT=,OUTPUT=,SYMBOLS,LOGICAL_NAMES", 0, 0, 0, 1,
       "SPAWN [command]",
-      "Runs a command in a new VSH, or without one starts a new VSH session; LOGOUT returns from it. /NOWAIT runs the command in the background.")
+      "Runs a command in a new VSH, or without one starts a new VSH session; LOGOUT returns from it. /NOWAIT runs the command in the background, /OUTPUT=file (NLA0: for none) sends what it says elsewhere.")
 VERBI("STOP", c_stop, "IDENTIFICATION=", 0, 1, 0, 0,
       "STOP [process-name]    STOP/IDENTIFICATION=pid",
       "Stops a process (its number from SHOW SYSTEM), or in a command procedure ends all command procedures.")

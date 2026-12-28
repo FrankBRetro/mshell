@@ -511,7 +511,7 @@ static int c_rx(v_cmd *c)
 static int c_spawn(v_cmd *c)
 {
 	const char *p = c->rest ? c->rest : "";
-	int nowait = v_qon(c, "NOWAIT");
+	int nowait = v_qon(c, "NOWAIT"), i;
 	char pname[48];
 	str o;
 	while (*p == ' ') p++;
@@ -520,6 +520,15 @@ static int c_spawn(v_cmd *c)
 	sinit(&o);
 	v_shq(&o, self_path);
 	if (*p) { sadds(&o, " -c "); v_shq(&o, p); }
+	for (i = 0; i < 2; i++) {                    /* /INPUT= and /OUTPUT= */
+		const char *f = v_qval(c, i ? "OUTPUT" : "INPUT");
+		char *h;
+		if (!f || !*f) continue;
+		if (!(h = v_host_path(f, 0, "SPAWN"))) { free(o.s); return 0; }
+		sadds(&o, i ? " > " : " < ");
+		v_shq(&o, h);
+		free(h);
+	}
 	if (nowait) sadds(&o, " &");
 	if (!*p || v_q(c, "LOG") != 0) v_msg("DCL", 'S', "SPAWNED", "process %s spawned", pname);
 	if (!*p) v_msg("DCL", 'S', "ATTACHED", "terminal now attached to process %s", pname);
