@@ -83,7 +83,7 @@ static void mcpu_fill(procinfo **list, int *n)
 		v[*n].ppid = -1;
 		v[*n].pgrp = -1;
 		v[*n].state = 'S';
-		v[*n].mem = -1;
+		v[*n].mem = v[*n].cpu = -1;
 		strcpy(v[*n].name, "[idle]");
 		v[*n].ticks = m->idle;
 		v[*n].have_ticks = 1;
@@ -261,7 +261,7 @@ int proc_list(procinfo **list)
 		memset(&p, 0, sizeof p);
 		p.state = '?';
 		p.ppid = p.pgrp = -1;
-		p.mem = -1;
+		p.mem = p.cpu = -1;
 #ifdef __MINT__
 		{
 			/* NAME.PID */
@@ -324,6 +324,78 @@ int proc_list(procinfo **list)
 		fprintf(stderr, "proc_list: %d processes, %ld ms: folder %ld, stat %ld, kern %ld, record %ld, mcpu %ld\n",
 		        n, pt_now() - pt0, pt_dir, pt_stat, pt_kern, pt_rec, pt_mcpu);
 	return n;
+}
+
+#ifdef __MINT__
+/* SpriNT's gemdos(0x1fe, 1, buf, max): one for each process and each thread.
+ * MiNT and MagiC answer with an error */
+typedef struct {
+	short pid, tgid, ppid;
+	char state, cpu;                /* the processor, -1 none */
+	unsigned long usr, sys, mem;    /* 200 Hz ticks; bytes */
+	char name[16];
+	short nice, res[3];
+} sprproc;
+#ifndef trap_1_wwlw                     /* (MiNTLib and libcmini have it for Fcntl) */
+#define trap_1_wwlw(n, a, b, c) __extension__ ({ \
+	register long retvalue __asm__("d0"); \
+	short _a = (short)(a); long _b = (long)(b); short _c = (short)(c); \
+	__asm__ volatile ("movw %4,%%sp@-\n\tmovl %3,%%sp@-\n\tmovw %2,%%sp@-\n\tmovw %1,%%sp@-\n\ttrap #1\n\tlea %%sp@(10),%%sp" \
+		: "=r"(retvalue) : "g"(n), "r"(_a), "r"(_b), "r"(_c) \
+		: "d1", "d2", "a0", "a1", "a2", "cc", "memory"); \
+	retvalue; })
+#endif
+#define SPR_LIST(buf, max) trap_1_wwlw((short)0x1fe, (short)1, (long)(buf), (short)(max))
+#endif
+
+int proc_threads(procinfo **list, int n, int sum)
+{
+#ifdef __MINT__
+	procinfo *v = *list, *t;
+	sprproc *l;
+	long m = SPR_LIST(0, 0), i;
+	int k, all = n;
+
+	if (m <= 0) return n;
+	m += 20;                        /* some may start meanwhile */
+	if (!(l = malloc(m * sizeof *l))) return n;
+	i = SPR_LIST(l, m);
+	if (i < m) m = i;
+	for (i = 0; i < m; i++) {
+		for (k = 0; k < n && v[k].pid != l[i].tgid; k++) ;
+		if (k == n) continue;
+		if (l[i].pid == l[i].tgid) { v[k].cpu = l[i].cpu; continue; }
+		v[k].nthr++;
+		if (sum) {
+			v[k].ticks += l[i].usr + l[i].sys;
+			if (l[i].state == 'R') v[k].state = 'R';
+			continue;
+		}
+		if (!(t = realloc(v, (all + 1) * sizeof *v))) break;
+		v = t;
+		t = &v[all++];
+		*t = v[k];                      /* the same parent and group */
+		t->pid = l[i].pid;
+		t->tgid = l[i].tgid;
+		t->nthr = 0;
+		t->state = l[i].state;
+		t->cpu = l[i].cpu;
+		t->nice = l[i].nice;
+		t->pri = -l[i].nice;
+		t->mem = -1;
+		t->ticks = l[i].usr + l[i].sys;
+		t->have_ticks = 1;
+		strncpy(t->name, l[i].name, 15);
+		t->name[15] = 0;
+	}
+	free(l);
+	*list = v;
+	return all;
+#else
+	(void)list;
+	(void)sum;
+	return n;
+#endif
 }
 
 static long meminfo_value(const char *buf, const char *key)

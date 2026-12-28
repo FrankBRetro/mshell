@@ -35,6 +35,7 @@ CONTENTS
   mkdir     make directories
   mv        move or rename files
   ps        report process status
+  pstree    show the processes as a tree
   pwd       print the name of the current directory
   renice    change the nice value of running processes
   rm        remove files or directories
@@ -1263,7 +1264,7 @@ ps
 Synopsis
 --------
 
-  ps [-flw] [-p pid[,pid...]]
+  ps [-flTw] [-p pid[,pid...]]
 
 Description
 -----------
@@ -1279,7 +1280,7 @@ Description
 
   S       state: R running, S sleeping, T stopped, Z zombie
 
-  TIME    CPU time used
+  TIME    CPU time used, by all of its threads
 
   MEM     memory owned by the process
 
@@ -1297,6 +1298,12 @@ Options
   -p pids Only show the listed processes (comma separated). A bare number
           argument, as in ps 12, does the same.
 
+  -T      Show each thread on a line of its own, below its process: its
+          number (TID; the first one has that of the process), nice value,
+          the time it has used, and its share of the processors. For that ps
+          watches for one second. Threads exist under SpriNT; elsewhere each
+          process has one line.
+
 Files
 -----
 
@@ -1306,6 +1313,42 @@ Files
   U:\KERN\pid\STAT
           parent, state, priority and CPU times. Only FreeMiNT has U:\KERN;
           without it these columns show -.
+
+
+============================================================================
+pstree
+============================================================================
+
+  Show the processes as a tree.
+
+Synopsis
+--------
+
+  pstree [-cpT] [pid]
+
+Description
+-----------
+
+  pstree shows every process below the one that started it. With a pid, it
+  only shows that process and what is below it.
+
+  Threads are in braces, below their process (SpriNT). Several with the same
+  name and nothing below them take one line: 3*[{worker}].
+
+Options
+-------
+
+  -c      Show each one, also those with the same name.
+
+  -p      Show the process and thread numbers.
+
+  -T      Leave the threads out.
+
+Examples
+--------
+
+    pstree               everything
+    pstree -p 12         process 12 and those below it, with numbers
 
 
 ============================================================================
@@ -1788,7 +1831,7 @@ top
 Synopsis
 --------
 
-  top [-b] [-d secs] [-n count] [-s cpu|mem|pid]
+  top [-bH] [-d secs] [-n count] [-s cpu|mem|pid]
 
 Description
 -----------
@@ -1818,6 +1861,11 @@ Options
           screen and without reading keys. Used automatically when output is
           not a terminal, e.g. top -b -n 1 > snap.txt.
 
+  -H      Show each thread on a line of its own (SpriNT). TID is its number,
+          PID its process; the line where both are the same is the first
+          thread. Without -H a process has the sum of its threads, and the
+          header says how many there are.
+
 Keys
 ----
 
@@ -1826,6 +1874,8 @@ Keys
   space   update now
 
   c m p   sort by CPU, memory or PID
+
+  H       threads on or off
 
   + -     increase or decrease the delay by one second
 

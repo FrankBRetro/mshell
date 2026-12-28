@@ -1,0 +1,32 @@
+.TH PSTREE 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+pstree \- show the processes as a tree
+.SH SYNOPSIS
+.B pstree
+[\fB\-cpT\fR] [\fIpid\fR]
+.SH DESCRIPTION
+.B pstree
+shows every process below the one that started it.  With a \fIpid\fR, it
+only shows that process and what is below it.
+.PP
+Threads are in braces, below their process (SpriNT).  Several with the same
+name and nothing below them take one line: \fB3*[{worker}]\fR.
+.SH OPTIONS
+.TP 8
+.B \-c
+Show each one, also those with the same name.
+.TP
+.B \-p
+Show the process and thread numbers.
+.TP
+.B \-T
+Leave the threads out.
+.SH EXAMPLES
+.nf
+pstree               everything
+pstree \-p 12         process 12 and those below it, with numbers
+.fi
+.SH SEE ALSO
+.BR kill (1),
+.BR ps (1),
+.BR top (1)

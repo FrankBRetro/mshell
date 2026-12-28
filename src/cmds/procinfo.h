@@ -18,10 +18,18 @@ typedef struct {
 	unsigned long ticks;        /* utime + stime in kernel ticks           */
 	int have_ticks;
 	int have_parent;
+	int tgid;                   /* a thread: the process it is in; else 0  */
+	int nthr;                   /* threads besides the first one           */
+	int cpu;                    /* the processor it runs on, or -1         */
 } procinfo;
 
 /* fill *list (malloc'ed) with all processes; returns count or -1 */
 int proc_list(procinfo **list);
+
+/* the threads of the processes too, where the kernel (SpriNT) tells: appended to
+ * the list, each with its own time, the process keeping that of its first one.
+ * Returns the new count.  With sum they are not appended: their time is added. */
+int proc_threads(procinfo **list, int n, int sum);
 
 /* is `have', from the list, the program `want'?  Case, folder and .PRG do not matter */
 int proc_named(const char *want, const char *have);

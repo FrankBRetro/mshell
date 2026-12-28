@@ -3,7 +3,7 @@
 ps \- report process status
 .SH SYNOPSIS
 .B ps
-[\fB\-flw\fR] [\fB\-p\fR \fIpid\fR[,\fIpid\fR...]]
+[\fB\-flTw\fR] [\fB\-p\fR \fIpid\fR[,\fIpid\fR...]]
 .SH DESCRIPTION
 .B ps
 lists the processes running under MiNT / MultiTOS, sorted by process
@@ -21,7 +21,7 @@ parent process ID
 state: \fBR\fR running, \fBS\fR sleeping, \fBT\fR stopped, \fBZ\fR zombie
 .TP
 .B TIME
-CPU time used
+CPU time used, by all of its threads
 .TP
 .B MEM
 memory owned by the process
@@ -42,6 +42,13 @@ Do not cut lines at the window width.
 .BI \-p " pids"
 Only show the listed processes (comma separated).  A bare number
 argument, as in \fBps 12\fR, does the same.
+.TP
+.B \-T
+Show each thread on a line of its own, below its process: its number
+(\fBTID\fR; the first one has that of the process), nice value, the time
+it has used, and its share of the processors.  For that \fBps\fR watches
+for one second.  Threads exist under SpriNT; elsewhere each process has
+one line.
 .SH FILES
 .TP
 .B U:\\PROC
@@ -52,4 +59,5 @@ Present in every MiNT, including the original MultiTOS.
 parent, state, priority and CPU times.  Only FreeMiNT has
 \fBU:\\KERN\fR; without it these columns show \fB\-\fR.
 .SH SEE ALSO
+.BR pstree (1),
 .BR top (1)

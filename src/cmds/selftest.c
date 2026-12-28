@@ -94,6 +94,8 @@ static const test tests[] = {
 	{ "unzip -l z.zip",                  0,          0,   "nums.csv",     0,            0,      0 },
 	{ "unzip -t z.zip",                  0,          0,   0,              0,            0,      0 },
 	{ "ps",                              0,          0,   "PID",          0,            0,      0 },
+	{ "ps -T",                           0,          0,   "TID",          0,            0,      0 },
+	{ "pstree -p",                       0,          0,   "SELFTEST",     0,            0,      0 },
 	{ "top -b -n 1",                     0,          0,   0,              0,            0,      0 },
 	{ "uptime",                          0,          0,   0,              0,            0,      0 },
 	{ "w",                               0,          0,   0,              0,            0,      0 },

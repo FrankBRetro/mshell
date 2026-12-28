@@ -19,9 +19,9 @@ STACK   ?= 65536
 SPIDE_CPU = 68030
 SPIDE     = $(NAME).PRG
 
-# on an ST memory counts: the version for the 68000 has no themes, looks, see-through windows and hints, and the stack of the MShell above
+# on an ST memory counts: the version for the 68000 has no looks of other systems, see-through windows and hints, and the stack of the MShell above
 ifeq ($(SPIDE_CPU),68000)
-WITHOUT   = hints,themes,looks,glass
+WITHOUT   = hints,looks,glass
 STACK     = 32768
 endif
 

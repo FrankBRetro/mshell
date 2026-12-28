@@ -340,6 +340,7 @@ static int replaying;               /* such a press: the button went up long ago
 static long hz200(void);
 static int press_inside(short x, short y, short *wh, short *ox, short *oy);
 static int pend_moved(int k);
+static win *top_win(void);
 static void watch_button(void)
 {
 	static long last, up_at = -1000;
@@ -362,7 +363,9 @@ static void watch_button(void)
 		 * the mouse was quick: nobody knows where it began, and it only
 		 * counts if the window is still there later (see pend_moved) */
 		int sure = t - up_at <= 10 && x - up_x < 12 && up_x - x < 12 && y - up_y < 12 && up_y - y < 12;
-		if (pend_n < PEND_MAX && (!sure || press_inside(up_x, up_y, &h, &h, &h)) &&
+		/* and only while we are the active program: another one's popup may
+		 * lie over our window, and a click in that is not for us */
+		if (pend_n < PEND_MAX && top_win() && (!sure || press_inside(up_x, up_y, &h, &h, &h)) &&
 		    press_inside(x, y, &pend_wh[pend_n], &pend_ox[pend_n], &pend_oy[pend_n])) {
 			pend_sure[pend_n] = sure;
 			pend_x[pend_n] = x; pend_y[pend_n] = y; pend_n++;
@@ -1225,23 +1228,24 @@ static void redraw_all(win *w)
 	redraw(w, &r, 0);
 }
 
-/* is the whole window work area visible as one rectangle? */
+/* is all of the text visible, in one rectangle?  (Not the whole work area:
+ * the SpIDE version's rectangles are without the tab bar, and it drew every
+ * row again for each new line as soon as there was a second tab) */
 static int unobscured(win *w)
 {
-	GRECT r, work, d;
+	GRECT r, text, d;
 	if (top_win() != w) return 0;
-	get_work(w, &work);
-	d = work;
+	text_area(w, &text);
+	d = text;
 	{
 		GRECT desk;
 		desk.g_x = desk_x; desk.g_y = desk_y; desk.g_w = desk_w; desk.g_h = desk_h;
 		if (!rect_isect(&desk, &d)) return 0;
-		if (d.g_w != work.g_w || d.g_h != work.g_h) return 0;   /* partly off screen */
+		if (d.g_w != text.g_w || d.g_h != text.g_h) return 0;   /* partly off screen */
 	}
 	wind_get(w->wh, WF_FIRSTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
-	if (r.g_x != work.g_x || r.g_y != work.g_y || r.g_w != work.g_w || r.g_h != work.g_h) return 0;
-	wind_get(w->wh, WF_NEXTXYWH, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
-	return r.g_w == 0 || r.g_h == 0;
+	return r.g_x <= text.g_x && r.g_y <= text.g_y &&
+	       r.g_x + r.g_w >= text.g_x + text.g_w && r.g_y + r.g_h >= text.g_y + text.g_h;
 }
 
 static void blit_up(session *s, const GRECT *text, int n)
@@ -1854,6 +1858,7 @@ static void meagre_palette(int on)
 /* follow the active window: called on window messages and regularly.
  * With 16 or more colours the MeagRE colours go into four spare pens
  * (12-15); with four (ST medium resolution) into the whole palette. */
+static win *pal_skip;                      /* its caller draws this one: see palette_for */
 static void update_palette(void)
 {
 	win *top = top_win(), *want = top && top->meagre ? top : 0, *old = pal_win;
@@ -1863,8 +1868,17 @@ static void update_palette(void)
 	if (want == pal_win && (!want || pal_applied == want->meagre)) return;
 	pal_win = want;
 	meagre_palette(want ? want->meagre : 0);
-	if (old && old->used) redraw_all(old);
-	if (want) redraw_all(want);
+	if (old && old->used && old != want && old != pal_skip) redraw_all(old);
+	if (want && want != pal_skip) redraw_all(want);
+}
+
+/* the same for a window that is drawn right after it: not twice.  (It was,
+ * for each switch to an ASH tab, and after a change of colours) */
+static void palette_for(win *w)
+{
+	pal_skip = w;
+	update_palette();
+	pal_skip = 0;
 }
 
 /* View > MeagRE colours: switch them on or off for the top window */
@@ -1881,9 +1895,9 @@ static void set_meagre_cols_in(win *w, int on)
 		w->meagre = on;
 		if (cur_sess(w)) { cur_sess(w)->mcol = on; cur_sess(w)->own_look = 1; }   /* the tab's */
 		if (w == pal_win && !on) { pal_win = 0; meagre_palette(0); }
-		redraw_all(w);
 	}
-	update_palette();
+	palette_for(w);
+	if (w) redraw_all(w);
 }
 static void set_meagre_cols(int on) { set_meagre_cols_in(top_win(), on); }
 
@@ -1959,7 +1973,7 @@ static int cd_show(win *tw, session *ts, const unsigned short *np, int *changed)
 		meagre_base = n_colours >= 16 ? 12 : 0;
 		memcpy(ts->pal, np, sizeof ts->pal);
 		tw->meagre = SID(ts);
-		update_palette();
+		palette_for(tw);
 		redraw_all(tw);
 		redrawn = 1;
 	}
@@ -1979,7 +1993,7 @@ static void set_tab_colours(win *tw, session *ts, const unsigned short *np)
 	ts->own_look = 1;
 	if (tw) tw->meagre = ts->mcol;
 	if (pal_applied == SID(ts)) meagre_palette(SID(ts));   /* show the new colours now */
-	update_palette();
+	palette_for(tw);
 	if (tw) redraw_all(tw);
 	update_menu_checks();
 }
@@ -2067,7 +2081,7 @@ static void colour_dialog(void)
 		if (tw && tw->meagre != old_meagre) {
 			tw->meagre = old_meagre;
 			if (tw == pal_win && !old_meagre) { pal_win = 0; meagre_palette(0); }
-			update_palette();
+			palette_for(tw);
 			redraw_all(tw);
 		}
 		return;
@@ -2772,7 +2786,7 @@ static void switch_tab(win *w, int idx)
 	w->last_slpos = w->last_slsize = -1;
 	update_titles(w);
 	watch_button();
-	update_palette();
+	palette_for(w);
 	watch_button();
 	/* drawn once: a tab with another font (ASH beside MSH, say) is drawn
 	 * by the reshape, which used to come before a second full redraw */
@@ -2995,10 +3009,10 @@ static void move_tab(win *w, int idx, win *to, const GRECT *at)
 	s->all_dirty = 1;
 	to->last_slpos = to->last_slsize = -1;
 	update_titles(to);
+	wind_set(to->wh, WF_TOP, 0, 0, 0, 0);
+	palette_for(to);
 	redraw_all(to);
 	update_slider(to);
-	wind_set(to->wh, WF_TOP, 0, 0, 0, 0);
-	update_palette();
 }
 
 /* File > Tab to new window: the top window's tab, a little below it */
@@ -3846,7 +3860,7 @@ static void env_dialog(void)
 			short ofm = ts->font_mode, ogid = ts->gdos_id, ogpt = ts->gdos_pt;
 			ts->pk = shown;
 			restart_session(ts);       /* (its shell's font and colours, unless chosen for it) */
-			update_palette();
+			palette_for(tw);
 			if (ts->font_mode != ofm || ts->gdos_id != ogid || ts->gdos_pt != ogpt) reshape_win(tw);
 			else redraw_all(tw);
 		} else if (need_restart) restart_session(ts);   /* the new settings at once */
@@ -3994,7 +4008,7 @@ static void restart_session(session *s)
 	if (s->win && is_visible(s)) {
 		s->win->last_slpos = s->win->last_slsize = -1;
 		update_titles(s->win);
-		update_palette();
+		palette_for(s->win);
 		redraw_all(s->win);
 		memset(s->dirty, 0, max_rows);
 		s->all_dirty = 0;

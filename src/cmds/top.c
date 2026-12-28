@@ -6,10 +6,10 @@
  */
 /*
  * top - display processes, refreshing every few seconds
- *   top [-b] [-d secs] [-n count] [-s cpu|mem|pid]
+ *   top [-bH] [-d secs] [-n count] [-s cpu|mem|pid]
  *
  * Keys: q quit, space refresh now, c/m/p sort by CPU/memory/PID,
- *       + / - change the delay.
+ *       H threads, + / - change the delay.
  */
 #include "common.h"
 #include "procinfo.h"
@@ -21,6 +21,7 @@
 enum { SORT_CPU, SORT_MEM, SORT_PID };
 
 static int sort_by = SORT_CPU;
+static int threads;        /* -H: each thread has a row of its own */
 static int vt52;
 static struct termios saved;
 static int raw_on;
@@ -93,13 +94,14 @@ static void show(int batch, double elapsed, int first)
 	procinfo *p;
 	row *r;
 	sysinfo_t si;
-	int n, i, rows, cols, kernel_idle = 0, nrun = 0, shown;
+	int n, i, k, nthr, rows, cols, kernel_idle = 0, nrun = 0, shown;
 	unsigned long total_delta = 0;
 	char line[512];
 	time_t t = time(0);
 
 	n = proc_list(&p);
 	if (n < 0) { fprintf(stderr, "top: cannot read the process table\n"); exit(1); }
+	n = proc_threads(&p, n, !threads);
 	r = malloc((n + 1) * sizeof(row));
 
 	/* CPU usage.  On MiNT the kernel (pid 0) owns the idle time, so each
@@ -142,7 +144,10 @@ static void show(int batch, double elapsed, int first)
 		line[cols - 1 < (int)sizeof line ? cols - 1 : (int)sizeof line - 1] = 0;
 		fputs(line, stdout); clear_eol(); putchar('\n');
 	}
-	snprintf(line, sizeof line, "Tasks: %d total, %d running", n, nrun);
+	for (i = k = 0; i < n; i++) k += !p[i].tgid;
+	for (i = nthr = 0; i < n; i++) if (!p[i].tgid) nthr += p[i].nthr;
+	if (nthr) snprintf(line, sizeof line, "Tasks: %d total, %d more threads, %d running", k, nthr, nrun);
+	else snprintf(line, sizeof line, "Tasks: %d total, %d running", k, nrun);
 	fputs(line, stdout); clear_eol(); putchar('\n');
 	{
 		char a[16], b[16], c[16], d[16];
@@ -161,7 +166,7 @@ static void show(int batch, double elapsed, int first)
 	}
 	clear_eol(); putchar('\n');
 	if (!batch) fputs(vt52 ? "\033p" : "\033[7m", stdout);
-	snprintf(line, sizeof line, "  PID  PPID S  %%CPU    MEM     TIME COMMAND");
+	snprintf(line, sizeof line, threads ? "  TID   PID S  %%CPU    MEM     TIME COMMAND" : "  PID  PPID S  %%CPU    MEM     TIME COMMAND");
 	{
 		int l = strlen(line);
 		while (l < cols - 1 && l < (int)sizeof line - 1) line[l++] = ' ';
@@ -178,7 +183,8 @@ static void show(int batch, double elapsed, int first)
 		fmt_mem(r[i].p.mem, mem);
 		if (r[i].p.have_ticks) sprintf(tm, "%lu:%02lu", s / 60, s % 60);
 		else strcpy(tm, "-");
-		if (r[i].p.have_parent) sprintf(pp, "%d", r[i].p.ppid); else strcpy(pp, "-");
+		if (threads) sprintf(pp, "%d", r[i].p.tgid ? r[i].p.tgid : r[i].p.pid);
+		else if (r[i].p.have_parent) sprintf(pp, "%d", r[i].p.ppid); else strcpy(pp, "-");
 		snprintf(line, sizeof line, "%5d %5s %c %5.1f %6s %8s %s", r[i].p.pid, pp, r[i].p.state,
 		         r[i].cpu, mem, tm, r[i].p.name);
 		if ((int)strlen(line) > cols - 1) line[cols - 1] = 0;
@@ -222,7 +228,7 @@ static int wait_key(double secs)
 
 static void usage(void)
 {
-	fprintf(stderr, "usage: top [-b] [-d secs] [-n count] [-s cpu|mem|pid]\n");
+	fprintf(stderr, "usage: top [-bH] [-d secs] [-n count] [-s cpu|mem|pid]\n");
 	exit(2);
 }
 
@@ -239,6 +245,8 @@ int main(int argc, char **argv)
 
 	for (i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "-b")) batch = 1;
+		else if (!strcmp(argv[i], "-H")) threads = 1;
+		else if (!strcmp(argv[i], "-bH") || !strcmp(argv[i], "-Hb")) batch = threads = 1;
 		else if (!strcmp(argv[i], "-d") && i + 1 < argc) delay = atof(argv[++i]);
 		else if (!strcmp(argv[i], "-n") && i + 1 < argc) count = atoi(argv[++i]);
 		else if (!strcmp(argv[i], "-s") && i + 1 < argc) {
@@ -277,6 +285,7 @@ int main(int argc, char **argv)
 		if (k == 'c') sort_by = SORT_CPU;
 		if (k == 'm') sort_by = SORT_MEM;
 		if (k == 'p') sort_by = SORT_PID;
+		if (k == 'H' || k == 'h') { threads = !threads; nprev = 0; }   /* other sums now */
 		if (k == '+') delay += 1;
 		if (k == '-' && delay > 1) delay -= 1;
 		el = now_secs() - last;

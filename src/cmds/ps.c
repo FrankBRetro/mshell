@@ -6,12 +6,12 @@
  */
 /*
  * ps - report process status
- *   ps [-flw] [-p pid[,pid...]]
+ *   ps [-flTw] [-p pid[,pid...]]
  */
 #include "common.h"
 #include "procinfo.h"
 
-static int f_long, f_full, f_wide;
+static int f_long, f_full, f_wide, f_threads;
 static int *only;
 static int n_only;
 
@@ -36,9 +36,61 @@ static void fmt_mem(long m, char *out)
 	else sprintf(out, "%ldM", (m + 512L * 1024) / (1024L * 1024));
 }
 
+/* a process, then its threads */
+static int cmp_thread(const void *a, const void *b)
+{
+	const procinfo *x = a, *y = b;
+	int ox = x->tgid ? x->tgid : x->pid, oy = y->tgid ? y->tgid : y->pid;
+
+	if (ox != oy) return ox - oy;
+	if (!x->tgid != !y->tgid) return x->tgid ? 1 : -1;
+	return x->pid - y->pid;
+}
+
+/* -T: every process and its threads, and what each took of the processors
+ * while we looked, for a second */
+static int threads(int width)
+{
+	procinfo *p, *q;
+	int n, m, i, k;
+	double total = 0;
+
+	n = proc_list(&p);
+	if (n < 0) return -1;
+	n = proc_threads(&p, n, 0);
+	sleep(1);
+	m = proc_list(&q);
+	if (m < 0) return -1;
+	m = proc_threads(&q, m, 0);
+	qsort(q, m, sizeof *q, cmp_thread);
+	for (i = 0; i < m; i++) {               /* .have_ticks: how many in that second */
+		for (k = 0; k < n && p[k].pid != q[i].pid; k++) ;
+		q[i].have_ticks = k < n && q[i].ticks > p[k].ticks ? (int)(q[i].ticks - p[k].ticks) : 0;
+		total += q[i].have_ticks;
+	}
+	if (total < 1) total = 1;
+	printf("  PID   TID S  NI  %%CPU     TIME COMMAND\n");
+	for (i = 0; i < m; i++) {
+		char line[512], tm[32];
+		int pid = q[i].tgid ? q[i].tgid : q[i].pid;
+
+		if (n_only) {
+			for (k = 0; k < n_only && only[k] != pid; k++) ;
+			if (k == n_only) continue;
+		}
+		fmt_time(q[i].ticks, 1, tm);
+		k = snprintf(line, sizeof line, "%5d %5d %c %3d %5.1f %8s %s%s", pid, q[i].pid, q[i].state,
+		             q[i].nice, 100.0 * q[i].have_ticks / total, tm, q[i].tgid ? "  " : "",
+		             !q[i].tgid && f_full && q[i].cmdline[0] ? q[i].cmdline : q[i].name);
+		if (k > width - 1 && width > 1) line[width - 1] = 0;
+		puts(line);
+	}
+	return 0;
+}
+
 static void usage(void)
 {
-	fprintf(stderr, "usage: ps [-flw] [-p pid[,pid...]]\n");
+	fprintf(stderr, "usage: ps [-flTw] [-p pid[,pid...]]\n");
 	exit(2);
 }
 
@@ -70,6 +122,7 @@ int main(int argc, char **argv)
 			case 'l': f_long = 1; break;
 			case 'f': f_full = 1; break;
 			case 'w': f_wide = 1; break;
+			case 'T': f_threads = 1; break;
 			case 'e': case 'A': case 'a': case 'x': break;   /* always all */
 			case 'p':
 				if (o[1]) { add_pids(o + 1); o += strlen(o) - 1; }
@@ -81,13 +134,15 @@ int main(int argc, char **argv)
 		}
 	}
 
-	n = proc_list(&p);
+	width = (f_wide || !isatty(1)) ? 10000 : term_size(1, 0);
+	n = f_threads ? threads(width) : proc_list(&p);
 	if (n < 0) {
 		fprintf(stderr, "ps: cannot read the process table (is this MiNT?)\n");
 		return 1;
 	}
+	if (f_threads) return 0;
+	n = proc_threads(&p, n, 1);             /* the time of all its threads */
 	qsort(p, n, sizeof *p, cmp_pid);
-	width = (f_wide || !isatty(1)) ? 10000 : term_size(1, 0);
 
 	if (f_long) printf("  PID  PPID  PGRP S PRI  NI     TIME    MEM COMMAND\n");
 	else printf("  PID  PPID S     TIME    MEM COMMAND\n");

@@ -3,7 +3,7 @@
 top \- display the busiest processes, continuously updated
 .SH SYNOPSIS
 .B top
-[\fB\-b\fR] [\fB\-d\fR \fIsecs\fR] [\fB\-n\fR \fIcount\fR] [\fB\-s\fR \fBcpu\fR|\fBmem\fR|\fBpid\fR]
+[\fB\-bH\fR] [\fB\-d\fR \fIsecs\fR] [\fB\-n\fR \fIcount\fR] [\fB\-s\fR \fBcpu\fR|\fBmem\fR|\fBpid\fR]
 .SH DESCRIPTION
 .B top
 shows a summary of the system and a list of processes that is redrawn
@@ -31,6 +31,12 @@ Sort by \fBcpu\fR (default), \fBmem\fR or \fBpid\fR.
 Batch mode: print updates one after another without clearing the
 screen and without reading keys.  Used automatically when output is not
 a terminal, e.g. \fBtop \-b \-n 1 > snap.txt\fR.
+.TP
+.B \-H
+Show each thread on a line of its own (SpriNT).  \fBTID\fR is its number,
+\fBPID\fR its process; the line where both are the same is the first
+thread.  Without \fB\-H\fR a process has the sum of its threads, and the
+header says how many there are.
 .SH KEYS
 .TP 8
 .B q
@@ -42,7 +48,11 @@ update now
 .B c m p
 sort by CPU, memory or PID
 .TP
+.B H
+threads on or off
+.TP
 .B + \-
 increase or decrease the delay by one second
 .SH SEE ALSO
-.BR ps (1)
+.BR ps (1),
+.BR pstree (1)

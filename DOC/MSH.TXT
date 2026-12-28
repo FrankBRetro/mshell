@@ -629,6 +629,7 @@ APPENDIX A: THE UNIX COMMANDS
   mkdir     make directories
   mv        move or rename files
   ps        report process status
+  pstree    show the processes as a tree
   pwd       print the name of the current directory
   renice    change the nice value of running processes
   rm        remove files or directories
