@@ -630,6 +630,7 @@ APPENDIX A: THE UNIX COMMANDS
   mv        move or rename files
   ps        report process status
   pwd       print the name of the current directory
+  renice    change the nice value of running processes
   rm        remove files or directories
   selftest  check that every MSHELL command starts and works
   sort      sort lines of text

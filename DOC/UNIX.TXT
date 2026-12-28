@@ -36,6 +36,7 @@ CONTENTS
   mv        move or rename files
   ps        report process status
   pwd       print the name of the current directory
+  renice    change the nice value of running processes
   rm        remove files or directories
   selftest  check that every MSHELL command starts and works
   sort      sort lines of text
@@ -1333,6 +1334,65 @@ Options
   -L      Print $PWD if it names the current directory (the default).
 
   -P      Print the path as MiNT reports it.
+
+
+============================================================================
+renice
+============================================================================
+
+  Change the nice value of running processes.
+
+Synopsis
+--------
+
+  renice [-n] NICE [-qr] [-p | -g] pid|name ...
+
+Description
+-----------
+
+  renice changes how a running program shares the processor with the others.
+  The nice value goes from -20 to 20, and 0 is normal: a program with a high
+  one is nice to the others and lets them go first.
+
+  A process is given by its number, as ps(1) shows it, or by its name: then
+  all with that name are changed. Upper and lower case are the same, and so
+  are teapot and teapot.app.
+
+  Under SpriNT a process with 20 only runs when no other one wants to, and
+  one with -20 comes before all others: that is for programs that need very
+  little time but at the right moment, such as a music player. One that
+  computes all the time and has -20 leaves nothing for the rest.
+
+Options
+-------
+
+  -n NICE the new nice value; -n may be left out
+
+  -r      relative: add NICE to the value that the process has
+
+  -p      the numbers that follow are processes (the normal case)
+
+  -g      the numbers that follow are process groups: all programs of one
+          job
+
+  -q      quiet: do not show the old and the new value
+
+Exit status
+-----------
+
+  0 when all were changed, 1 when not, 2 for wrong options.
+
+Examples
+--------
+
+    renice 20 fload            FLoad only gets what is left over
+    renice -5 42               process 42 goes before the others
+    renice -r 5 find gzip      both are 5 nicer than before
+
+Notes
+-----
+
+  Needs MiNT, MultiTOS or SpriNT. MagiC has no call for it.
 
 
 ============================================================================

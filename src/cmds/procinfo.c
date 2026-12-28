@@ -377,3 +377,34 @@ void sys_info(sysinfo_t *si)
 	if (si->uptime < 0) si->uptime = Supexec(read_hz200) / 200;
 #endif
 }
+
+/* a name without its folders */
+static const char *leaf(const char *p)
+{
+	const char *q = p;
+
+	for (; *p; p++)
+		if (*p == '/' || *p == '\\' || *p == ':') q = p + 1;
+	return q;
+}
+
+/* the length of a program's name without .PRG, .TOS, .TTP, .APP ... */
+static size_t stem(const char *s)
+{
+	const char *dot = strrchr(s, '.');
+
+	return dot && dot != s && strlen(dot) <= 4 ? (size_t)(dot - s) : strlen(s);
+}
+
+/* is that the name of a process, as killall and renice take it? */
+int proc_named(const char *want, const char *have)
+{
+	size_t w, h;
+
+	want = leaf(want);
+	have = leaf(have);
+	w = stem(want);
+	h = stem(have);
+	if (h == 8 && w > 8) w = 8;             /* the kernel has no more of it */
+	return w == h && w > 0 && !strncasecmp(want, have, w);
+}

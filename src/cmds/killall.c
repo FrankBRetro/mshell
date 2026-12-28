@@ -54,26 +54,6 @@ static int sig_number(const char *s)
 	return -1;
 }
 
-/* the length of a program's name without .PRG, .TOS, .TTP, .APP ... */
-static size_t stem(const char *s)
-{
-	const char *dot = strrchr(s, '.');
-
-	return dot && dot != s && strlen(dot) <= 4 ? (size_t)(dot - s) : strlen(s);
-}
-
-static int same(const char *want, const char *have)
-{
-	size_t w, h;
-
-	want = base_name(want);
-	have = base_name(have);
-	w = stem(want);
-	h = stem(have);
-	if (h == 8 && w > 8) w = 8;             /* the kernel has no more of it */
-	return w == h && w > 0 && !strncasecmp(want, have, w);
-}
-
 /* sends sig to all with that name (0: only counts them); returns how many there are */
 static int all(const char *name, int sig, int *failed)
 {
@@ -82,7 +62,7 @@ static int all(const char *name, int sig, int *failed)
 
 	for (i = 0; i < n; i++)
 	{
-		if (p[i].pid <= 0 || p[i].pid == me || p[i].state == 'Z' || !same(name, p[i].name)) continue;
+		if (p[i].pid <= 0 || p[i].pid == me || p[i].state == 'Z' || !proc_named(name, p[i].name)) continue;
 		/* the shell that waits for us gets nothing: "killall msh" would end itself */
 		if (p[i].pid == getppid()) continue;
 		k++;

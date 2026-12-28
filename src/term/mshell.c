@@ -809,7 +809,24 @@ static void term_putc(session *s, unsigned char c)
 static void term_write(session *s, const char *p, long n)
 {
 	if (n > 0) s->img_ok = 0;                 /* its picture is out of date */
-	while (n-- > 0) term_putc(s, (unsigned char)*p++);
+	while (n > 0) {
+		/* plain text goes in by the run: finding the line for each character is
+		 * two long divisions, and those take a 68000 longer than all the rest */
+		if (!s->esc_state && (unsigned char)*p >= 32 && s->cx < s->cols) {
+			int most = s->cols - s->cx, k = 0, c = s->cx;
+			unsigned char *at = line_at(s, s->cy);
+			if (n < most) most = (int)n;
+			while (k < most && (unsigned char)p[k] >= 32) at_set(at, c++, s->rev), k++;
+			memcpy(line_ch(s, s->cy) + s->cx, p, k);
+			s->dirty[s->cy] = 1;
+			s->cx = c;
+			p += k;
+			n -= k;
+			continue;
+		}
+		term_putc(s, (unsigned char)*p++);
+		n--;
+	}
 }
 
 static void term_puts(session *s, const char *p) { term_write(s, p, strlen(p)); }
@@ -2363,9 +2380,11 @@ static long drain(session *s)
 	/* a share at a time: 8K for the tab in view, 1K for one behind, then
 	 * back to the events (keys, clicks, STREX) and the other tabs.  A busy
 	 * tab could otherwise keep MShell away from them for seconds. */
-	/* and no longer than 100 ms: 8K of text take 12 seconds to draw on an
-	 * 8 MHz 68000.  Small pieces first, so the clock is looked at often
-	 * enough; larger ones where that is quick. */
+	/* and no longer than 30 ms (100 ms for one behind): 8K of text take 12
+	 * seconds to draw on an 8 MHz 68000, and what has been read should be
+	 * seen before more is read, else the output comes in jerks.  Small
+	 * pieces first, so the clock is looked at often enough; larger ones
+	 * where that is quick. */
 	long left = is_visible(s) ? 8192L : 1024L;
 	long most = 256L, t0 = hz200(), t1;
 	if (fd < 0) return 0;
@@ -2386,7 +2405,7 @@ static long drain(session *s)
 		total += n;
 		left -= n;
 		t1 = hz200() - t0;
-		if (t1 >= 20) break;
+		if (t1 >= (is_visible(s) ? 6 : 20)) break;
 		most = t1 < 2 ? (long)sizeof buf : 256L;
 	}
 	st_bytes += total;
@@ -4758,14 +4777,15 @@ static int poll_all(void)
 	int i, busy = 0;
 	long r;
 
-	watch_button();
+	/* the button is only asked for after something that took time: each
+	 * time is a call of the AES, and five of them in every round, with
+	 * nothing to do, took a 68000 half of its time */
 	for (i = 0; i < MAXSESS; i++) {
 		session *s = &sess[i];
 		if (!s->used) continue;
 		magic_pipes_keep(s);
 		if (s->paste_buf) { pump_paste(s); busy = 1; }
-		if (drain(s) > 0) busy = 1;
-		watch_button();                   /* (a quick click while we read) */
+		if (drain(s) > 0) { busy = 1; watch_button(); }   /* (a quick click while we read) */
 		if (DRAW_STOPS()) break;
 	}
 	for (i = 0; i < 16 && (r = Pwait3(1, 0L)) > 0; i++) {   /* WNOHANG */
@@ -4784,10 +4804,13 @@ static int poll_all(void)
 			}
 		}
 	}
-	watch_button();
-	for (i = 0; i < MAXSESS; i++) if (sess[i].used) { if (DRAW_STOPS()) break; refresh(&sess[i]); watch_button(); }
+	for (i = 0; i < MAXSESS; i++) if (sess[i].used) {
+		long was = st_redraw_n;
+		if (DRAW_STOPS()) break;
+		refresh(&sess[i]);
+		if (st_redraw_n != was) watch_button();
+	}
 	rx_tick();
-	watch_button();
 	return busy;
 }
 
@@ -4975,9 +4998,10 @@ int main(int argc, char **argv)
 
 	for (;;) {
 		short msg[8], mx, my, mb, ks, key, nc;
-		/* Poll the shells every 20 ms while something is happening, and
-		 * every 100 ms once things have been quiet for a second: on a
-		 * 68000 polling at 50 Hz takes time from the programs we run. */
+		/* Poll the shells every 20 ms while something is happening, every
+		 * 50 ms when nothing has come for 100 ms and every 100 ms after
+		 * another second: on a 68000 polling at 50 Hz takes a good part of
+		 * the time from the program that we are waiting for. */
 		static int quiet;
 		/* single clicks from the AES (double clicks are counted below):
 		 * asked for double clicks it waits after every press, and a click
@@ -4985,7 +5009,7 @@ int main(int argc, char **argv)
 		 * of the first one - the new tab's click was lost */
 		short ev = evnt_multi(MU_MESAG | MU_KEYBD | MU_TIMER | MU_BUTTON,
 		                      1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-		                      msg, rxs_pending(rx_port) ? 0L : quiet >= 50 && !rx_nwait ? 100L : 20L,
+		                      msg, rxs_pending(rx_port) ? 0L : rx_nwait || quiet < 5 ? 20L : quiet < 25 ? 50L : 100L,
 		                      &mx, &my, &mb, &ks, &key, &nc);
 		if (ev & (MU_MESAG | MU_KEYBD | MU_BUTTON)) quiet = 0;
 		if ((ev & MU_MESAG) && !rxs_message(rx_port, msg)) do_message(msg);

@@ -23,6 +23,9 @@ typedef struct {
 /* fill *list (malloc'ed) with all processes; returns count or -1 */
 int proc_list(procinfo **list);
 
+/* is `have', from the list, the program `want'?  Case, folder and .PRG do not matter */
+int proc_named(const char *want, const char *have);
+
 /* kernel ticks per second for the TIME column */
 long proc_hz(void);
 

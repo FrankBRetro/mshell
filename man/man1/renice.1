@@ -1,0 +1,50 @@
+.TH RENICE 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+renice \- change the nice value of running processes
+.SH SYNOPSIS
+.B renice
+[\fB\-n\fR] \fINICE\fR [\fB\-qr\fR] [\fB\-p\fR | \fB\-g\fR] \fIpid\fR|\fIname\fR ...
+.SH DESCRIPTION
+.B renice
+changes how a running program shares the processor with the others.  The
+nice value goes from \-20 to 20, and 0 is normal: a program with a high one
+is nice to the others and lets them go first.
+.PP
+A process is given by its number, as \fBps\fR(1) shows it, or by its name:
+then all with that name are changed.  Upper and lower case are the same, and
+so are \fBteapot\fR and \fBteapot.app\fR.
+.PP
+Under SpriNT a process with 20 only runs when no other one wants to, and one
+with \-20 comes before all others: that is for programs that need very little
+time but at the right moment, such as a music player.  One that computes all
+the time and has \-20 leaves nothing for the rest.
+.SH OPTIONS
+.TP
+\fB\-n\fR \fINICE\fR
+the new nice value; \fB\-n\fR may be left out
+.TP
+.B \-r
+relative: add \fINICE\fR to the value that the process has
+.TP
+.B \-p
+the numbers that follow are processes (the normal case)
+.TP
+.B \-g
+the numbers that follow are process groups: all programs of one job
+.TP
+.B \-q
+quiet: do not show the old and the new value
+.SH EXIT STATUS
+0 when all were changed, 1 when not, 2 for wrong options.
+.SH EXAMPLES
+.nf
+renice 20 fload            \fIFLoad only gets what is left over\fR
+renice \-5 42               \fIprocess 42 goes before the others\fR
+renice \-r 5 find gzip      \fIboth are 5 nicer than before\fR
+.fi
+.SH NOTES
+Needs MiNT, MultiTOS or SpriNT.  MagiC has no call for it.
+.SH SEE ALSO
+.BR ps (1),
+.BR top (1),
+.BR killall (1)
