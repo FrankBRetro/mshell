@@ -1103,6 +1103,7 @@ int engine_start(int count, char **word)
     static const short ms[5] = { 450, 330, 275, 220, 165 };
     ap_id = _aes_array()[2];
     take_environment();
+    nice_first = nice_now(0);
     if (!open_vdi())
     {
         return 0;

@@ -320,6 +320,8 @@ static unsigned char adv[256];    /* advance widths of the GDOS font */
  * quick while a job keeps the CPU busy.  The shells get the normal
  * priority back as they start.  Not under MagiC (no Prenice there). */
 static int pri_boost = 2, pri_done, pri_ok = -1, pri_last = 2;
+static int nice_first;              /* our nice value as we started */
+static int nice_now(short pid) { return -(short)Prenice(pid, 0); }
 /* STREX's STATS: where MShell's own time goes (200 Hz ticks), for STRESS.REX */
 static long st_redraw_sum, st_redraw_n, st_redraw_max;
 static long st_pass_sum, st_pass_n, st_pass_max, st_bytes;
@@ -2298,7 +2300,8 @@ static int start_child(session *s)
 	tail[126] = 0;
 	tail[0] = 127;                           /* arguments are in ARGV= */
 	s->child_pid = Pexec(PE_ASYNC, prog, tail, env);
-	if (s->child_pid > 0 && pri_done) Prenice((short)s->child_pid, pri_done);   /* the shell: the normal priority */
+	/* the shell: the normal priority, without what we or the AES have added to ours */
+	if (s->child_pid > 0 && pri_ok > 0) Prenice((short)s->child_pid, nice_first - nice_now((short)s->child_pid));
 	mlog("started the shell: pid %ld, to_child %ld, from_child %ld\n", s->child_pid,
 	     s->to_child, s->from_child, 0);
 	if (on_magic && !s->tty_mode) {
@@ -4880,6 +4883,7 @@ int main(int argc, char **argv)
 {
 	int i, want_font = -1;
 
+	nice_first = nice_now(0);
 	ap_id = appl_init();
 	if (ap_id < 0) return 1;
 	/* long file names from the file selector (we take 256-byte names), and
