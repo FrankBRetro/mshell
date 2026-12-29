@@ -3,7 +3,10 @@
 #include <port.h>
 #include <portform.h>
 #include <gemx.h>
+#include <sprthrd.h>
+#include <work.h>
 #include "ENGINE.H"
+extern short _mouse_b;                          /* formlow.h: the mouse buttons as the last event had them */
 #define LIBCMINI                                /* its small library's names for signals and the like */
 
 typedef struct { OBJECT *mn_tree; short mn_menu, mn_item, mn_scroll, mn_keystate; } MENU;
@@ -220,7 +223,7 @@ void engine_draw(int window, int x, int y, int w, int h)
     r.g_h = h;
     if (v && v->ntabs && !ended)
     {
-        redraw(v, &r, 0);
+        redraw_asked(v, &r);
     }
 }
 
@@ -915,6 +918,12 @@ static void waiting_clicks(int shift)
     }
 }
 
+void engine_output(void)                        /* a message of watcher() */
+{
+    quiet = quiet == 50 ? 40 : quiet;
+    watch_vain = 1;                             /* until something could be read: engine_tick() */
+}
+
 void engine_click(int x, int y, int clicks, int shift)
 {
     if (ended)
@@ -976,11 +985,17 @@ int engine_message(short *msg)
 
 long engine_tick(void)
 {
-    static int inside, right_was, palette;
+    static int inside, right_was, palette, light;
     short x, y, b, k;
     int right;
     if (ended || inside)                        /* a message box waits, which began in here */
     {
+        return 100;
+    }
+    if (watch_on && quiet == 50 && !right_was && !(_mouse_b & 3) && light < 9 && !rx_nwait && !rx_quit && !pend_n && !pending_newtab && !pending_newwin && !inv_sess)
+    {
+        light++;                                /* the button was all there was to look at */
+        seen_up = 1;
         return 100;
     }
     inside = 1;
@@ -1005,12 +1020,15 @@ long engine_tick(void)
     if (!ended)
     {
         long t0 = hz200(), t;
-        int busy = poll_all();
+        int busy;
+        light = 0;
+        busy = poll_all();
+        watch_vain = !busy && watch_vain;
         t = hz200() - t0;
         st_pass_sum += t;
         st_pass_n++;
         st_pass_max = t > st_pass_max ? t : st_pass_max;
-        quiet = busy ? 0 : quiet < 50 ? quiet + 1 : 50;
+        quiet = busy ? 0 : quiet < 50 ? quiet + (watch_there > 0 ? 10 : 1) : 50;
         if (direct_colour && pal_applied)
         {
             meagre_palette(0);
@@ -1053,7 +1071,16 @@ long engine_tick(void)
         }
     }
     inside = 0;
-    return rxs_pending(rx_port) || rx_nwait || quiet < 50 ? 20 : 100;
+    if (rxs_pending(rx_port) || rx_nwait || quiet < 50)
+    {
+        return 20;
+    }
+    if (ended || !watch())
+    {
+        return 100;
+    }
+    light = ui_top() > 0 && find_win(ui_top()) ? light : 10;
+    return light == 10 ? 1000 : 100;
 }
 
 /* ---- the start, from main() ---- */

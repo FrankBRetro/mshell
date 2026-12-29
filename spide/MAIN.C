@@ -412,8 +412,25 @@ void on_view_click(FORM *f, CONTROL *c)
 
 /* ---- events ---- */
 
+static void tick(FORM *f, CONTROL *c);
+static long tick_ms = 20;
+
+static void awake(void)                         /* something happens: it need not wait for the second to be over */
+{
+    if (tick_ms > 100)
+    {
+        tick(NULL, NULL);
+    }
+}
+
 static int message(short *m)
 {
+    if (m[0] == ENGINE_OUTPUT)
+    {
+        engine_output();
+        tick(NULL, NULL);
+        return 1;
+    }
     if (first_before && first_before(m))
     {
         return 1;
@@ -432,9 +449,11 @@ static int message(short *m)
     }
     if (!engine_message(m))
     {
+        awake();
         return 0;
     }
     look_at_tabs();
+    awake();
     return 1;
 }
 
@@ -446,20 +465,20 @@ static int key(int code, int shift)
         return 0;
     }
     look_at_tabs();
+    awake();
     return 1;
 }
 
 static void tick(FORM *f, CONTROL *c)
 {
-    static long now = 20;
     long next = engine_tick();
     (void)f;
     (void)c;
     look_at_tabs();
-    if (next != now)
+    if (next != tick_ms)
     {
-        now = next;
-        app_every(now, tick);
+        tick_ms = next;
+        app_every(tick_ms, tick);
     }
 }
 

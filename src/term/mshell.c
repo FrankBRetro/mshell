@@ -243,6 +243,7 @@ typedef struct win {
 	GRECT prev;
 	char title[80];
 	int last_slpos, last_slsize;
+	long geom_until;                 /* a new size: the AES's WM_REDRAW draws it, or refresh() after this time */
 	int meagre;                    /* draws with a profile's own colours (profile + 1), or 0 */
 	short lay_fm, lay_gid, lay_gpt;   /* the font it was laid out for (a tab's) */
 } win;
@@ -1226,8 +1227,29 @@ static void redraw_body(win *w, const GRECT *area, int only_dirty)
 static void redraw_all(win *w)
 {
 	GRECT r;
+	w->geom_until = 0;
 	get_work(w, &r);
 	redraw(w, &r, 0);
+}
+
+/* all of the front tab has been drawn: nothing is left for refresh() */
+static void drawn_all(win *w)
+{
+	session *s = cur_sess(w);
+	if (!s) return;
+	memset(s->dirty, 0, max_rows);
+	s->all_dirty = 0;
+	s->scrolled = 0;
+	s->drawn_cy = (s->view == 0) ? s->cy : -1;
+	s->drawn_cx = s->cx;
+}
+
+/* the AES wants an area drawn.  After a new size that is all of it, once: it
+ * used to be drawn here, by apply_geometry() and by refresh() */
+static void redraw_asked(win *w, const GRECT *r)
+{
+	if (w->geom_until) { redraw_all(w); drawn_all(w); }
+	else redraw(w, r, 0);
 }
 
 /* is all of the text visible, in one rectangle?  (Not the whole work area:
@@ -1291,6 +1313,10 @@ static void refresh(session *s)
 	GRECT text;
 	win *w = s->win;
 	int i;
+	if (w && w->geom_until) {
+		if (hz200() < w->geom_until) return;
+		if (is_visible(s)) { redraw_all(w); drawn_all(w); return; }
+	}
 	if (w && is_visible(s)) use_win(w);
 
 	if (!w || !is_visible(s)) {
@@ -1428,12 +1454,15 @@ static void apply_geometry(win *w, GRECT *r)
 	wind_get(w->wh, WF_CURRXYWH, &now.g_x, &now.g_y, &now.g_w, &now.g_h);
 	/* the same size (a tab with another font but the same cells): no
 	 * wind_set, whose redraw by the AES only cost time */
-	if (now.g_x != r->g_x || now.g_y != r->g_y || now.g_w != r->g_w || now.g_h != r->g_h)
+	w->geom_until = 0;
+	if (now.g_x != r->g_x || now.g_y != r->g_y || now.g_w != r->g_w || now.g_h != r->g_h) {
 		wind_set(w->wh, WF_CURRXYWH, r->g_x, r->g_y, r->g_w, r->g_h);
+		if (!geom_no_redraw) w->geom_until = hz200() + 12;
+	}
 	watch_button();
 	layout_win(w);
-	if (!geom_no_redraw) redraw_all(w);
 	update_slider(w);
+	if (!geom_no_redraw && !w->geom_until) { redraw_all(w); drawn_all(w); }
 }
 
 static void reshape_win(win *w)
@@ -2671,6 +2700,7 @@ static void img_save(win *w, session *s)
 	int wd, y0 = 0, r, c, found = 0, p, k;
 	s->img_ok = 0;
 	if (!tab_pictures || !unobscured(w) || s->held) return;
+	if (w->geom_until) w->geom_until = 1;     /* now */
 	if (s->all_dirty || s->scrolled || memchr(s->dirty, 1, s->rows)) refresh(s);
 	text_area(w, &text);
 	wd = (text.g_w + 15) / 16;
@@ -2939,6 +2969,7 @@ static win *open_win(int pk, const GRECT *at)
 	sprintf(w->title, " %s %d ", APPNAME, (int)(w - wins) + 1);
 	wind_set_str(w->wh, WF_NAME, w->title);
 	wind_open(w->wh, r.g_x, r.g_y, r.g_w, r.g_h);
+	w->geom_until = hz200() + 12;             /* drawn once, when the AES asks for it */
 	return w;
 }
 
@@ -4678,7 +4709,7 @@ static void do_message(short *msg)
 	switch (msg[0]) {
 	case WM_REDRAW:
 		r.g_x = msg[4]; r.g_y = msg[5]; r.g_w = msg[6]; r.g_h = msg[7];
-		redraw(w, &r, 0);
+		redraw_asked(w, &r);
 		break;
 	case WM_TOPPED:
 		wind_set(w->wh, WF_TOP, 0, 0, 0, 0);
@@ -4879,6 +4910,97 @@ static int open_vdi(void)
 
 #include "msrexx.c"                   /* the STREX port, MSHELL.1 */
 
+#ifdef __GNUC__
+#include "sprthrd.h"
+#define WATCH_THREADS() ((void)0)     /* (the C library is not used in there) */
+#else
+#include <sprthrd.h>
+#define WATCH_THREADS() work_threads()
+#endif
+#ifndef WATCH_OUTPUT
+#define WATCH_OUTPUT 0x4d53           /* our own message: a shell has written something */
+#endif
+static short watch_vain;                        /* something is there, but nobody may read it yet */
+/*
+ * An idle MShell looked ten times a second whether a shell has written something, and an ST needs
+ * a twelfth of its time for that. Under SpriNT a thread waits for it instead: it sleeps in Fselect,
+ * and sends us a message (WATCH_OUTPUT). Then only the right mouse button has to be looked at, while a window of
+ * ours is in front (the SpIDE version; main() asks the AES for both).
+ */
+static volatile long watch_mask, watch_go;
+static volatile short watch_on;                 /* 1: the thread waits */
+static short watch_there;                       /* 1: there is that thread; -1: there can be none */
+static short watch_me;
+
+static long watcher(void *nothing)
+{
+    (void)nothing;
+    for (;;)
+    {
+        long seen = watch_go, mask = watch_mask, n;
+        if (!watch_on)
+        {
+            spr_wait(&watch_go, seen, THR_FOREVER);
+            continue;
+        }
+        n = Fselect(2000, &mask, 0L, 0L);
+        if (n && watch_on)
+        {
+            short m[8];
+            memset(m, 0, sizeof m);
+            m[0] = WATCH_OUTPUT;
+            m[1] = watch_me;
+            watch_on = 0;
+            thr_message(watch_me, m);
+        }
+    }
+    return 0;
+}
+static int watch(void)                          /* 1: somebody tells us when there is something to read */
+{
+    long mask = 0;
+    int i;
+    if (!watch_there)
+    {
+        watch_there = -1;
+        if (thr_there())
+        {
+            watch_me = ap_id;
+            WATCH_THREADS();
+            watch_there = spr_thread(watcher, NULL, NULL, 2048, THREAD_DETACHED) > 0 ? 1 : -1;
+        }
+    }
+    if (watch_there < 0 || watch_vain)
+    {
+        return 0;
+    }
+    for (i = 0; i < MAXSESS; i++)
+    {
+        session *s = &sess[i];
+        long fd = s->tty_mode ? s->master : s->from_child;
+        if (s->used && !s->child_gone && fd >= 0)
+        {
+            if (fd > 31)
+            {
+                return 0;
+            }
+            mask |= 1L << fd;
+        }
+    }
+    if (!mask)
+    {
+        return 0;
+    }
+    watch_mask = mask;
+    if (!watch_on)
+    {
+        watch_on = 1;
+        watch_go++;
+        spr_wakeup(&watch_go, 1);
+    }
+    return 1;
+}
+
 int main(int argc, char **argv)
 {
 	int i, want_font = -1;
@@ -5020,16 +5142,25 @@ int main(int argc, char **argv)
 		 * 50 ms when nothing has come for 100 ms and every 100 ms after
 		 * another second: on a 68000 polling at 50 Hz takes a good part of
 		 * the time from the program that we are waiting for. */
-		static int quiet;
+		static int quiet, right_was;
+		/* Under SpriNT an idle MShell sleeps: watcher() tells when a shell has written
+		 * something, and the AES wakes us for either button (0x100: when they are no
+		 * longer both up).  Looking ten times a second took a tenth of an ST's time,
+		 * iconified and on other workspaces, too.  Then this is the time to wait, in ms */
+		static long idle;
 		/* single clicks from the AES (double clicks are counted below):
 		 * asked for double clicks it waits after every press, and a click
 		 * on another tab within that time came back as the second click
 		 * of the first one - the new tab's click was lost */
 		short ev = evnt_multi(MU_MESAG | MU_KEYBD | MU_TIMER | MU_BUTTON,
-		                      1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-		                      msg, rxs_pending(rx_port) ? 0L : rx_nwait || quiet < 5 ? 20L : quiet < 25 ? 50L : 100L,
+		                      idle ? 0x101 : 1, idle ? 3 : 1, idle ? 0 : 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+		                      msg, rxs_pending(rx_port) ? 0L : idle ? idle : rx_nwait || quiet < 5 ? 20L : quiet < 25 ? 50L : 100L,
 		                      &mx, &my, &mb, &ks, &key, &nc);
 		if (ev & (MU_MESAG | MU_KEYBD | MU_BUTTON)) quiet = 0;
+		if (idle && (ev & MU_BUTTON) && !(mb & 1)) ev &= ~MU_BUTTON;     /* the right one: below */
+		idle = 0;
+		if ((ev & MU_MESAG) && msg[0] == WATCH_OUTPUT) watch_vain = 1;
+		else
 		if ((ev & MU_MESAG) && !rxs_message(rx_port, msg)) do_message(msg);
 		rxs_idle(rx_port);
 		if (rx_quit) quit();
@@ -5086,7 +5217,6 @@ int main(int argc, char **argv)
 		{
 			/* the right button: the events above wait for the left one only,
 			 * so its state is watched here (it comes with every event) */
-			static int right_was;
 			int right = (mb & 2) != 0;
 			if (right && !right_was) right_click(mx, my);
 			right_was = right;
@@ -5097,8 +5227,10 @@ int main(int argc, char **argv)
 			t = hz200() - t0;
 			st_pass_sum += t; st_pass_n++;
 			if (t > st_pass_max) st_pass_max = t;
+			watch_vain = !busy && watch_vain;
 			if (busy) quiet = 0;
-			else if (quiet < 50) quiet++;
+			else if (quiet < 50) quiet += watch_there > 0 ? 10 : 1;
+			if (quiet > 50) quiet = 50;
 		}
 		if (direct_colour && pal_applied) meagre_palette(0);   /* pens back for others */
 		/* the MeagRE colours follow the active window: the AES 4.0 messages
@@ -5124,7 +5256,9 @@ int main(int argc, char **argv)
 			session *from = pending_newwin;
 			pending_newwin = 0;
 			if (from->used) newshell_window(from, newwin_spec);
+			quiet = 0;
 		}
+		if (quiet == 50 && !rx_nwait && !inv_sess && !pend_n && !(mb & 3) && watch()) idle = 5000L;
 	}
 	return 0;
 }

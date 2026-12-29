@@ -25,6 +25,8 @@ enum { ROOM_ALL, ROOM_FIRST, ROOM_NEXT, ROOM_WINDOW };
 int  engine_start(int count, char **word);       /* 0: it cannot run */
 void engine_end(void);
 long engine_tick(void);                         /* how long until the next one, in ms */
+enum { ENGINE_OUTPUT = 0x4d53 };                /* to ourselves: a shell has written something */
+void engine_output(void);
 int  engine_message(short *msg);                /* 1: it was for the terminal */
 int  engine_key(int key, int shift);
 void engine_click(int x, int y, int clicks, int shift);

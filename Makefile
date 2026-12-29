@@ -61,11 +61,11 @@ DOS     = $(wildcard src/shell/dos/*.c)
 # commands made from one source file
 SIMPLE  = cp rm mv ls cat echo pwd mkdir chmod du df grep xargs cd man less \
           find sort uniq wc cut tail time sleep vi inverse tutorial selftest date \
-          head touch tee rmdir tr nice uname cmp diff hexdump basename seq sed
+          head touch tee rmdir tr nice snice uname cmp diff hexdump basename seq sed
 # commands that use the compression library
 ZTOOLS  = gzip tar zip
 # commands that read the process table
-PTOOLS  = ps pstree top uptime killall renice free
+PTOOLS  = ps pstree top uptime killall renice srenice free
 # second names for the same program
 ALIASES = gunzip:gzip zcat:gzip unzip:zip w:uptime dirname:basename close:open
 
@@ -169,11 +169,11 @@ $(CBUILD)/libcompat.a: $(COMPAT_OBJ)
 # (with the STREX SDK, src/term/rxsdk.c: the port MSHELL.1 while REXXD runs;
 # built with libcmini when it is there, as the shells' commands are: half
 # the size of a MiNTLib build; make MSHELL_MINTLIB=1 for MiNTLib)
-$(OUT)/MSHELL.PRG: src/term/mshell.c src/term/msrexx.c src/term/rxsdk.c src/term/rexxst.h src/term/font6x8.c src/term/mshell_r.h src/version.h $(C)/faststat.h | $(OUT)
+$(OUT)/MSHELL.PRG: src/term/mshell.c src/term/msrexx.c src/term/rxsdk.c src/term/sprthrd.c src/term/sprthrd.h src/term/sprthr.S src/term/rexxst.h src/term/font6x8.c src/term/mshell_r.h src/version.h $(C)/faststat.h | $(OUT)
 ifeq ($(MSHELL_MINTLIB),)
-	$(CC) $(XFLAGS) $(LDFLAGS) $(XLDFLAGS) -o $@ src/term/mshell.c src/term/font6x8.c src/term/rxsdk.c $(XLIBS)
+	$(CC) $(XFLAGS) $(LDFLAGS) $(XLDFLAGS) -o $@ src/term/mshell.c src/term/font6x8.c src/term/rxsdk.c src/term/sprthrd.c src/term/sprthr.S $(XLIBS)
 else
-	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ src/term/mshell.c src/term/font6x8.c src/term/rxsdk.c $(GEMLIB)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ src/term/mshell.c src/term/font6x8.c src/term/rxsdk.c src/term/sprthrd.c src/term/sprthr.S $(GEMLIB)
 endif
 	rm -f $(OUT)/MSTERM.PRG $(OUT)/MSTERM*.RSC $(MAN)/MSTERM.1   # the old names
 
@@ -263,6 +263,8 @@ $(BIN)/$(call uc,$(1)).TTP: $(C)/$(1).c $(C)/procinfo.c $(C)/procinfo.h $(C)/mcp
 endef
 
 # open talks to the AES, and to the desktop with the STREX SDK
+$(BIN)/SNICE.TTP $(BIN)/SRENICE.TTP: $(C)/classes.h
+
 $(BIN)/OPEN.TTP: $(C)/open.c src/term/rxsdk.c src/term/rexxst.h $(C)/common.h $(C)/tosproc.h $(C)/faststat.h | $(BIN)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(C)/open.c src/term/rxsdk.c $(GEMLIB)
 

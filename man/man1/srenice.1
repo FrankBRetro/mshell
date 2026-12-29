@@ -1,0 +1,37 @@
+.TH SRENICE 1 "December 2026" "MSH tools" "User Commands"
+.SH NAME
+srenice \- put running programs into another priority class
+.SH SYNOPSIS
+.B srenice
+[\fB\-q\fR] \fBlow\fR|\fBnormal\fR|\fBdisplay\fR|\fBrealtime\fR \fIpid\fR|\fIname\fR ...
+.br
+.B srenice
+\fIpid\fR|\fIname\fR ...
+.SH DESCRIPTION
+.B srenice
+is \fBrenice\fR(1) with names instead of numbers.  \fBsnice\fR(1) says what the
+classes mean.  Without a class it shows in which one a program is.
+.PP
+A process is given by its number or its name, as for \fBrenice\fR.  It is
+changed with all its threads.  The number of a thread, which \fBps \-T\fR shows,
+changes only that one: a player's music can be real time while its window
+stays normal.
+.SH OPTIONS
+.TP
+.B \-q
+quiet: do not show the old and the new class
+.SH EXIT STATUS
+0 when all were changed, 1 when not, 2 for wrong options.
+.SH EXAMPLES
+.nf
+srenice low fload          \fIFLoad only gets what is left over\fR
+srenice display 42         \fIprocess 42 goes before the normal ones\fR
+srenice rtplay             \fIin which class are its threads?\fR
+.fi
+.SH NOTES
+Needs MiNT, MultiTOS or SpriNT.  MagiC has no call for it.
+.SH SEE ALSO
+.BR snice (1),
+.BR renice (1),
+.BR ps (1),
+.BR top (1)
