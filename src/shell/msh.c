@@ -257,6 +257,43 @@ static int is_gem_program(const char *path)
 	return !strcasecmp(dot, ".prg") || !strcasecmp(dot, ".app") || !strcasecmp(dot, ".gtp");
 }
 
+/* $WORKSPACE says where GEM programs that are started by their name go: the number of a
+ * workspace, "new", or a resolution ("low", "medium", "high", a number for the AES with a
+ * "mode=" before it), which is a new one, too.  With "stay" we stay where we are.  It is OPEN
+ * that does it: the program is started by the desktop there, by itself, and not a job of ours.
+ * So a shell that has the whole screen can start them.  1: *prog and args are OPEN's now */
+static int gem_elsewhere(char **prog, strlist *args)
+{
+	const char *w = getenv("WORKSPACE");
+	char word[24], *open;
+	strlist l;
+	int i, n, where = 0;
+
+	if (!w || !*w || tp_pexec_only()) return 0;
+	open = find_program("open");
+	if (!open) { fprintf(stderr, "%s: WORKSPACE is set, but OPEN.TTP is not on the PATH\n", SHELL_NAME); return 0; }
+	linit(&l);
+	ladd(&l, xstrdup("open"));
+	while (sscanf(w, " %23[^ ,]%n", word, &n) == 1) {
+		w += n;
+		while (*w == ' ' || *w == ',') w++;
+		if (!strcasecmp(word, "stay")) ladd(&l, xstrdup("-b"));
+		else if (!where) {
+			where = 1;
+			if (!strcasecmp(word, "new")) ladd(&l, xstrdup("-n"));
+			else if (isdigit((unsigned char)word[0])) { ladd(&l, xstrdup("-w")); ladd(&l, xstrdup(word)); }
+			else { ladd(&l, xstrdup("-r")); ladd(&l, xstrdup(strncasecmp(word, "mode=", 5) ? word : word + 5)); }
+		}
+	}
+	if (!where) { lfree(&l); free(open); return 0; }        /* only "stay" */
+	ladd(&l, *prog);
+	for (i = 1; i < args->n; i++) ladd(&l, xstrdup(args->v[i]));
+	lfree(args);
+	*args = l;
+	*prog = open;
+	return 1;
+}
+
 #ifdef __MINT__
 /* the extended shel_write() parameter block (AES 4.0) */
 typedef struct {
@@ -1959,7 +1996,7 @@ static int run_pipeline(pipeline *pl, const char *text, int bg)
 		} else if (args.n > 0) {
 			prog = find_program(args.v[0]);
 			if (!prog) not_found_status = report_not_found(args.v[0]);
-			else gem = is_gem_program(prog);
+			else if ((gem = is_gem_program(prog)) != 0 && gem_elsewhere(&prog, &args)) gem = 0;
 		}
 		for (k = 0; k < c->nr; k++) if (c->r[k].type == T_LT) in_redirected = 1;
 		if (i < pl->n - 1 && tp_pexec_only()) {

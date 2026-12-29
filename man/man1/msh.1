@@ -260,6 +260,15 @@ names) and \fBMSH.RC\fR next to \fBMSH.TTP\fR is used, e.g.
 .fi
 .SH ENVIRONMENT
 .TP
+.B WORKSPACE
+Where GEM programs that are started by their name go: the number of a workspace,
+\fBnew\fR, or \fBlow\fR, \fBmedium\fR or \fBhigh\fR for a new one with that
+resolution.  With \fBstay\fR as well (WORKSPACE="2 stay") the shell stays the one that is
+shown.  The program is started there by itself, as by
+.BR open (1),
+and the shell goes on at once.  Also for one command: WORKSPACE=low fpaint.  Without it
+they start in the workspace of the shell.  (SpriNT)
+.TP
 .B PS1
 the prompt.  \fB\\w\fR is the directory (with \fB~\fR for \fB$HOME\fR),
 \fB\\W\fR its last part, \fB\\u\fR the user, \fB\\h\fR the host, \fB\\$\fR
