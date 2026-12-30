@@ -2933,6 +2933,8 @@ static int add_tab(win *w)
 	text_area(w, &text);
 	resize_session(s, text.g_h / cell_h, text.g_w / cell_w);
 	s->top_line = 0; s->abs_top = 0; s->filled = s->rows; s->cx = s->cy = 0;
+	/* over the whole screen there is no menu bar that would tell how to leave it */
+	if (vcon) term_puts(s, "Control Alternate and an arrow key: the screen on that side, Tab: the next one\r\n");
 	start_child(s);
 	switch_tab(w, w->cur);
 	return 0;
@@ -3200,6 +3202,15 @@ static void copy_selection(session *s)
 	if (l1 < oldest_line(s)) { l1 = oldest_line(s); c1 = 0; }
 	clip_file(path);
 	f = fopen(path, "wb");
+	if (!f) {                       /* the AES has a name for the folder, but nobody made it */
+		char *b = strrchr(path, '\\');
+		if (b) {
+			*b = 0;
+			(void)Dcreate(path);
+			*b = '\\';
+			f = fopen(path, "wb");
+		}
+	}
 	if (!f) {
 		alert(1, AL_CLIP);
 		return;
@@ -3659,17 +3670,23 @@ static const char *s_key[S_COUNT] = {
 };
 
 /* Default settings: the shell's PATH and MANPATH are MSHELL's own
- * folders, assuming the installation in C:\APPS\MSHELL, and are not
+ * folders, wherever it was started from, and are not
  * inherited from the desktop's environment.  MSHELL.INF (written by the
  * Environment dialog) overrides them. */
 #define INSTALL_DIR "C:\\APPS\\MSHELL"
+
+static void own_folder(char *to, const char *name)
+{
+	if (app_dir[0] && app_dir[1] == ':' && strlen(app_dir) + strlen(name) <= SLEN) sprintf(to, "%s%s", app_dir, name);
+	else sprintf(to, "%s\\%s", INSTALL_DIR, name);
+}
 
 static void settings_from_env(void)
 {
 	const char *home = getenv("HOME");
 	int k;
-	strcpy(settings[S_PATH], INSTALL_DIR "\\BIN");
-	strcpy(settings[S_MANPATH], INSTALL_DIR "\\MAN");
+	own_folder(settings[S_PATH], "BIN");
+	own_folder(settings[S_MANPATH], "MAN");
 	strncpy(settings[S_HOME], home ? home : "", SLEN);
 	settings[S_HOME][SLEN] = 0;
 	strcpy(settings[S_PAGER], "less");
@@ -3757,6 +3774,11 @@ static void load_inf(void)
 		}
 	}
 	fclose(f);
+	/* saved when it was in C:\APPS\MSHELL, or by a version that took that for granted */
+	for (k = 0; k < NPROF; k++) {
+		if (!strcasecmp(prof[k].set[S_PATH], INSTALL_DIR "\\BIN")) own_folder(prof[k].set[S_PATH], "BIN");
+		if (!strcasecmp(prof[k].set[S_MANPATH], INSTALL_DIR "\\MAN")) own_folder(prof[k].set[S_MANPATH], "MAN");
+	}
 	/* older MSHELL.INF files: one set of settings for every shell */
 	for (k = 1; k < NPROF; k++) {
 		profile *p = &prof[k], *m = &prof[P_MSH];
@@ -4710,6 +4732,14 @@ static void do_key(short key, short kstate)
 	if (shift && scan == 0x50) { set_view(s, s->view - (s->rows - 1)); return; }
 	if (shift && scan == 0x47) { set_view(s, s->filled); return; }
 
+	/* Control with C and Shift, or with marked text; with V and Shift */
+	if (ctrl && ascii == 3 && (shift || s->sel_on)) {
+		copy_selection(s);
+		clear_selection(s);
+		return;
+	}
+	if (ctrl && ascii == 22 && shift) { paste_clipboard(s); return; }
+
 	if (s->view) set_view(s, 0);
 	if (s->sel_on) clear_selection(s);
 
@@ -5153,7 +5183,11 @@ int main(int argc, char **argv)
 	setup_font_dialog();
 	if (!gdos_ok) menu_ienable(menu, I_FGDOS, 0);
 	if (!vcon) menu_bar(menu, 1);
-	menu_register(ap_id, "  MShell ");
+	{
+		/* over the whole screen there is one shell, and the menu of the workspaces tells which */
+		static const char *const names[] = { "  MSH ", "  ASH ", "  VSH ", "  CP/M ", "  DOS " };
+		menu_register(ap_id, vcon && !prog_from_cmdline ? names[shell_kind == SH_ASH ? 1 : shell_kind == SH_VSH ? 2 : shell_kind == SH_CPM ? 3 : shell_kind == SH_DOS ? 4 : 0] : "  MShell ");
+	}
 	set_boost(pri_boost);                     /* View > Boost MultiShell */
 
 	/* each shell's font: as saved, else the system font (8x8 on low and
