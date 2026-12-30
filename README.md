@@ -244,6 +244,8 @@ can also just `export PATH=...`.
 
 ## Licence
 
+The code was written with an AI model, Anthropic's Claude, directed and tested by Francis C Bullen.
+
 Copyright (c) 2026 Francis C Bullen. Released under the MIT License; see
 `LICENSE` for the full text.
 
