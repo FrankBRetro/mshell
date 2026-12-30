@@ -263,7 +263,7 @@ static short char_h_aes;
 static short cell_w = 8, cell_h = 16, font_mode = FONT_SYS;
 static short tab_h = 14, tab_ch = 8, tab_cw = 8;    /* tab bar metrics */
 static short sys_h_big = 13;
-static const short wkind = NAME | CLOSER | FULLER | MOVER | SIZER |
+static short wkind = NAME | CLOSER | FULLER | MOVER | SIZER |
                            UPARROW | DNARROW | VSLIDE;
 static int sb_lines = SB_DEFAULT;
 static int width;                 /* cells per stored line */
@@ -421,6 +421,9 @@ static void start_mcpu(void)
  * MSHELL.PRG) or the program in the "Own shell" setting */
 enum { SH_MSH, SH_ASH, SH_OWN, SH_VSH, SH_CPM, SH_DOS };
 static int shell_kind = SH_MSH;
+static int vcon;                    /* -v: over the whole screen, without a menu bar */
+static int vcon_over;               /* its shell has ended */
+static int no_session;              /* the shell was named: not DEFAULT.MSS */
 static int ash_unix;                /* ASH: Unix commands on its path too */
 static win *pending_newtab;       /* a shell asked for a new tab (NEWSHELL) */
 static int newtab_pk = -1;        /* ... of its own kind: the next tab's profile */
@@ -3008,6 +3011,7 @@ static win *open_win(int pk, const GRECT *at)
 	if (r.g_y + r.g_h > desk_y + desk_h) r.g_y = desk_y + desk_h - r.g_h;
 	if (r.g_x < desk_x) r.g_x = desk_x;
 	if (r.g_y < desk_y) r.g_y = desk_y;
+	if (vcon) wind_calc(WC_BORDER, 0, desk_x, desk_y, desk_w, desk_h, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
 	snap(w, &r);
 	sprintf(w->title, " %s %d ", APPNAME, (int)(w - wins) + 1);
 	wind_set_str(w->wh, WF_NAME, w->title);
@@ -4893,6 +4897,8 @@ static int poll_all(void)
 				term_puts(s, "\r\n\033p");
 				term_puts(s, fstr(TM_FINISHED));
 				term_puts(s, "\033q");
+				if (vcon && !(r & 0xffff) && any_window() == 1 && s->win && s->win->ntabs == 1)
+					vcon_over = 1;          /* a console goes with its shell, unless that was an error */
 			}
 		}
 	}
@@ -5057,6 +5063,15 @@ int main(int argc, char **argv)
 	 * try to start a program when we quit */
 	if (_AESversion >= 0x0400) shel_write(9, 0x0101, 0, NULL, NULL);
 	if (!open_vdi()) { appl_exit(); return 1; }
+	for (i = 1; i < argc; i++)
+		if (!strcmp(argv[i], "-v")) vcon = 1;
+		else if (!strcmp(argv[i], "-e")) break;
+	if (vcon) {
+		/* a console over the whole screen (the command vcon): SpriNT's AES
+		 * takes away the menu bar of our workspace, until we end */
+		wkind = 0;
+		if (_AESversion >= 0x0400) shel_write(0x57, 24, 1, NULL, NULL);
+	}
 	wind_get(0, WF_WORKXYWH, &desk_x, &desk_y, &desk_w, &desk_h);
 
 	find_app_dir();
@@ -5085,7 +5100,17 @@ int main(int argc, char **argv)
 		} else if (!strcmp(argv[i], "-p")) {
 			use_pty = 0;
 		} else if (!strcmp(argv[i], "-e") && i + 1 < argc) {
-			strncpy(prog, argv[++i], sizeof prog - 1);
+			static const char *const names[] = { "msh", "ash", "vsh", "cpm", "dos" };
+			static const char kinds[] = { SH_MSH, SH_ASH, SH_VSH, SH_CPM, SH_DOS };
+			int k;
+			i++;
+			for (k = 0; k < 5 && strcasecmp(argv[i], names[k]); k++) ;
+			if (k < 5) {                                    /* one of ours, with its settings */
+				shell_kind = kinds[k];
+				no_session = 1;
+				break;
+			}
+			strncpy(prog, argv[i], sizeof prog - 1);
 			prog_from_cmdline = 1;
 			prog_args[0] = 0;
 			for (i++; i < argc; i++) {
@@ -5127,7 +5152,7 @@ int main(int argc, char **argv)
 	setup_env_dialog();
 	setup_font_dialog();
 	if (!gdos_ok) menu_ienable(menu, I_FGDOS, 0);
-	menu_bar(menu, 1);
+	if (!vcon) menu_bar(menu, 1);
 	menu_register(ap_id, "  MShell ");
 	set_boost(pri_boost);                     /* View > Boost MultiShell */
 
@@ -5164,7 +5189,7 @@ int main(int argc, char **argv)
 		/* DEFAULT.MSS next to MSHELL.PRG: the session to start with */
 		char def[300];
 		sprintf(def, "%sDEFAULT.MSS", app_dir);
-		if (prog_from_cmdline || open_session_file(def) <= 0)
+		if (vcon || no_session || prog_from_cmdline || open_session_file(def) <= 0)
 			if (new_window() < 0) quit();
 	}
 	/* STREX: the port MSHELL.1, while REXXD runs (nothing without it) */
@@ -5207,7 +5232,7 @@ int main(int argc, char **argv)
 		else
 		if ((ev & MU_MESAG) && !rxs_message(rx_port, msg)) do_message(msg);
 		rxs_idle(rx_port);
-		if (rx_quit) quit();
+		if (rx_quit || vcon_over) quit();
 		if (ev & MU_KEYBD) {
 			/* every key typed so far, then one wait for the echo: a fast
 			 * typist's keys went one per pass, each waiting on its echo */

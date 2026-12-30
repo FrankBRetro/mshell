@@ -3,7 +3,7 @@
 mshell \- MultiShell (MSHELL.PRG, formerly MSTERM.PRG): GEM console windows with tabs for MultiTOS / MiNT
 .SH SYNOPSIS
 .B MSHELL.PRG
-[\fB\-f s\fR|\fB8\fR|\fB6\fR] [\fB\-s\fR \fIlines\fR] [\fB\-e\fR \fIprogram\fR [\fIargs\fR...]]
+[\fB\-f s\fR|\fB8\fR|\fB6\fR] [\fB\-s\fR \fIlines\fR] [\fB\-v\fR] [\fB\-e\fR \fIprogram\fR [\fIargs\fR...]]
 .SH DESCRIPTION
 .B MShell
 opens GEM windows that behave as VT52 terminals (the TOS console
@@ -269,6 +269,10 @@ scroll-back size per tab
 .TP
 .B \-p
 plain pipes instead of pseudo-terminals (see SAFE MODE)
+.TP
+.B \-v
+A console: one window without a frame over the whole screen, and no menu bar
+(under SpriNT); see \fBvcon\fR(1).
 .TP
 .BI \-e " program args"
 run \fIprogram\fR instead of the shell

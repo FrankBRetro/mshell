@@ -142,7 +142,7 @@ VCMDS   := $(shell sed -n 's/^VERBX."\([A-Z]*\)", \(c_[a-z0-9_]*\),.*/\1:\2/p' s
 VCMD_TTPS = $(foreach c,$(VCMDS),$(OUT)/SYSEXE/$(call uc8,$(firstword $(subst :, ,$(c)))).TTP)
 SHELLH  = src/shell/util.h src/shell/extcmd.h
 
-TOOLS   = $(foreach t,$(SIMPLE) $(ZTOOLS) $(PTOOLS) open,$(BIN)/$(call uc,$(t)).TTP) \
+TOOLS   = $(foreach t,$(SIMPLE) $(ZTOOLS) $(PTOOLS) open vcon,$(BIN)/$(call uc,$(t)).TTP) \
           $(foreach a,$(ALIASES),$(BIN)/$(call uc,$(firstword $(subst :, ,$(a)))).TTP)
 PAGES   = $(foreach p,$(wildcard man/man1/*.1),$(MAN)/$(call uc,$(notdir $(p))))
 DOCS    = $(patsubst DOC/%,$(OUT)/DOC/%,$(wildcard DOC/*.TXT))
@@ -265,7 +265,10 @@ endef
 # open talks to the AES, and to the desktop with the STREX SDK
 $(BIN)/SNICE.TTP $(BIN)/SRENICE.TTP: $(C)/classes.h
 
-$(BIN)/OPEN.TTP: $(C)/open.c src/term/rxsdk.c src/term/rexxst.h $(C)/common.h $(C)/tosproc.h $(C)/faststat.h | $(BIN)
+$(BIN)/VCON.TTP: $(C)/vcon.c $(C)/dospath.h $(C)/common.h | $(BIN)
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(C)/vcon.c $(GEMLIB)
+
+$(BIN)/OPEN.TTP: $(C)/open.c $(C)/dospath.h src/term/rxsdk.c src/term/rexxst.h $(C)/common.h $(C)/tosproc.h $(C)/faststat.h | $(BIN)
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(C)/open.c src/term/rxsdk.c $(GEMLIB)
 
 define ALIAS_RULE
