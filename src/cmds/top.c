@@ -15,6 +15,7 @@
 #include "procinfo.h"
 #include <time.h>
 #include <termios.h>
+#include "suspend.h"
 #include <sys/time.h>
 #include <sys/types.h>
 
@@ -52,11 +53,23 @@ static void raw_mode(int on)
 		t.c_cc[VMIN] = 1;
 		t.c_cc[VTIME] = 0;
 		tcsetattr(0, TCSANOW, &t);
+		if (!pipe_term && can_suspend()) stop_key(0, 1);        /* ^Z comes as a key */
 		raw_on = 1;
 	} else if (!on && raw_on) {
+		stop_key(0, 0);
 		tcsetattr(0, TCSANOW, &saved);
 		raw_on = 0;
 	}
+}
+
+static void suspend(void)                       /* ^Z */
+{
+	fputs(vt52 ? "\033e" : "\033[?25h", stdout);
+	raw_mode(0);
+	stop_here();
+	raw_mode(1);
+	fputs(vt52 ? "\033f" : "\033[?25l", stdout);
+	clear_screen();
 }
 
 static int cmp_rows(const void *a, const void *b)
@@ -282,6 +295,7 @@ int main(int argc, char **argv)
 			select(0, 0, 0, 0, &tv);
 		}
 		if (k == 'q' || k == 'Q' || k == 3 || k == 4) break;
+		if (k == 26 && !pipe_term && can_suspend()) suspend();
 		if (k == 'c') sort_by = SORT_CPU;
 		if (k == 'm') sort_by = SORT_MEM;
 		if (k == 'p') sort_by = SORT_PID;

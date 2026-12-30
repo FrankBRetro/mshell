@@ -17,6 +17,7 @@
 #include <ctype.h>
 #include <fcntl.h>
 #include <termios.h>
+#include "suspend.h"
 
 typedef struct { int line, off; char attr; } drow;
 
@@ -273,14 +274,38 @@ static void tty_raw(void)
 	t.c_cc[VMIN] = 1;
 	t.c_cc[VTIME] = 0;
 	tcsetattr(tty, TCSANOW, &t);
+	if (can_suspend()) stop_key(tty, 1);          /* ^Z: getkey() */
 }
 
-static void tty_restore(void) { tcsetattr(tty, TCSANOW, &saved); }
+static void tty_restore(void) { stop_key(tty, 0); tcsetattr(tty, TCSANOW, &saved); }
 
+static int one_key(void);
+
+/* a key; ^Z stops us here, and fg brings us back */
 static int getkey(void)
 {
+	int c;
+
+	while ((c = one_key()) == 26 && can_suspend()) {
+		goto_row(scr_rows - 1);
+		clear_eol();
+		fflush(stdout);
+		tty_restore();
+		stop_here();
+		tty_raw();
+		redraw();
+	}
+	return c;
+}
+
+static int one_key(void)
+{
 	unsigned char c;
-	if (read(tty, &c, 1) != 1) return 'q';
+	int n;
+
+	do n = read(tty, &c, 1);
+	while (n < 0 && errno == EINTR);              /* stopped by somebody else, and back */
+	if (n != 1) return 'q';
 	if (c == 27) {
 		unsigned char k;
 		if (read(tty, &k, 1) != 1) return 27;

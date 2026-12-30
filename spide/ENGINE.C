@@ -7,6 +7,7 @@
 #include <work.h>
 #include "ENGINE.H"
 extern short _mouse_b;                          /* formlow.h: the mouse buttons as the last event had them */
+#define OWN_GLASS                               /* see-through: pane_of() below, for each tab */
 #define LIBCMINI                                /* its small library's names for signals and the like */
 
 typedef struct { OBJECT *mn_tree; short mn_menu, mn_item, mn_scroll, mn_keystate; } MENU;

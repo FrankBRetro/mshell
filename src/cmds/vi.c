@@ -21,6 +21,7 @@
 #include "common.h"
 #include <ctype.h>
 #include <signal.h>
+#include "suspend.h"
 #include <termios.h>
 #include <sys/time.h>
 #ifdef __MINT__
@@ -895,6 +896,21 @@ static void ex_substitute(int l1, int l2, const char *arg)
 	cx = 0;
 }
 
+/* ^Z and :stop.  In raw mode the terminal leaves the key to us */
+static void suspend(void)
+{
+	if (!can_suspend()) { strcpy(msg, "This shell has no job control"); return; }
+	gotoxy(rows - 1, 0);
+	clear_eol();
+	if (vt52) oputs("\033v");
+	oflush();
+	raw_off();
+	stop_here();
+	raw_on();
+	if (vt52) oputs("\033w\033e");
+	redraw(0, 1);
+}
+
 static void ex_command(const char *cmdline)
 {
 	const char *p = cmdline;
@@ -938,6 +954,7 @@ static void ex_command(const char *cmdline)
 		if (cmd[0] != 'w' || cmd[1] == 'q') quit_flag = 1;
 		return;
 	}
+	if (!strcmp(cmd, "stop") || !strcmp(cmd, "st") || !strcmp(cmd, "suspend") || !strcmp(cmd, "sus")) { suspend(); return; }
 	if (!strcmp(cmd, "e") || !strcmp(cmd, "edit")) {
 		if (modified && !force) { strcpy(msg, "No write since last change (add ! to override)"); return; }
 		load(arg[0] ? arg : fname);
@@ -1355,6 +1372,9 @@ static void normal_mode(void)
 			break;
 		case 12:                                    /* ^L */
 			redraw(0, 1);
+			break;
+		case 26:                                    /* ^Z */
+			suspend();
 			break;
 		case 27:
 			break;

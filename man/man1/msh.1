@@ -128,6 +128,10 @@ starts a background job and prints its number and process ID, e.g.
 .B ^Z
 stops the job that is running in the foreground; it is listed as
 \fBStopped\fR.
+Jobs in the background are not touched, as on Unix: use
+.B fg
+and then ^Z, or
+.BR "kill \-STOP %1" .
 .TP
 .B jobs
 lists running and stopped jobs.  \fB+\fR marks the current job, \fB\-\fR

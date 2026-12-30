@@ -752,7 +752,7 @@ static void show(void)
 		}
 	}
 	close(fd[1]);
-	waitpid(pid, 0, 0);
+	while (waitpid(pid, 0, 0) < 0 && errno == EINTR) ;      /* ^Z and fg wake us, too */
 }
 
 static void usage(void)

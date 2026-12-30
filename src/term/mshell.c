@@ -246,6 +246,7 @@ typedef struct win {
 	long geom_until;                 /* a new size: the AES's WM_REDRAW draws it, or refresh() after this time */
 	int meagre;                    /* draws with a profile's own colours (profile + 1), or 0 */
 	short lay_fm, lay_gid, lay_gpt;   /* the font it was laid out for (a tab's) */
+	short glass[3];                /* what see_through() has told the AES */
 } win;
 
 static session sess[MAXSESS];
@@ -1814,6 +1815,8 @@ static void set_font(int mode) { set_font_in(top_win(), mode); }
  * for the active window that uses them, the normal ones elsewhere */
 static void meagre_palette(int on);
 
+static void see_through(void);
+
 static void use_colours(struct win *w)
 {
 	if (direct_colour) {
@@ -1846,6 +1849,7 @@ static void set_tab_inverse(session *s, int on)
 	if (s->win && is_visible(s)) {
 		inverse = on;
 		redraw_all(s->win);
+		see_through();
 	}
 	update_menu_checks();
 }
@@ -1886,6 +1890,44 @@ static void meagre_palette(int on)
 	pal_applied = on;
 }
 
+/* SpriNTtoMac puts windows together with what is below them, and shows it
+ * through one colour of a window: here the background of the text.  How much is
+ * its setting for windows in the control panel (100: solid).  Nothing on
+ * other systems */
+enum { WF_GLASS = 0x5753, WORKSPACES = 0x5753, SHW_WORKSPACE = 0x57, SETTING = 5, OF_WINDOWS = 8 };
+
+static void see_through(void)
+{
+#ifndef OWN_GLASS                       /* the SpIDE version has a setting for each tab */
+	static int mac = -1;
+	int i, solid;
+
+	if (mac < 0) {
+		short yes = 0, a, b, c;
+		mac = aes_global[0] >= 0x400 && appl_getinfo(WORKSPACES, &yes, &a, &b, &c) && yes == 1;
+	}
+	if (!mac) return;
+	solid = shel_write(SHW_WORKSPACE, SETTING, OF_WINDOWS << 8 | 0xff, NULL, NULL);
+	solid = (solid & 0xff00) == 0x100 ? solid & 0xff : 100;
+	if (solid < 10 || solid > 100) solid = 100;
+	for (i = 0; i < MAXWIN; i++) {
+		win *w = &wins[i];
+		session *s = w->used ? cur_sess(w) : 0;
+		short c[3], now[3];
+
+		if (!s) continue;
+		if (w->meagre) pal_vdi(s->pal[s->inverse ? 1 : 0], c);
+		else vq_color(vdih, s->inverse ? 1 : 0, 0, c);
+		now[0] = (short)solid;
+		now[1] = (short)((c[0] * 255L + 500) / 1000);
+		now[2] = (short)((unsigned short)((c[1] * 255L + 500) / 1000) << 8 | (unsigned short)((c[2] * 255L + 500) / 1000));
+		if (!memcmp(now, w->glass, sizeof now) || (solid == 100 && !w->glass[0])) continue;
+		memcpy(w->glass, now, sizeof now);
+		wind_set(w->wh, WF_GLASS, now[0], 1, now[1], now[2]);        /* 1: what is below is blurred */
+	}
+#endif
+}
+
 /* follow the active window: called on window messages and regularly.
  * With 16 or more colours the MeagRE colours go into four spare pens
  * (12-15); with four (ST medium resolution) into the whole palette. */
@@ -1895,7 +1937,7 @@ static void update_palette(void)
 	win *top = top_win(), *want = top && top->meagre ? top : 0, *old = pal_win;
 	if (n_colours < 4) want = 0;
 	update_menu_checks();
-	if (direct_colour) return;             /* nothing to switch: see use_colours */
+	if (direct_colour) { see_through(); return; }  /* nothing to switch: see use_colours */
 	if (want == pal_win && (!want || pal_applied == want->meagre)) return;
 	pal_win = want;
 	meagre_palette(want ? want->meagre : 0);
@@ -2943,6 +2985,7 @@ static win *open_win(int pk, const GRECT *at)
 	}
 	memset(w, 0, sizeof *w);
 	w->wh = wind_create(wkind, desk_x, desk_y, desk_w, desk_h);
+	memset(w->glass, 0, sizeof w->glass);
 	if (w->wh < 0) {
 		alert(1, AL_AESWIN);
 		return 0;
@@ -4698,6 +4741,7 @@ static void do_message(short *msg)
 	win *w;
 	if (msg[0] == MN_SELECTED) { do_menu(msg[3], msg[4]); return; }
 	if (msg[0] == AP_TERM) quit();
+	if (msg[0] == 0x5448) { update_palette(); return; }    /* the control panel: a setting has changed */
 	w = find_win(msg[3]);
 	if (msg[0] == AP_DRAGDROP) { dd_receive(w, msg); return; }   /* (refused if not ours) */
 	if (!w) return;
