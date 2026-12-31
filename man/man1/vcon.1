@@ -5,17 +5,17 @@ vcon \- a console over the whole screen, in a workspace of its own
 .B vcon
 [\fB\-n\fR \fIcount\fR] [\fBmsh\fR|\fBash\fR|\fBvsh\fR|\fBcpm\fR|\fBdos\fR | \fIprogram\fR [\fIargs\fR...]]
 .SH DESCRIPTION
-Opens a workspace with nothing but a shell in it: no menu bar, and a window
-without a frame, 80 by 25 characters in ST medium.  They are like the virtual
-consoles of Linux: Control\-Alternate and a digit goes from one to the other.
+Opens a workspace with nothing but a shell in it: a window without a frame, as
+large as the screen below the menu bar.  They are like the virtual consoles of
+Linux: Control\-Alternate and a digit goes from one to the other, and so does
+the menu at the right of the menu bar.
 .PP
 Without a name it is the shell that MShell starts with; a \fIprogram\fR runs
 instead of a shell.  When it ends, the workspace is closed.  After an error it
 stays until a key is pressed, so that one can read what was wrong.
 .PP
 It is MShell, with the option \fB\-v\fR.  This needs SpriNT and its AES.  The
-same is in the menu for workspaces, "New workspace..."; "Four..." there makes four of
-them, each with a desktop, the programs or a shell.
+same is in the menu for workspaces: "New workspace...", and a shell for "With".
 .SH OPTIONS
 .TP
 .B \-n count

@@ -237,6 +237,7 @@ typedef struct session {
 typedef struct win {
 	int used;
 	short wh;
+	short kind;                    /* its gadgets */
 	session *tab[MAXTAB];
 	int ntabs, cur;
 	short is_full;
@@ -421,7 +422,7 @@ static void start_mcpu(void)
  * MSHELL.PRG) or the program in the "Own shell" setting */
 enum { SH_MSH, SH_ASH, SH_OWN, SH_VSH, SH_CPM, SH_DOS };
 static int shell_kind = SH_MSH;
-static int vcon;                    /* -v: over the whole screen, without a menu bar */
+static int vcon;                    /* -v: a window without a frame, as large as the screen below the menu bar */
 static int vcon_over;               /* its shell has ended */
 static int no_session;              /* the shell was named: not DEFAULT.MSS */
 static int ash_unix;                /* ASH: Unix commands on its path too */
@@ -1437,7 +1438,7 @@ static void snap(win *w, GRECT *r)
 	short wx, wy, ww, wh2;
 	int th = win_tabh(w);
 	use_win(w);
-	wind_calc(WC_WORK, wkind, r->g_x, r->g_y, r->g_w, r->g_h, &wx, &wy, &ww, &wh2);
+	wind_calc(WC_WORK, w->kind, r->g_x, r->g_y, r->g_w, r->g_h, &wx, &wy, &ww, &wh2);
 	/* The window may be any size, so it can reach the screen edge (as
 	 * an MeagRE Shell window does); the text uses whole character cells
 	 * and the strip left over at the right and bottom is background. */
@@ -1447,7 +1448,7 @@ static void snap(win *w, GRECT *r)
 	if (ww < 10 * cell_w) ww = 10 * cell_w;
 	if (wh2 < 3 * cell_h) wh2 = 3 * cell_h;
 	wh2 += th;
-	wind_calc(WC_BORDER, wkind, wx, wy, ww, wh2, &r->g_x, &r->g_y, &r->g_w, &r->g_h);
+	wind_calc(WC_BORDER, w->kind, wx, wy, ww, wh2, &r->g_x, &r->g_y, &r->g_w, &r->g_h);
 }
 
 static int geom_no_redraw;                 /* switch_tab: it draws the tab itself */
@@ -2933,8 +2934,6 @@ static int add_tab(win *w)
 	text_area(w, &text);
 	resize_session(s, text.g_h / cell_h, text.g_w / cell_w);
 	s->top_line = 0; s->abs_top = 0; s->filled = s->rows; s->cx = s->cy = 0;
-	/* over the whole screen there is no menu bar that would tell how to leave it */
-	if (vcon) term_puts(s, "Control Alternate and an arrow key: the screen on that side, Tab: the next one\r\n");
 	start_child(s);
 	switch_tab(w, w->cur);
 	return 0;
@@ -2989,7 +2988,8 @@ static win *open_win(int pk, const GRECT *at)
 		return 0;
 	}
 	memset(w, 0, sizeof *w);
-	w->wh = wind_create(wkind, desk_x, desk_y, desk_w, desk_h);
+	w->kind = vcon && !n ? 0 : wkind;         /* the first one is the console; more of them can be moved */
+	w->wh = wind_create(w->kind, desk_x, desk_y, desk_w, desk_h);
 	memset(w->glass, 0, sizeof w->glass);
 	if (w->wh < 0) {
 		alert(1, AL_AESWIN);
@@ -3000,7 +3000,7 @@ static win *open_win(int pk, const GRECT *at)
 	w->last_slpos = w->last_slsize = -1;
 	load_prof(pk);
 	w->lay_fm = req_fm; w->lay_gid = req_gid; w->lay_gpt = req_gpt;
-	wind_calc(WC_BORDER, wkind, desk_x, desk_y, 80 * cell_w, 25 * cell_h,
+	wind_calc(WC_BORDER, w->kind, desk_x, desk_y, 80 * cell_w, 25 * cell_h,
 	          &r.g_x, &r.g_y, &r.g_w, &r.g_h);
 	if (at && at->g_w > 0 && at->g_h > 0) { r.g_w = at->g_w; r.g_h = at->g_h; }
 	if (r.g_w > desk_w) r.g_w = desk_w;
@@ -3013,7 +3013,7 @@ static win *open_win(int pk, const GRECT *at)
 	if (r.g_y + r.g_h > desk_y + desk_h) r.g_y = desk_y + desk_h - r.g_h;
 	if (r.g_x < desk_x) r.g_x = desk_x;
 	if (r.g_y < desk_y) r.g_y = desk_y;
-	if (vcon) wind_calc(WC_BORDER, 0, desk_x, desk_y, desk_w, desk_h, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
+	if (!w->kind) wind_calc(WC_BORDER, 0, desk_x, desk_y, desk_w, desk_h, &r.g_x, &r.g_y, &r.g_w, &r.g_h);
 	snap(w, &r);
 	sprintf(w->title, " %s %d ", APPNAME, (int)(w - wins) + 1);
 	wind_set_str(w->wh, WF_NAME, w->title);
@@ -5096,12 +5096,6 @@ int main(int argc, char **argv)
 	for (i = 1; i < argc; i++)
 		if (!strcmp(argv[i], "-v")) vcon = 1;
 		else if (!strcmp(argv[i], "-e")) break;
-	if (vcon) {
-		/* a console over the whole screen (the command vcon): SpriNT's AES
-		 * takes away the menu bar of our workspace, until we end */
-		wkind = 0;
-		if (_AESversion >= 0x0400) shel_write(0x57, 24, 1, NULL, NULL);
-	}
 	wind_get(0, WF_WORKXYWH, &desk_x, &desk_y, &desk_w, &desk_h);
 
 	find_app_dir();
@@ -5182,7 +5176,7 @@ int main(int argc, char **argv)
 	setup_env_dialog();
 	setup_font_dialog();
 	if (!gdos_ok) menu_ienable(menu, I_FGDOS, 0);
-	if (!vcon) menu_bar(menu, 1);
+	menu_bar(menu, 1);
 	{
 		/* over the whole screen there is one shell, and the menu of the workspaces tells which */
 		static const char *const names[] = { "  MSH ", "  ASH ", "  VSH ", "  CP/M ", "  DOS " };

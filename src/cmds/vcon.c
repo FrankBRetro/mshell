@@ -8,8 +8,8 @@
  * vcon - a console over the whole screen, in a workspace of its own
  *   vcon [-n count] [msh|ash|vsh|cpm|dos | program [args...]]
  *
- * As the virtual consoles of Linux: no menu bar and no window frames, 80 x 25 characters in
- * ST medium.  It is MShell (MSHELL.PRG -v), started by the AES in a new workspace, so
+ * As the virtual consoles of Linux: a window without a frame, as large as the screen below the
+ * menu bar.  It is MShell (MSHELL.PRG -v), started by the AES in a new workspace, so
  * Control-Alternate and a digit goes from one to the other, and the workspace is gone when
  * the shell in it ends.
  */
