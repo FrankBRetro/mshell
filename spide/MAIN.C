@@ -743,7 +743,7 @@ static int glass_open;
 /* what was chosen last is for all new tabs. As long as nothing was, one sees a little of what is below */
 void ui_glass_first(GLASS *g)
 {
-    long v = setting_number("glass", 1000 + 80);
+    long v = setting_number("glass", 1000 + 60);
     g->solid = v < 0 || v > 1100 ? 0 : v % 1000 && v % 1000 < 10 ? 10 : v % 1000 > 100 ? 100 : v % 1000;
     g->blur = v >= 1000 || !v;
 }

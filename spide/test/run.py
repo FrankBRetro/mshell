@@ -131,11 +131,11 @@ class Tests(unittest.TestCase):
     def test_glass(self):                       # each tab has its own; it is seen at once, Cancel takes it back, and all new tabs begin with it
         parts = lambda out: [tuple(map(int, l.split()[5:7])) for l in out.split('\n') if l.startswith('PART ')]
         mac = dict(EMU_GLASS=40, EMU_DEPTH=32)
-        self.assertEqual(set(parts(self.go('idle 3\n', **mac))), {(80, 1)})                  # see-through from the beginning
-        out = self.go('menu View|See-through\nidle 3\nexpect The text of tab 1 MSH\nexpect 80 %\nclicktext Blurred\nidle 2\nshot g.ppm\nclicktext Cancel\nidle 3\nabsent The text of tab\n', **mac)
-        self.assertIn((80, 0), parts(out))
-        self.assertEqual(parts(out)[-1], (80, 1))
-        out = self.go('menu View|See-through\nidle 3\ndrag 368 207 215 207\nidle\nexpect 10 %\nclicktext OK\nidle 3\nkey AltT\nidle 9\nexpect 2 MSH\n'
+        self.assertEqual(set(parts(self.go('idle 3\n', **mac))), {(60, 1)})                  # see-through from the beginning
+        out = self.go('menu View|See-through\nidle 3\nexpect The text of tab 1 MSH\nexpect 60 %\nclicktext Blurred\nidle 2\nshot g.ppm\nclicktext Cancel\nidle 3\nabsent The text of tab\n', **mac)
+        self.assertIn((60, 0), parts(out))
+        self.assertEqual(parts(out)[-1], (60, 1))
+        out = self.go('menu View|See-through\nidle 3\ndrag 335 207 215 207\nidle\nexpect 10 %\nclicktext OK\nidle 3\nkey AltT\nidle 9\nexpect 2 MSH\n'
                       'menu View|See-through\nidle 3\nexpect tab 2 MSH\nexpect 10 %\nclicktext As Window\nidle\nclicktext Cancel\nidle\n', **mac)
         self.assertIn((10, 1), parts(out))
         self.assertEqual(parts(out)[-1], (10, 1))
