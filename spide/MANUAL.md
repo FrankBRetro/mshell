@@ -15,8 +15,8 @@ the same for both.
 - **Dialogs that do not block.** While *Environment*, *Custom colours* or *GDOS font* is open, the shells go on and all windows can be used. *Custom colours* shows them in the tab at once, also in high colour; *Cancel* takes them back.
 - **The looks of other systems**: *Window > Theme*. The tabs and the dialogs follow it, and so does the see-through setting of SpriNTtoMac. The text keeps the colours of its tab.
 - **See-through text**, on SpriNTtoMac: *View > See-through...* says how solid the background of the tab in front is, from 10 to 100 %, and whether what is below is blurred. One sees it at once, and *Cancel*
-  takes it back. Each tab has its own; letters are always solid. *OK* is for this tab and for new tabs with the same shell, *All tabs* for all of them. As long as nothing is chosen a tab goes with
-  *Solid* in *Window > Theme...*. Sessions do not remember it: their tabs begin as new ones do.
+  takes it back. Each tab has its own; letters are always solid. *OK* is for this tab and all new ones, *All tabs* also for those that are open. As long as nothing is chosen it is 80 %; *As Window > Theme... says* goes with
+  *Solid* there. Sessions do not remember it: their tabs begin as new ones do.
 - **Icons**: with AES 4.1 or newer a window can be made an icon. Its shells go on.
 - **Hints**: *Window > Show hints*, and the Help key.
 

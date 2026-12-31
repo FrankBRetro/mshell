@@ -128,18 +128,20 @@ class Tests(unittest.TestCase):
         out = self.go('menu View|Custom\nidle 3\nclicktext Amber\nidle 2\nshot c.ppm\nclicktext Cancel\nidle 2\nrexx 0 COLOURS 1\nresult OFF\nmenu View|Custom\nidle 2\nclicktext Ocean\nclicktext OK\nidle 2\nrexx 0 COLOURS 1\nresult ON 124 DDE\n', EMU_REXX=1)
         self.assertIn('COLOUR 12 = 66 0 0', out)
 
-    def test_glass(self):                       # each tab has its own; it is seen at once, Cancel takes it back, and new tabs of the shell begin with it
+    def test_glass(self):                       # each tab has its own; it is seen at once, Cancel takes it back, and all new tabs begin with it
         parts = lambda out: [tuple(map(int, l.split()[5:7])) for l in out.split('\n') if l.startswith('PART ')]
         mac = dict(EMU_GLASS=40, EMU_DEPTH=32)
-        self.assertEqual(set(parts(self.go('idle 3\n', **mac))), {(40, 1)})                  # as the theme says
-        out = self.go('menu View|See-through\nidle 3\nexpect The text of tab 1 MSH\nclicktext As Window\nidle 2\nclicktext Blurred\nidle 2\nshot g.ppm\nclicktext Cancel\nidle 3\nabsent The text of tab\n', **mac)
-        self.assertIn((40, 0), parts(out))
-        self.assertEqual(parts(out)[-1], (40, 1))
-        out = self.go('menu View|See-through\nidle 3\nclicktext As Window\nidle\nexpect 40 %\ndrag 288 207 215 207\nidle\nexpect 10 %\nclicktext OK\nidle 3\nkey AltT\nidle 9\nexpect 2 MSH\n'
+        self.assertEqual(set(parts(self.go('idle 3\n', **mac))), {(80, 1)})                  # see-through from the beginning
+        out = self.go('menu View|See-through\nidle 3\nexpect The text of tab 1 MSH\nexpect 80 %\nclicktext Blurred\nidle 2\nshot g.ppm\nclicktext Cancel\nidle 3\nabsent The text of tab\n', **mac)
+        self.assertIn((80, 0), parts(out))
+        self.assertEqual(parts(out)[-1], (80, 1))
+        out = self.go('menu View|See-through\nidle 3\ndrag 368 207 215 207\nidle\nexpect 10 %\nclicktext OK\nidle 3\nkey AltT\nidle 9\nexpect 2 MSH\n'
                       'menu View|See-through\nidle 3\nexpect tab 2 MSH\nexpect 10 %\nclicktext As Window\nidle\nclicktext Cancel\nidle\n', **mac)
         self.assertIn((10, 1), parts(out))
         self.assertEqual(parts(out)[-1], (10, 1))
         self.assertEqual(parts(self.go('idle 3\n', **mac))[-1], (10, 1))                    # kept
+        self.go('menu View|See-through\nidle 3\nclicktext As Window\nidle\nclicktext OK\nidle 3\n', **mac)
+        self.assertEqual(parts(self.go('idle 3\n', **mac))[-1], (40, 1))                    # as the theme says
         self.assertEqual(parts(self.go('idle 3\n')), [])                                    # another system: greyed
 
     def test_colours_back(self):                # Cancel: the tab looks as before, also with 32 bits a pixel

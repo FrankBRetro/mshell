@@ -47,7 +47,6 @@ int  engine_paper(int window, int *x, int *y, int *w, int *h, short *rgb, GLASS 
 const char *engine_glass_open(GLASS *g);        /* the tab in front, for the dialog: its name; NULL: there is none */
 int  engine_glass_alive(void);
 void engine_glass_set(const GLASS *g, int all); /* all: every tab */
-int  engine_glass_shell(void);                  /* the number of its shell */
 int  engine_fonts(int *at, int *size);           /* how many; 0: there are none, and that has been told */
 const char *engine_font_name(int n);
 int  engine_font_size(int n, int size, int step);
@@ -69,7 +68,7 @@ int  ui_popup(int x, int y, char *lines, int first);
 void ui_env(void);
 void ui_colours(void);
 void ui_fonts(void);
-void ui_glass_first(int shell, GLASS *g);        /* what a new tab begins with */
+void ui_glass_first(GLASS *g);/* what a new tab begins with */
 void ui_about(void);
 void ui_end(void);
 #endif

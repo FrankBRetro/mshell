@@ -552,6 +552,7 @@ void engine_colours_done(int ok)
 static struct
 {
     const void *whose;
+    long pid;                                   /* the buffers of a closed tab are often given to the next one */
     GLASS g;
 } pane[MAXSESS];
 static session *glass_tab;
@@ -560,10 +561,11 @@ static const void *glass_whose;
 static GLASS *pane_of(const session *s)
 {
     int i = s - sess;
-    if (pane[i].whose != s->b)
+    if (pane[i].whose != s->b || pane[i].pid != s->child_pid)
     {
         pane[i].whose = s->b;
-        ui_glass_first(s->pk, &pane[i].g);
+        pane[i].pid = s->child_pid;
+        ui_glass_first(&pane[i].g);
     }
     return &pane[i].g;
 }
@@ -627,11 +629,6 @@ const char *engine_glass_open(GLASS *g)
 int engine_glass_alive(void)
 {
     return !ended && glass_tab && glass_tab->used && glass_tab->b == glass_whose;
-}
-
-int engine_glass_shell(void)
-{
-    return glass_tab->pk;
 }
 
 void engine_glass_set(const GLASS *g, int all)

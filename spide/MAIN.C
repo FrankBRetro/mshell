@@ -740,22 +740,17 @@ void on_col_done(FORM *f, CONTROL *c)            /* Cancel, or its box */
 static GLASS glass_now, glass_was;
 static int glass_open;
 
-/* what was chosen last for a shell is for its new tabs, too */
-void ui_glass_first(int shell, GLASS *g)
+/* what was chosen last is for all new tabs. As long as nothing was, one sees a little of what is below */
+void ui_glass_first(GLASS *g)
 {
-    char name[12];
-    long v;
-    sprintf(name, "glass%d", shell);
-    v = setting_number(name, 0);
+    long v = setting_number("glass", 1000 + 80);
     g->solid = v < 0 || v > 1100 ? 0 : v % 1000 && v % 1000 < 10 ? 10 : v % 1000 > 100 ? 100 : v % 1000;
     g->blur = v >= 1000 || !v;
 }
 
-static void glass_keep(int shell)
+static void glass_keep(void)
 {
-    char name[12];
-    sprintf(name, "glass%d", shell);
-    set_setting_number(name, glass_now.solid ? glass_now.solid + (glass_now.blur ? 1000 : 0) : 0);
+    set_setting_number("glass", glass_now.solid ? glass_now.solid + (glass_now.blur ? 1000 : 0) : 0);
 }
 
 static void glass_show(void)
@@ -845,20 +840,9 @@ void on_glass_slide(FORM *f, CONTROL *c)
 
 void on_glass_ok(FORM *f, CONTROL *c)
 {
-    int i;
     if (engine_glass_alive())
     {
-        if (c->tag)
-        {
-            for (i = 0; i < SHELLS; i++)
-            {
-                glass_keep(i);
-            }
-        }
-        else
-        {
-            glass_keep(engine_glass_shell());
-        }
+        glass_keep();
         engine_glass_set(&glass_now, (int)c->tag);
     }
     glass_end(1);

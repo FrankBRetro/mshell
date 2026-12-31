@@ -1907,7 +1907,7 @@ static void see_through(void)
 
 	if (mac < 0) {
 		short yes = 0, a, b, c;
-		mac = aes_global[0] >= 0x400 && appl_getinfo(WORKSPACES, &yes, &a, &b, &c) && yes == 1;
+		mac = aes_global[0] >= 0x400 && appl_getinfo(WORKSPACES, &yes, &a, &b, &c) && yes > 0;     /* how many there are */
 	}
 	if (!mac) return;
 	solid = shel_write(SHW_WORKSPACE, SETTING, OF_WINDOWS << 8 | 0xff, NULL, NULL);

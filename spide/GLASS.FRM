@@ -6,6 +6,6 @@ label lsolid 16 66 48 16 "Solid:"
 slider solid 72 66 200 16 "10 100 5" change=on_glass_slide hint="Letters are always solid"
 label number 284 66 48 16 ""
 check blur 72 90 256 16 "Blurred below" click=on_glass_change
-button ok 16 120 80 20 "OK" default click=on_glass_ok hint="Also for new tabs with this shell"
-button every 132 120 80 20 "All tabs" click=on_glass_ok tag=1 hint="All windows, and new tabs with any shell"
+button ok 16 120 80 20 "OK" default click=on_glass_ok hint="This tab, and all new ones"
+button every 132 120 80 20 "All tabs" click=on_glass_ok tag=1 hint="All tabs of all windows, and new ones"
 button cancel 248 120 80 20 "Cancel" cancel
