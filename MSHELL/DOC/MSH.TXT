@@ -199,7 +199,8 @@ Job control
                 Done.
 
   ^Z            stops the job that is running in the foreground; it is
-                listed as Stopped.
+                listed as Stopped. Jobs in the background are not touched,
+                as on Unix: use fg and then ^Z, or kill -STOP %1.
 
   jobs          lists running and stopped jobs. + marks the current job, -
                 the previous one.
@@ -272,6 +273,15 @@ Files
 
 Environment
 -----------
+
+  WORKSPACE
+          Where GEM programs that are started by their name go: the number
+          of a workspace, new, or low, medium or high for a new one with
+          that resolution. With stay as well (WORKSPACE="2 stay") the shell
+          stays the one that is shown. The program is started there by
+          itself, as by open(1), and the shell goes on at once. Also for one
+          command: WORKSPACE=low fpaint. Without it they start in the
+          workspace of the shell. (SpriNT)
 
   PS1     the prompt. \w is the directory (with ~ for $HOME), \W its last
           part, \u the user, \h the host, \$ $ (or # for root), \n a new
@@ -540,16 +550,29 @@ clear                       - clear the screen and scroll-back (-x: keep it)
     clear -x
 
 ----------------------------------------------------------------------------
-open                                - let the AES start a program on its own
+test
 
-  Usage:  open prog [args]
+  Usage:  test EXPR | [ EXPR ] compare texts or numbers, or look at a file
 
-  Lets the AES start a program on its own, as the Desktop does, and returns
-  at once. Useful for GEM programs that should keep running after the shell
-  (or MShell) ends.
+  Answers with its exit status, for && and ||: 0 if it is so. Texts: = != -n
+  -z. Numbers: -eq -ne -lt -le -gt -ge. Files: -e (is there) -f (a file) -d
+  (a folder) -s (not empty) -r -w -x, and A -nt B, A -ot B (newer, older). !
+  is not, -a and, -o or, ( ) in quotes.
 
   Examples:
-    open /dev/c/apps/edword/edword.prg letter.rtf
+    test -f notes.txt && less notes.txt
+    test -d /c/apps || mkdir /c/apps
+    test "$TERM" = vt52 && echo small
+
+----------------------------------------------------------------------------
+[                                                         - the same as test
+
+  Usage:  [ EXPR ]
+
+  The same as test, with a ] at the end.
+
+  Examples:
+    [ -d /c/temp ] || mkdir /c/temp
 
 ----------------------------------------------------------------------------
 help                                                             - this list
@@ -608,41 +631,63 @@ APPENDIX A: THE UNIX COMMANDS
   The programs in MSHELL's BIN folder. man <command> shows a page in the
   shell; UNIX.TXT has them all.
 
+  basename  the last part of a path
   cat       concatenate and print files
   cd        change the working directory
   chmod     change file access permissions
+  close     end programs, and close folders and workspaces
+  cmp       compare two files byte by byte
   cp        copy files and directories
   cut       print selected parts of lines
   date      show or set the date and time
   df        report free disk space
+  diff      show the lines in which two texts differ
+  dirname   the folders of a path
   du        estimate disk space used by files and directories
   echo      print a line of text
   find      search for files in a directory tree
+  free      show how much memory there is
   grep      print lines that match a pattern
   gunzip    compress or expand files
   gzip      compress or expand files
+  head      print the first part of files
+  hexdump   show a file in hexadecimal
   inverse   inverse colours in MShell
   killall   end every process with a name
   less      view text a screen at a time
   ls        list directory contents
+  lsof      show which files are open, and in which program
   man       display manual pages
   mkdir     make directories
   mv        move or rename files
+  nice      run a command with another nice value
+  open      open something, as a double click on the desktop
   ps        report process status
   pstree    show the processes as a tree
   pwd       print the name of the current directory
   renice    change the nice value of running processes
   rm        remove files or directories
+  rmdir     remove empty directories
+  sed       edit a stream of lines
   selftest  check that every MSHELL command starts and works
+  seq       print numbers in a row
+  sleep     wait for a time
+  snice     run a command in one of SpriNT's priority classes
   sort      sort lines of text
+  srenice   put running programs into another priority class
   tail      show the last part of files
   tar       create, list and extract archives
+  tee       copy the input to files and to the screen
   time      time how long a command takes
   top       display the busiest processes, continuously updated
+  touch     set the date of files to now
+  tr        replace, squeeze or delete characters
   tutorial  a safe, step-by-step tour of an MSHELL shell
+  uname     show which system this is
   uniq      report or omit repeated lines
   unzip     list, test and extract zip archives
   uptime    how long the system has been running
+  vcon      a console over the whole screen, in a workspace of its own
   vi        screen text editor
   w         show the shells that are running and what they are doing
   wc        count lines, words and bytes

@@ -1,0 +1,40 @@
+.TH LSOF 1 "January 2027" "MSH tools" "User Commands"
+.SH NAME
+lsof \- show which files are open, and in which program
+.SH SYNOPSIS
+.B lsof
+[\-at] [\-c name] [\-p pid[,pid]...] [file | folder | drive:] ...
+.SH DESCRIPTION
+.B lsof
+lists the open files of all programs. With a file, it shows who has that one open; with a folder or a drive, who has anything open there. That helps when a file cannot be deleted, or before you take out a disk.
+.PP
+FD is the number of the handle, with r if the program reads, w if it writes and u for both. \fBexe\fR is the program itself and \fBcwd\fR its current folder. The handles \-1 to \-5 are the devices that each program has from the start: the console, the serial port, the printer and MIDI. They are only shown with \-a or when you ask for them by name.
+.PP
+TYPE is file, dir, dev (a device), pipe or shm (shared memory). The two ends of a pipe without a name have the same number.
+.PP
+It needs SpriNT 1.1. Other kernels do not tell what is open.
+.SH OPTIONS
+.TP
+.B \-a
+All: the handles \-1 to \-5, and lsof itself, too.
+.TP
+.B \-c name
+Only programs with this name.
+.TP
+.B \-p pid
+Only the processes with these numbers.
+.TP
+.B \-t
+Only the numbers of the processes, for other commands.
+.SH EXAMPLES
+.nf
+lsof a:
+lsof letter.rtf
+lsof \-c edword
+.fi
+.SH EXIT STATUS
+0 if something was found, 1 if not.
+.SH SEE ALSO
+.BR msh (1),
+.BR ps (1),
+.BR killall (1)

@@ -122,6 +122,7 @@ static const test tests[] = {
 	{ "top -b -n 1",                     0,          0,   0,              0,            0,      0 },
 	{ "uptime",                          0,          0,   0,              0,            0,      0 },
 	{ "w",                               0,          0,   0,              0,            0,      0 },
+	{ "lsof -c selftest",                0,          ANY, 0,              0,            0,      0 },   /* only SpriNT 1.1 tells */
 	{ "killall -l",                      0,          0,   "SIGTERM",      0,            0,      0 },
 	{ "renice 5 selftest",               0,          0,   "nice 5",       0,            0,      0 },
 	{ "renice 0 selftest",               0,          0,   "nice 0",       0,            0,      0 },

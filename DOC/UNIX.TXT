@@ -39,6 +39,7 @@ CONTENTS
   killall   end every process with a name
   less      view text a screen at a time
   ls        list directory contents
+  lsof      show which files are open, and in which program
   man       display manual pages
   mkdir     make directories
   mv        move or rename files
@@ -54,7 +55,9 @@ CONTENTS
   selftest  check that every MSHELL command starts and works
   seq       print numbers in a row
   sleep     wait for a time
+  snice     run a command in one of SpriNT's priority classes
   sort      sort lines of text
+  srenice   put running programs into another priority class
   tail      show the last part of files
   tar       create, list and extract archives
   tee       copy the input to files and to the screen
@@ -67,6 +70,7 @@ CONTENTS
   uniq      report or omit repeated lines
   unzip     list, test and extract zip archives
   uptime    how long the system has been running
+  vcon      a console over the whole screen, in a workspace of its own
   vi        screen text editor
   w         show the shells that are running and what they are doing
   wc        count lines, words and bytes
@@ -1324,6 +1328,8 @@ Commands
 
   q               quit
 
+  ^Z              stop less and go back to the shell; fg brings it back
+
 
 ============================================================================
 ls
@@ -1387,6 +1393,59 @@ Notes
 
   On TOS (FAT) drives the owner is always 0 and permissions are derived from
   the read-only flag and the file extension.
+
+
+============================================================================
+lsof
+============================================================================
+
+  Show which files are open, and in which program.
+
+Synopsis
+--------
+
+  lsof [-at] [-c name] [-p pid[,pid]...] [file | folder | drive:] ...
+
+Description
+-----------
+
+  lsof lists the open files of all programs. With a file, it shows who has
+  that one open; with a folder or a drive, who has anything open there. That
+  helps when a file cannot be deleted, or before you take out a disk.
+
+  FD is the number of the handle, with r if the program reads, w if it
+  writes and u for both. exe is the program itself and cwd its current
+  folder. The handles -1 to -5 are the devices that each program has from
+  the start: the console, the serial port, the printer and MIDI. They are
+  only shown with -a or when you ask for them by name.
+
+  TYPE is file, dir, dev (a device), pipe or shm (shared memory). The two
+  ends of a pipe without a name have the same number.
+
+  It needs SpriNT 1.1. Other kernels do not tell what is open.
+
+Options
+-------
+
+  -a      All: the handles -1 to -5, and lsof itself, too.
+
+  -c name Only programs with this name.
+
+  -p pid  Only the processes with these numbers.
+
+  -t      Only the numbers of the processes, for other commands.
+
+Examples
+--------
+
+    lsof a:
+    lsof letter.rtf
+    lsof -c edword
+
+Exit status
+-----------
+
+  0 if something was found, 1 if not.
 
 
 ============================================================================
@@ -1594,6 +1653,13 @@ Options
   -b      In the background: this workspace stays the one that is shown.
 
   -l      Lists the workspaces and the programs in them.
+
+Environment
+-----------
+
+  WORKSPACE
+          The shells look at it: with it GEM programs that are started by
+          their name go to that workspace, without open; see msh(1).
 
 Examples
 --------
@@ -2088,6 +2154,52 @@ Exit status
 
 
 ============================================================================
+snice
+============================================================================
+
+  Run a command in one of SpriNT's priority classes.
+
+Synopsis
+--------
+
+  snice low|normal|display|realtime command [args...]
+
+Description
+-----------
+
+  snice is nice(1) with names instead of numbers. The classes are the ones
+  that TaskMan, Fprio and Dasher show. Alone it lists them.
+
+  low     only gets what nobody else wants: long calculations, packing
+
+  normal  as every program starts
+
+  display goes before the normal ones: for what has to move smoothly
+
+  realtime
+          runs at once, even when another program is inside the ROM: music
+          and MIDI. It is meant for a little work at the right moment. If a
+          program does not stop for a quarter of a second, or takes nearly
+          all of a second, SpriNT treats it as a normal one until the next
+          second.
+
+  The first letters are enough, and rt is short for realtime.
+
+Examples
+--------
+
+    snice low gzip big.tar &
+    snice realtime play song.mod
+
+Notes
+-----
+
+  Under MiNT and MultiTOS the class becomes the nice value 20, 0, -5 or -20;
+  what that means is up to them, and they have no real time. MagiC has no
+  priorities: there the command runs as always.
+
+
+============================================================================
 sort
 ============================================================================
 
@@ -2147,6 +2259,52 @@ Examples
 
   sort -u names.txt -o names.txt
           sort a file in place, removing duplicates
+
+
+============================================================================
+srenice
+============================================================================
+
+  Put running programs into another priority class.
+
+Synopsis
+--------
+
+  srenice [-q] low|normal|display|realtime pid|name ...
+  srenice pid|name ...
+
+Description
+-----------
+
+  srenice is renice(1) with names instead of numbers. snice(1) says what the
+  classes mean. Without a class it shows in which one a program is.
+
+  A process is given by its number or its name, as for renice. It is changed
+  with all its threads. The number of a thread, which ps -T shows, changes
+  only that one: a player's music can be real time while its window stays
+  normal.
+
+Options
+-------
+
+  -q      quiet: do not show the old and the new class
+
+Exit status
+-----------
+
+  0 when all were changed, 1 when not, 2 for wrong options.
+
+Examples
+--------
+
+    srenice low fload          FLoad only gets what is left over
+    srenice display 42         process 42 goes before the normal ones
+    srenice rtplay             in which class are its threads?
+
+Notes
+-----
+
+  Needs MiNT, MultiTOS or SpriNT. MagiC has no call for it.
 
 
 ============================================================================
@@ -2402,6 +2560,8 @@ Keys
 ----
 
   q       quit (also ^C)
+
+  ^Z      stop top and go back to the shell; fg brings it back
 
   space   update now
 
@@ -2693,6 +2853,47 @@ Description
 
 
 ============================================================================
+vcon
+============================================================================
+
+  A console over the whole screen, in a workspace of its own.
+
+Synopsis
+--------
+
+  vcon [-n count] [msh|ash|vsh|cpm|dos | program [args...]]
+
+Description
+-----------
+
+  Opens a workspace with nothing but a shell in it: a window without a
+  frame, as large as the screen below the menu bar. They are like the
+  virtual consoles of Linux: Control-Alternate and a digit goes from one to
+  the other, and so does the menu at the right of the menu bar.
+
+  Without a name it is the shell that MShell starts with; a program runs
+  instead of a shell. When it ends, the workspace is closed. After an error
+  it stays until a key is pressed, so that one can read what was wrong.
+
+  It is MShell, with the option -v. This needs SpriNT and its AES. The same
+  is in the menu for workspaces: "New workspace...", and a shell for "With".
+
+Options
+-------
+
+  -n count
+          So many of them.
+
+Examples
+--------
+
+    vcon
+    vcon ash
+    vcon -n 3 msh
+    vcon top
+
+
+============================================================================
 vi
 ============================================================================
 
@@ -2788,6 +2989,10 @@ Ex commands
   :q :q!          quit; quit without saving
 
   :wq :x ZZ       write (if changed) and quit
+
+  ^Z :stop :suspend
+                  in command mode: stop vi and go back to the shell; fg
+                  brings it back where it was
 
   :e file :e!     edit another file; reload the current one
 
