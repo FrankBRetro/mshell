@@ -442,7 +442,20 @@ static void v_edit_string(char *s, const char *how)
 static const char *v_sys_version(void)
 {
 #ifdef __MINT__
-	return is_magic() ? "MagiC" : "MiNT";
+	static char name[24];
+
+	if (!*name) {
+		char b[80];
+
+		strcpy(name, is_magic() ? "MagiC" : "MiNT");
+		if (read_text("u:\\kern\\version", b, sizeof b) > 0 && !strncasecmp(b, "sprint", 6)) {
+			char *v = b + 6 + strcspn(b + 6, "0123456789\n");
+
+			v[strspn(v, "0123456789.")] = 0;
+			snprintf(name, sizeof name, *v ? "SpriNT V%.10s" : "SpriNT", v);
+		}
+	}
+	return name;
 #else
 	return "Unix";
 #endif

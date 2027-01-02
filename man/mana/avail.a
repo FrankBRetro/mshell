@@ -5,7 +5,7 @@ Avail \- free memory
 .B Avail
 CHIP/S,FAST/S,TOTAL/S,FLUSH/S
 .SH DESCRIPTION
-Shows free memory. chip is ST RAM, fast is TT or other alternate RAM. CHIP, FAST or TOTAL print just that number of free bytes.
+Shows free memory. chip is ST RAM, fast is TT or other alternate RAM. CHIP, FAST or TOTAL print just that number of free bytes. On SpriNTtoMac there is a line for the memory of 64-bit programs, in KB.
 .PP
 Avail is a command of ash, the MeagREDOS shell (see \fBash\fR(1)), kept as a program of its own in SYS:C (C/AVAIL.TTP), as on the Amiga; RESIDENT Avail keeps it on the RAM disk. Like any MeagREDOS command, \fBAvail ?\fR shows the template and asks for the arguments.
 .SH EXAMPLE

@@ -13,23 +13,25 @@
 #include <gem.h>
 #endif
 #include "sysbase.c"
+#include "../../cmds/meminfo.h"
 
 /* ---------------------------------------------------------------- */
 /* AVAIL / INFO                                                      */
 /* ---------------------------------------------------------------- */
 #ifdef __MINT__
-static long a_free_mem(short type, long *largest)
+static unsigned long a_free_mem(short type, unsigned long *largest)
 {
 	void *blk[48];
-	long tot = 0;
+	unsigned long tot = 0;
 	int n = 0;
 	*largest = Mxalloc(-1L, type);
-	if (*largest < 0) *largest = 0;
+	if (*largest > (unsigned long)-1000L) *largest = 0;
 	while (n < 48) {
-		long sz = Mxalloc(-1L, type), p;
-		if (sz < 16) break;
+		unsigned long sz = Mxalloc(-1L, type);
+		long p;
+		if (sz < 16 || sz > (unsigned long)-1000L) break;
 		p = Mxalloc(sz, type);
-		if (p <= 0) break;
+		if (p <= 0 && p > -1000) break;
 		blk[n++] = (void *)p;
 		tot += sz;
 	}
@@ -40,15 +42,18 @@ static long a_free_mem(short type, long *largest)
 
 static int c_avail(rargs *r, const char *al)
 {
-	long chip_free = 0, chip_max = 0, chip_big = 0, fast_free = 0, fast_max = 0, fast_big = 0;
+	unsigned long chip_free = 0, chip_max = 0, chip_big = 0, fast_free = 0, fast_max = 0, fast_big = 0;
+	memkb m;
 	(void)al;
 #ifdef __MINT__
 	{
-		long top = Supexec(a_ramtop_super);
+		unsigned long top = Supexec(a_ramtop_super);
 		chip_free = a_free_mem(0, &chip_big);
 		chip_max = Supexec(a_phystop_super);
 		fast_free = a_free_mem(1, &fast_big);
-		fast_max = top > 0x1000000L ? top - 0x1000000L : 0;
+		fast_max = top > 0x1000000UL ? top - 0x1000000UL : 0;
+		if (mem_kb(&m) && m.all > 2097152L)      /* (ramtop says less than there is then) */
+			fast_max = (unsigned long)m.all * 1024 - chip_max;
 		if (fast_max < fast_free) fast_max = fast_free;
 	}
 #else
@@ -60,14 +65,16 @@ static int c_avail(rargs *r, const char *al)
 		chip_big = chip_free;
 	}
 #endif
-	if (ra_sw(r, "CHIP")) { printf("%ld\n", chip_free); return 0; }
-	if (ra_sw(r, "FAST")) { printf("%ld\n", fast_free); return 0; }
-	if (ra_sw(r, "TOTAL")) { printf("%ld\n", chip_free + fast_free); return 0; }
-	printf("Type   Available    In-Use   Maximum   Largest\n");
-	printf("chip  %10ld%10ld%10ld%10ld\n", chip_free, chip_max - chip_free, chip_max, chip_big);
-	printf("fast  %10ld%10ld%10ld%10ld\n", fast_free, fast_max - fast_free, fast_max, fast_big);
-	printf("total %10ld%10ld%10ld%10ld\n", chip_free + fast_free, chip_max + fast_max - chip_free - fast_free,
+	if (ra_sw(r, "CHIP")) { printf("%lu\n", chip_free); return 0; }
+	if (ra_sw(r, "FAST")) { printf("%lu\n", fast_free); return 0; }
+	if (ra_sw(r, "TOTAL")) { printf("%lu\n", chip_free + fast_free); return 0; }
+	printf("Type    Available     In-Use    Maximum    Largest\n");
+	printf("chip   %10lu %10lu %10lu %10lu\n", chip_free, chip_max - chip_free, chip_max, chip_big);
+	printf("fast   %10lu %10lu %10lu %10lu\n", fast_free, fast_max - fast_free, fast_max, fast_big);
+	printf("total  %10lu %10lu %10lu %10lu\n", chip_free + fast_free, chip_max + fast_max - chip_free - fast_free,
 	       chip_max + fast_max, chip_big > fast_big ? chip_big : fast_big);
+	if (mem_kb(&m) && m.all64 > 0)  /* in KB, as it may be more than 4 GB */
+		printf("64-bit %9ldK %9ldK %9ldK\n", m.left64, m.all64 - m.left64, m.all64);
 	printf("(chip = ST RAM, fast = TT/alternate RAM)\n");
 	return 0;
 }

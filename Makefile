@@ -193,22 +193,22 @@ $(OUT)/MCPU.PRG: src/cpu/mcpu.c $(C)/mcpu.h | $(OUT)
 $(OUT)/MSH.TTP: src/shell/msh.c $(SHELLH) $(COMPAT) src/version.h $(C)/tosproc.h $(C)/faststat.h | $(OUT)
 	$(CC) $(SCFLAGS) $(SLDFLAGS) -o $@ src/shell/msh.c $(SLIBS)
 
-$(OUT)/ASH.TTP: src/shell/msh.c $(SHELLH) $(COMPAT) src/shell/meagre/cmdtab.h src/version.h $(C)/tosproc.h $(C)/faststat.h $(MEAGRE) $(C)/procinfo.c $(C)/procinfo.h $(C)/mcpu.h | $(OUT)
+$(OUT)/ASH.TTP: src/shell/msh.c $(SHELLH) $(COMPAT) src/shell/meagre/cmdtab.h src/version.h $(C)/tosproc.h $(C)/faststat.h $(MEAGRE) $(C)/procinfo.c $(C)/procinfo.h $(C)/meminfo.h $(C)/mcpu.h | $(OUT)
 	$(CC) $(SCFLAGS) -DWITH_MEAGRE $(SLDFLAGS) -o $@ src/shell/msh.c $(C)/procinfo.c $(SLIBS)
 
 # VSH.TTP, the DCL (VMS) shell: the files in src/shell/vms/ (-DWITH_VMS)
-$(OUT)/VSH.TTP: src/shell/msh.c $(SHELLH) $(COMPAT) src/shell/vms/verbs.h src/version.h $(C)/tosproc.h $(C)/faststat.h $(VMS) $(C)/procinfo.c $(C)/procinfo.h $(C)/mcpu.h | $(OUT)
+$(OUT)/VSH.TTP: src/shell/msh.c $(SHELLH) $(COMPAT) src/shell/vms/verbs.h src/version.h $(C)/tosproc.h $(C)/faststat.h $(VMS) $(C)/procinfo.c $(C)/procinfo.h $(C)/meminfo.h $(C)/mcpu.h | $(OUT)
 	$(CC) $(SCFLAGS) -DWITH_VMS $(SLDFLAGS) -o $@ src/shell/msh.c $(C)/procinfo.c $(SLIBS)
 
 $(OUT)/SYLOGIN.COM: SYLOGIN.COM | $(OUT)
 	cp SYLOGIN.COM $@
 
 # CPM.TTP, the CP/M-style shell: the files in src/shell/cpm/ (-DWITH_CPM)
-$(OUT)/CPM.TTP: src/shell/msh.c $(SHELLH) $(COMPAT) src/shell/cpm/cmdtab.h src/version.h $(C)/tosproc.h $(C)/faststat.h $(CPM) $(C)/procinfo.c $(C)/procinfo.h $(C)/mcpu.h | $(OUT)
+$(OUT)/CPM.TTP: src/shell/msh.c $(SHELLH) $(COMPAT) src/shell/cpm/cmdtab.h src/version.h $(C)/tosproc.h $(C)/faststat.h $(CPM) $(C)/procinfo.c $(C)/procinfo.h $(C)/meminfo.h $(C)/mcpu.h | $(OUT)
 	$(CC) $(SCFLAGS) -DWITH_CPM $(SLDFLAGS) -o $@ src/shell/msh.c $(C)/procinfo.c $(SLIBS)
 
 # DOS.TTP, the DOS-style shell: the files in src/shell/dos/ (-DWITH_DOS)
-$(OUT)/DOS.TTP: src/shell/msh.c $(SHELLH) $(COMPAT) src/shell/dos/cmdtab.h src/version.h $(C)/tosproc.h $(C)/faststat.h $(DOS) $(C)/procinfo.c $(C)/procinfo.h $(C)/mcpu.h | $(OUT)
+$(OUT)/DOS.TTP: src/shell/msh.c $(SHELLH) $(COMPAT) src/shell/dos/cmdtab.h src/version.h $(C)/tosproc.h $(C)/faststat.h $(DOS) $(C)/procinfo.c $(C)/procinfo.h $(C)/meminfo.h $(C)/mcpu.h | $(OUT)
 	$(CC) $(SCFLAGS) -DWITH_DOS $(SLDFLAGS) -o $@ src/shell/msh.c $(C)/procinfo.c $(SLIBS)
 
 # its sample AUTOEXEC.BAT only if there is none (it's yours to change)
@@ -258,7 +258,7 @@ $(BIN)/$(call uc,$(1)).TTP: $(C)/$(1).c $(C)/zlite.c $(C)/zlite.h $(C)/archutil.
 endef
 
 define PTOOL_RULE
-$(BIN)/$(call uc,$(1)).TTP: $(C)/$(1).c $(C)/procinfo.c $(C)/procinfo.h $(C)/mcpu.h $(C)/common.h $(C)/tosproc.h $(C)/faststat.h | $(BIN)
+$(BIN)/$(call uc,$(1)).TTP: $(C)/$(1).c $(C)/procinfo.c $(C)/procinfo.h $(C)/meminfo.h $(C)/mcpu.h $(C)/common.h $(C)/tosproc.h $(C)/faststat.h | $(BIN)
 	$$(CC) $$(CFLAGS) $$(LDFLAGS) -o $$@ $(C)/$(1).c $(C)/procinfo.c
 endef
 

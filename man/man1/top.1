@@ -16,6 +16,11 @@ The \fB%CPU\fR column is each process' share of the processor since the
 previous update.  On MiNT the kernel (process 0) owns the idle time, so
 the column always adds up to 100.  It needs \fBU:\\KERN\fR (FreeMiNT);
 on plain MultiTOS only memory is shown.
+.PP
+Under SpriNT the header also has how much of the processors' time went to
+programs (\fBus\fR), to the kernel (\fBsy\fR) and to nothing (\fBid\fR),
+and 100 % in the column is one whole processor.  On SpriNTtoMac it has the
+memory of 32-bit and of 64-bit programs.
 .SH OPTIONS
 .TP
 .BI \-d " secs"
@@ -53,6 +58,9 @@ sort by CPU, memory or PID
 .TP
 .B H
 threads on or off
+.TP
+.B 1
+all processors in one line, or a line for each (SpriNT)
 .TP
 .B + \-
 increase or decrease the delay by one second

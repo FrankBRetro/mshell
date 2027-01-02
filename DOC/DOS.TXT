@@ -359,7 +359,8 @@ MEM
 
   MEM
 
-  Shows the memory and the largest free block.
+  Shows the memory and the largest free block. Under SpriNT also all the memory
+  in KB, on SpriNTtoMac that for 32-bit and for 64-bit programs.
 
 ----------------------------------------------------------------------------
 MKDIR

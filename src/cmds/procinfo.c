@@ -30,6 +30,7 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include "procinfo.h"
+#include "meminfo.h"
 
 #ifdef __MINT__
 #include <osbind.h>
@@ -398,20 +399,14 @@ int proc_threads(procinfo **list, int n, int sum)
 #endif
 }
 
-static long meminfo_value(const char *buf, const char *key)
-{
-	const char *p = strstr(buf, key);
-	if (!p) return -1;
-	p += strlen(key);
-	return atol(p);
-}
-
 void sys_info(sysinfo_t *si)
 {
 	char path[64], buf[2048];
+	memkb m;
+
 	si->load[0] = si->load[1] = si->load[2] = -1;
 	si->uptime = -1;
-	si->mem_total = si->mem_free = -1;
+	si->mem_total = si->mem_free = si->total64 = si->free64 = -1;
 	si->st_free = si->alt_free = -1;
 
 	sprintf(path, KERN_FILE, "loadavg");
@@ -419,20 +414,21 @@ void sys_info(sysinfo_t *si)
 		sscanf(buf, "%lf %lf %lf", &si->load[0], &si->load[1], &si->load[2]);
 	sprintf(path, KERN_FILE, "uptime");
 	if (read_text(path, buf, sizeof buf) > 0) si->uptime = atol(buf);
-	sprintf(path, KERN_FILE, "meminfo");
-	if (read_text(path, buf, sizeof buf) > 0) {
-		long t = meminfo_value(buf, "MemTotal:"), f = meminfo_value(buf, "MemFree:");
-		if (t > 0) { si->mem_total = t * 1024; si->mem_free = f >= 0 ? f * 1024 : -1; }
-		else {
+	if (mem_kb(&m)) {
+		si->mem_total = m.all; si->mem_free = m.left;
+		si->total64 = m.all64; si->free64 = m.left64;
+	} else {
+		sprintf(path, KERN_FILE, "meminfo");
+		if (read_text(path, buf, sizeof buf) > 0) {
 			/* older layout: "Mem: total used free" in bytes */
 			long a, b, c;
-			const char *m = strstr(buf, "Mem:");
-			if (m && sscanf(m + 4, "%ld %ld %ld", &a, &b, &c) == 3) { si->mem_total = a; si->mem_free = c; }
+			const char *s = strstr(buf, "Mem:");
+			if (s && sscanf(s + 4, "%ld %ld %ld", &a, &b, &c) == 3) { si->mem_total = a / 1024; si->mem_free = c / 1024; }
 		}
 	}
 #ifdef __MINT__
-	si->st_free = (long)Mxalloc(-1L, 0);
-	si->alt_free = (long)Mxalloc(-1L, 1);
+	si->st_free = mem_piece((long)Mxalloc(-1L, 0));
+	si->alt_free = mem_piece((long)Mxalloc(-1L, 1));
 	/* FreeMiNT 1.15+: Suptime() gives uptime and load (fixed point x2048) */
 	if (si->uptime < 0 || si->load[0] < 0) {
 		long up = 0, ld[3] = { 0, 0, 0 };
@@ -479,4 +475,89 @@ int proc_named(const char *want, const char *have)
 	h = stem(have);
 	if (h == 8 && w > 8) w = 8;             /* the kernel has no more of it */
 	return w == h && w > 0 && !strncasecmp(want, have, w);
+}
+
+/* ---- what only SpriNT tells ---- */
+
+static const char *word_after(const char *b, const char *word, char *to, int size)
+{
+	const char *s = strstr(b, word);
+	int n = 0;
+
+	if (s) {
+		for (s += strlen(word); *s == ' ' || *s == '\t'; s++) ;
+		while (s[n] && s[n] != '\n' && s[n] != '\r' && n < size - 1) { to[n] = s[n]; n++; }
+	}
+	to[n] = 0;
+	return to;
+}
+
+static unsigned long count_after(const char *b, const char *word)
+{
+	const char *p = strstr(b, word);
+
+	return p ? strtoul(p + strlen(word), 0, 10) : 0;
+}
+
+static int kern_text(const char *name, char *buf, int max)
+{
+	char path[80];
+#ifdef __MINT__
+	sprintf(path, "u:\\kern\\%s", name);
+#else
+	char *s;                                /* to test it elsewhere: KERNDIR is a copy of U:\KERN */
+	snprintf(path, sizeof path, "%s/%s", getenv("KERNDIR") ? getenv("KERNDIR") : "/kern", name);
+	for (s = path; *s; s++) if (*s == '\\') *s = '/';
+#endif
+	return read_text(path, buf, max);
+}
+
+int proc_io(int pid, procio *io)
+{
+	char b[700], name[24];
+
+	memset(io, 0, sizeof *io);
+	strcpy(io->cpu, "-");
+	sprintf(name, "%d\\io", pid);
+	if (kern_text(name, b, sizeof b) <= 0) return 0;
+	word_after(b, "Cpu:", io->cpu, sizeof io->cpu);
+	word_after(b, "Waits:", io->waits, sizeof io->waits);
+	io->rd = count_after(b, "Read:"); io->reads = count_after(b, "Reads:");
+	io->wr = count_after(b, "Written:"); io->writes = count_after(b, "Writes:");
+	io->net_in = count_after(b, "NetIn:"); io->net_out = count_after(b, "NetOut:");
+	io->switches = count_after(b, "Switches:");
+	io->mem = (long)count_after(b, "Mem:"); io->peak = (long)count_after(b, "Peak:"); io->own = (long)count_after(b, "Native:");
+	io->files = (int)count_after(b, "Files:"); io->threads = (int)count_after(b, "Threads:");
+	return 1;
+}
+
+int cpu_times(cputime *v, int max)
+{
+	char b[2048], *p;
+	int n = 0, k;
+
+	if (kern_text("cpus", b, sizeof b) <= 0) return 0;
+	for (p = b; n < max && !strncmp(p, "cpu", 3); n++) {
+		if (sscanf(p, "cpu%d %lu %lu %lu", &k, &v[n].user, &v[n].sys, &v[n].idle) != 4) break;
+		p += strcspn(p, "\n");
+		p += *p == '\n';
+	}
+	return n;
+}
+
+int cpu_model(char *name, int size, long *mhz, long *bits)
+{
+	char b[1536], *d, *p;
+
+	if (kern_text("cpuinfo", b, sizeof b) <= 0) return 0;
+	word_after(b, "model:", name, size);
+	*mhz = (long)count_after(b, "mhz:");
+	*bits = (long)count_after(b, "bits:");
+	for (p = d = name; *p; )
+		if (!strncmp(p, "(R)", 3)) p += 3;
+		else if (!strncmp(p, "(TM)", 4)) p += 4;
+		else if (!strncmp(p, " @ ", 3)) break;
+		else *d++ = *p++;
+	*d = 0;
+	return *name != 0;
 }

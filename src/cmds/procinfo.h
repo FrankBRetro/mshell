@@ -41,11 +41,29 @@ long proc_hz(void);
 typedef struct {
 	double load[3];
 	long uptime;                /* seconds */
-	long mem_total, mem_free;   /* bytes */
-	long st_free, alt_free;     /* largest free ST / alternate RAM block */
+	long mem_total, mem_free;   /* KB */
+	long total64, free64;       /* KB that 64-bit programs may have beside that (SpriNTtoMac) */
+	long st_free, alt_free;     /* KB: largest free ST / alternate RAM block */
 } sysinfo_t;
 
 void sys_info(sysinfo_t *si);
+
+/* what SpriNT counts for each process (U:\KERN\<pid>\IO), in KB and calls; 0: this kernel does not */
+typedef struct {
+	char cpu[12], waits[32];            /* the processor it is made for; what it waits for, or "no" */
+	unsigned long rd, reads, wr, writes, net_in, net_out, switches;
+	long mem, peak, own;                /* own: of a 64-bit program, beside the machine's */
+	int files, threads;
+} procio;
+
+int proc_io(int pid, procio *io);
+
+/* the processors: ticks since the start; returns how many, 0 if the kernel does not tell */
+typedef struct { unsigned long user, sys, idle; } cputime;
+int cpu_times(cputime *v, int max);
+
+/* the processor's name from U:\KERN\CPUINFO, without (R) and (TM); 0: there is none */
+int cpu_model(char *name, int size, long *mhz, long *bits);
 
 /* read a whole small text file into buf; returns bytes or -1 */
 int read_text(const char *path, char *buf, int max);

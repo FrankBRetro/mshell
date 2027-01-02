@@ -10,16 +10,36 @@
  *
  * ST RAM is where the screen, the blitter and the sound work; fast RAM (TT RAM)
  * is only the processor's.  "Largest" is the largest piece: what a program can get.
+ * SpriNTtoMac has memory for 64-bit programs beside that of the 32-bit ones: then
+ * there is a line for each.
  */
 #include "common.h"
 #include "procinfo.h"
 
 static int shift = 10;
 
-static void put(long n)
+static void put(long kb)
 {
-	if (n < 0) printf("%11s", "-");
-	else printf("%11lu", (unsigned long)n >> shift);
+	char b[24];
+	unsigned long n = (unsigned long)kb;
+
+	if (kb < 0) { printf("%11s", "-"); return; }
+	if (shift) { printf("%11lu", shift == 20 ? n >> 10 : n); return; }
+	/* bytes, of which there may be more than a long has: in two parts */
+	{
+		unsigned long low = n % 1000000UL * 1024, high = n / 1000000UL * 1024 + low / 1000000UL;
+
+		if (high) sprintf(b, "%lu%06lu", high, low % 1000000UL);
+		else sprintf(b, "%lu", low);
+	}
+	printf("%11s", b);
+}
+
+static void line(const char *name, long all, long left)
+{
+	fputs(name, stdout);
+	put(all); put(left >= 0 ? all - left : -1); put(left);
+	putchar('\n');
 }
 
 int main(int argc, char **argv)
@@ -33,11 +53,8 @@ int main(int argc, char **argv)
 	}
 	sys_info(&si);
 	printf("%-9s%11s%11s%11s\n", shift == 0 ? "bytes" : shift == 10 ? "KB" : "MB", "total", "used", "free");
-	if (si.mem_total > 0) {
-		fputs("Memory:  ", stdout);
-		put(si.mem_total); put(si.mem_free >= 0 ? si.mem_total - si.mem_free : -1); put(si.mem_free);
-		putchar('\n');
-	}
+	if (si.mem_total > 0) line(si.total64 > 0 ? "32-bit:  " : "Memory:  ", si.mem_total, si.mem_free);
+	if (si.total64 > 0) line("64-bit:  ", si.total64, si.free64);
 	fputs("Largest: ", stdout);
 	printf("%22s", "ST RAM"); put(si.st_free); putchar('\n');
 	if (si.alt_free > 0) { printf("%31s", "fast RAM"); put(si.alt_free); putchar('\n'); }

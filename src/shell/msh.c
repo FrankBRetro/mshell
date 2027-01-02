@@ -3036,6 +3036,7 @@ static void save_history_file(void);
 #include "vms/expr.c"
 #include "vms/parse.c"
 #include "vms/fbase.c"
+#include "vms/system.c"
 #include "vms/cmds.c"
 #include "vms/proc.c"
 #endif

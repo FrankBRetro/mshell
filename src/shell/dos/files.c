@@ -927,10 +927,13 @@ static int cm_vol(char *t)
 	return 0;
 }
 
+#include "../../cmds/meminfo.h"
+
 static int cm_mem(char *t)
 {
 	char a[24], b[24];
 	long fr, tot;
+	memkb m;
 	(void)t;
 #ifdef __MINT__
 	fr = (long)Malloc(-1L);
@@ -942,6 +945,17 @@ static int cm_mem(char *t)
 	d_commas(tot, a);
 	d_commas(fr, b);
 	printf("\n%15s bytes total memory\n%15s bytes largest free block\n\n", a, b);
+	if (mem_kb(&m)) {                       /* more than the first megabytes: in KB */
+		d_commas(m.all, a);
+		d_commas(m.left, b);
+		printf(m.all64 > 0 ? "%15s KB for 32-bit programs\n%15s KB of it free\n" : "%15s KB in all\n%15s KB of it free\n", a, b);
+		if (m.all64 > 0) {
+			d_commas(m.all64, a);
+			d_commas(m.left64, b);
+			printf("%15s KB for 64-bit programs\n%15s KB of it free\n", a, b);
+		}
+		putchar('\n');
+	}
 	return 0;
 }
 

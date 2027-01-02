@@ -608,16 +608,6 @@ static int c_edit(v_cmd *c)
 	return 0;
 }
 
-static int c_monitor(v_cmd *c)
-{
-	char *prog = v_find_program("top");
-	(void)c;
-	if (!prog) { v_msg("MONITOR", 'E', "NOTOP", "UNIX:TOP is missing"); return 0; }
-	v_run_program(prog, 0, 0);
-	free(prog);
-	return 0;
-}
-
 /* the Unix archivers with DCL qualifiers */
 static int v_tool_start(str *o, const char *tool, const char *fac)
 {
@@ -968,16 +958,10 @@ static void v_show_sym(const v_sym *y)
 	} else printf("  %s %s \"%s\"\n", nm, eq, y->value);
 }
 
-static void v_show_cpu(unsigned long ticks, long hz, char *out)
-{
-	unsigned long cs = hz > 0 ? ticks * 100 / (unsigned long)hz : 0;
-	sprintf(out, "%lu %02lu:%02lu:%02lu.%02lu", cs / 8640000UL, cs / 360000UL % 24, cs / 6000UL % 60, cs / 100UL % 60, cs % 100);
-}
-
 static const v_sub v_show_subs[] = {
-	{ "DEFAULT", "" }, { "TIME", "" }, { "DAYTIME", "" }, { "SYSTEM", "FULL,PROCESS" }, { "PROCESS", "ALL,ID=" },
+	{ "DEFAULT", "" }, { "TIME", "" }, { "DAYTIME", "" }, { "SYSTEM", "FULL,PROCESS,MULTITHREAD" }, { "PROCESS", "ALL,ACCOUNTING,MEMORY,IDENTIFICATION=" },
 	{ "LOGICAL", "ALL,PROCESS,SYSTEM,FULL" }, { "SYMBOL", "ALL,GLOBAL,LOCAL" }, { "USERS", "" }, { "MEMORY", "" },
-	{ "DEVICES", "" }, { "TERMINAL", "" }, { "STATUS", "" }, { "QUOTA", "" }, { "CPU", "" }, { 0, 0 }
+	{ "DEVICES", "FILES" }, { "TERMINAL", "" }, { "STATUS", "" }, { "QUOTA", "" }, { "CPU", "FULL,BRIEF" }, { 0, 0 }
 };
 
 static int c_show(v_cmd *c)
@@ -994,45 +978,16 @@ static int c_show(v_cmd *c)
 	} else if (!strcmp(kw, "TIME") || !strcmp(kw, "DAYTIME")) {
 		v_timestr(time(0), t, 0);
 		printf("  %s\n", t);
-	} else if (!strcmp(kw, "SYSTEM") || !strcmp(kw, "USERS") || !strcmp(kw, "PROCESS")) {
+	} else if (!strcmp(kw, "SYSTEM")) v_show_system(&sc);
+	else if (!strcmp(kw, "PROCESS")) v_show_process(&sc);
+	else if (!strcmp(kw, "USERS")) {
 		procinfo *p;
 		int n = proc_list(&p);
-		long hz = proc_hz();
-		sysinfo_t si;
-		sys_info(&si);
 		v_timestr(time(0), t, 1);
-		if (!strcmp(kw, "PROCESS")) {
-			char d[500];
-			v_vms_cwd(d, sizeof d);
-			printf("\n%s   User: %-12s     Process ID:   %08X\n", t, v_user_name(), (unsigned)getpid());
-			printf("%26sNode: %-12s     Process name: \"%s\"\n\n", "", v_node_name(), v_procname[0] ? v_procname : v_user_name());
-			printf("Terminal:           TTA0:\n");
-			printf("User Identifier:    [%s]\n", v_user_name());
-			printf("Base priority:      4\n");
-			printf("Default file spec:  %s\n", d);
-			printf("Number of Kthreads: 1\n\n");
-			printf("Devices allocated:  TTA0:\n");
-		} else if (!strcmp(kw, "USERS")) {
-			printf("      VSH User Processes at %s\n", t);
-			printf("    Total number of users = 1,  number of processes = %d\n\n", n > 0 ? n : 1);
-			printf(" Username     Interactive  Subprocess   Batch\n");
-			printf(" %-12s %8d\n", v_user_name(), 1);
-		} else {
-			char up[32] = "";
-			if (si.uptime >= 0) sprintf(up, "%ld %02ld:%02ld:%02ld", si.uptime / 86400, si.uptime / 3600 % 24, si.uptime / 60 % 60, si.uptime % 60);
-			printf("%s on node %s  %s  Uptime  %s\n", v_sys_version(), v_node_name(), t, up);
-			printf("  Pid    Process Name    State  Pri      I/O       CPU       Page flts  Pages\n");
-			for (i = 0; i < n; i++) {
-				char cpu[32], nm[32];
-				const char *st = p[i].state == 'R' ? "CUR" : p[i].state == 'S' ? "LEF" : p[i].state == 'T' ? "SUSP" :
-				                 p[i].state == 'Z' ? "MUTEX" : "HIB";
-				snprintf(nm, sizeof nm, "%s", p[i].name);
-				v_upcase(nm);
-				v_show_cpu(p[i].have_ticks ? p[i].ticks : 0, hz, cpu);
-				printf("%08X %-15.15s %-5s %4d %8d %16s %8d %6ld\n", (unsigned)p[i].pid, nm, st, p[i].pri, 0, cpu, 0,
-				       p[i].mem >= 0 ? (p[i].mem + 511) / 512 : 0L);
-			}
-		}
+		printf("      VSH User Processes at %s\n", t);
+		printf("    Total number of users = 1,  number of processes = %d\n\n", n > 0 ? n : 1);
+		printf(" Username     Interactive  Subprocess   Batch\n");
+		printf(" %-12s %8d\n", v_user_name(), 1);
 		if (n >= 0) free(p);
 	} else if (!strcmp(kw, "LOGICAL")) {
 		if (sc.np) {
@@ -1075,17 +1030,9 @@ static int c_show(v_cmd *c)
 				}
 				v_show_sym(y);
 			}
-	} else if (!strcmp(kw, "MEMORY")) {
-		sysinfo_t si;
-		sys_info(&si);
-		v_timestr(time(0), t, 1);
-		printf("              System Memory Resources on %s\n\n", t);
-		printf("Physical Memory Usage (bytes):     Total        Free      In Use\n");
-		printf("  Main Memory                 %10ld  %10ld  %10ld\n", si.mem_total, si.mem_free,
-		       si.mem_total >= 0 && si.mem_free >= 0 ? si.mem_total - si.mem_free : -1L);
-		if (si.st_free >= 0) printf("  Largest free ST RAM block   %10s  %10ld\n", "", si.st_free);
-		if (si.alt_free > 0) printf("  Largest free alternate RAM  %10s  %10ld\n", "", si.alt_free);
-	} else if (!strcmp(kw, "DEVICES")) {
+	} else if (!strcmp(kw, "MEMORY")) v_show_memory();
+	else if (!strcmp(kw, "DEVICES") && v_qon(&sc, "FILES")) v_show_files(&sc);
+	else if (!strcmp(kw, "DEVICES")) {
 		printf("Device                  Device           Error    Volume         Free  Trans Mnt\n");
 		printf(" Name                   Status           Count     Label        Blocks Count Cnt\n");
 #ifdef __MINT__
@@ -1116,16 +1063,10 @@ static int c_show(v_cmd *c)
 		printf("Terminal: _TTA0:      Device_Type: VT52          Owner: %s\n\n", v_user_name());
 		printf("   Input:    9600      LFfill:  0      Width: %3d      Parity: None\n", cols);
 		printf("   Output:   9600      CRfill:  0      Page:  %3d\n", rows);
-	} else if (!strcmp(kw, "STATUS")) {
-		v_timestr(time(0), t, 1);
-		printf("Status on %s   Elapsed CPU :  0 00:00:00.00\n", t);
-		printf("Buff. I/O :        0    Cur. ws. :      0    Open files :  0\n");
-		printf("Dir. I/O :         0    Phys. Mem. :    0    Page Faults : 0\n");
-	} else if (!strcmp(kw, "QUOTA")) {
+	} else if (!strcmp(kw, "STATUS")) v_show_status();
+	else if (!strcmp(kw, "QUOTA")) {
 		printf("  User [%s] has no disk quota on the TOS and MiNT drives\n", v_user_name());
-	} else if (!strcmp(kw, "CPU")) {
-		printf("%s, an Atari with a 680x0 processor\n", v_node_name());
-	}
+	} else if (!strcmp(kw, "CPU")) v_show_processors(&sc);
 	v_cmd_free(&sc);
 	return 0;
 }

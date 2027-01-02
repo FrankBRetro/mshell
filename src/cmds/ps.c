@@ -11,8 +11,9 @@
  */
 #include "common.h"
 #include "procinfo.h"
+#include "meminfo.h"
 
-static int f_long, f_full, f_wide, f_threads, f_io;
+static int f_long, f_full, f_wide, f_threads, f_io, f_mem;
 static int *only;
 static int n_only;
 
@@ -140,9 +141,45 @@ static int files_used(procinfo *p, int n, int width)
 	return 0;
 }
 
+/* -m: the memory of each, and what a 64-bit program has beside the machine's.  Where the kernel does not say: one figure */
+static int memory_used(procinfo *p, int n, int width)
+{
+	int i, k, two;
+	memkb m;
+
+	two = mem_kb(&m) && m.all64 > 0;
+	printf(two ? "  PID CPU      32-BIT    64-BIT COMMAND\n" : "  PID CPU      MEMORY COMMAND\n");
+	for (i = 0; i < n; i++) {
+		char path[48], b[600], line[700], cpu[12] = "-";
+		long own = 0, kb = p[i].mem < 0 ? -1 : (p[i].mem + 1023) / 1024;
+
+		if (n_only) {
+			for (k = 0; k < n_only && only[k] != p[i].pid; k++) ;
+			if (k == n_only) continue;
+		}
+#ifdef __MINT__
+		sprintf(path, "U:\\KERN\\%d\\IO", p[i].pid);
+#else
+		sprintf(path, "/kern/%d/io", p[i].pid);
+#endif
+		if (read_text(path, b, sizeof b) > 0) {
+			io_value(b, "Cpu:", cpu, sizeof cpu);
+			own = mem_word(b, "Native:");
+			if (mem_word(b, "Mem:") >= 0) kb = mem_word(b, "Mem:");
+		}
+		k = snprintf(line, sizeof line, "%5d %-6s ", p[i].pid, *cpu ? cpu : "-");
+		k += kb < 0 ? sprintf(line + k, "%8s ", "-") : sprintf(line + k, "%7ldK ", kb);
+		if (two) k += own > 0 ? sprintf(line + k, " %7ldK ", own) : sprintf(line + k, " %8s ", "-");
+		k += snprintf(line + k, sizeof line - k, "%s", f_full && p[i].cmdline[0] ? p[i].cmdline : p[i].name);
+		if (k > width - 1 && width > 1) line[width - 1] = 0;
+		puts(line);
+	}
+	return 0;
+}
+
 static void usage(void)
 {
-	fprintf(stderr, "usage: ps [-filTw] [-p pid[,pid...]]\n");
+	fprintf(stderr, "usage: ps [-filmTw] [-p pid[,pid...]]\n");
 	exit(2);
 }
 
@@ -176,6 +213,7 @@ int main(int argc, char **argv)
 			case 'w': f_wide = 1; break;
 			case 'T': f_threads = 1; break;
 			case 'i': f_io = 1; break;
+			case 'm': f_mem = 1; break;
 			case 'e': case 'A': case 'a': case 'x': break;   /* always all */
 			case 'p':
 				if (o[1]) { add_pids(o + 1); o += strlen(o) - 1; }
@@ -198,6 +236,7 @@ int main(int argc, char **argv)
 	qsort(p, n, sizeof *p, cmp_pid);
 
 	if (f_io) return files_used(p, n, width);
+	if (f_mem) return memory_used(p, n, width);
 	if (f_long) printf("  PID  PPID  PGRP S PRI  NI     TIME    MEM COMMAND\n");
 	else printf("  PID  PPID S     TIME    MEM COMMAND\n");
 

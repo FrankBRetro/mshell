@@ -534,9 +534,12 @@ MONITOR
 
   Format:  MONITOR [class]
 
-  A live view of the processes and the processor (UNIX:TOP).
+  A live view of the system until Control-C, with the figure of now, the
+  average, the least and the most. The classes: SYSTEM (without one),
+  PROCESSES (/TOPCPU: who has the processors), MODES (kernel, user, idle;
+  each processor has 100), IO and STATES. UNIX:TOP has all processes.
 
-  Qualifiers: /INTERVAL=value /DISPLAY=value
+  Qualifiers: /INTERVAL=seconds (3) /TOPCPU
 
 ----------------------------------------------------------------------------
 ON
@@ -677,11 +680,28 @@ SET
 ----------------------------------------------------------------------------
 SHOW
 
-  Format:  SHOW DEFAULT | TIME | SYSTEM | PROCESS | USERS | LOGICAL [name] |
-           SYMBOL [name] | MEMORY | DEVICES | TERMINAL
+  Format:  SHOW DEFAULT | TIME | SYSTEM | PROCESS [name] | USERS |
+           LOGICAL [name] | SYMBOL [name] | MEMORY | CPU |
+           DEVICES[/FILES] | STATUS | TERMINAL
 
-  Shows information: the current directory, the time, the processes, logical
-  names, symbols, memory, drives.
+  Shows information: the current directory, the time, logical names,
+  symbols, drives, and what the system is doing:
+
+  SHOW SYSTEM          all processes: state (CUR and the number of its
+                       processor, COM, LEF, HIB, SUSP), priority, calls that
+                       read or wrote, processor time, pages of 512 bytes.
+                       /FULL adds the kind of program and what it waits for,
+                       /MULTITHREAD its threads (M marks those that have some)
+  SHOW PROCESS [name]  one of them, without a name this one.
+                       /ACCOUNTING, /MEMORY, /ALL, /IDENTIFICATION=pid
+  SHOW CPU             the processors; /FULL what each of them does
+  SHOW MEMORY          in pages. On SpriNTtoMac there is a line for 32-bit
+                       programs and one for 64-bit programs
+  SHOW STATUS          what this process has used
+  SHOW DEVICES/FILES [drive:]   which files are open, and in which process
+
+  The figures come from SpriNT. Other kernels do not count all of this, and
+  page faults are not counted by any: there is a 0 then.
 
   Qualifiers: /OUTPUT=value
 

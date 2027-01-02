@@ -9,7 +9,7 @@
  *   top [-bH] [-d secs] [-n count] [-s cpu|mem|pid]
  *
  * Keys: q quit, space refresh now, c/m/p sort by CPU/memory/PID,
- *       H threads, + / - change the delay.
+ *       H threads, 1 each processor, + / - change the delay.
  */
 #include "common.h"
 #include "procinfo.h"
@@ -23,6 +23,7 @@ enum { SORT_CPU, SORT_MEM, SORT_PID };
 
 static int sort_by = SORT_CPU;
 static int threads;        /* -H: each thread has a row of its own */
+static int each_cpu;       /* 1: a line for each processor, as in Linux' top */
 static int vt52;
 static struct termios saved;
 static int raw_on;
@@ -95,6 +96,48 @@ static void fmt_mem(long m, char *out)
 	else sprintf(out, "%ldM", (m + 512L * 1024) / (1024L * 1024));
 }
 
+static void fmt_kb(long k, char *out)
+{
+	if (k < 0) strcpy(out, "-");
+	else if (k < 10L * 1024) sprintf(out, "%ldK", k);
+	else sprintf(out, "%ldM", (k + 512) / 1024);
+}
+
+/* "%Cpu(s):  0.5 us,  1.5 sy, 98.0 id", since the last time; with key 1 for each of them.  How many lines */
+static int show_cpus(int cols)
+{
+	static cputime was[32];
+	static int nwas;
+	cputime now[32];
+	int n = cpu_times(now, 32), i, k, lines = 0;
+	char s[120];
+
+	if (n <= 0) return 0;
+	for (i = 0; i < (each_cpu ? n : 1); i++) {
+		double u = 0, y = 0, d = 0, all;
+
+		for (k = each_cpu ? i : 0; k < (each_cpu ? i + 1 : n); k++) {
+			int old = k < nwas;
+
+			u += now[k].user - (old ? was[k].user : 0);
+			y += now[k].sys - (old ? was[k].sys : 0);
+			d += now[k].idle - (old ? was[k].idle : 0);
+		}
+		all = u + y + d;
+		if (all <= 0) all = 1;
+		if (each_cpu) sprintf(s, "%%Cpu%-2d :", i);
+		else strcpy(s, "%Cpu(s):");
+		sprintf(s + 8, " %5.1f us, %5.1f sy, %5.1f id", u * 100 / all, y * 100 / all, d * 100 / all);
+		if (!each_cpu && n > 1) sprintf(s + strlen(s), ", %d processors", n);
+		s[cols - 1 < (int)sizeof s ? cols - 1 : (int)sizeof s - 1] = 0;
+		fputs(s, stdout); clear_eol(); putchar('\n');
+		lines++;
+	}
+	memcpy(was, now, sizeof now);
+	nwas = n;
+	return lines;
+}
+
 static double now_secs(void)
 {
 	struct timeval tv;
@@ -129,6 +172,10 @@ static void show(int batch, double elapsed, int first)
 		if (p[i].pid == 0) kernel_idle = 1;
 		if (p[i].state == 'R') nrun++;
 	}
+	if (kernel_idle) {                      /* SpriNT counts idle time by itself: 100 % is one processor, as on Linux */
+		cputime c;
+		if (cpu_times(&c, 1) > 0) kernel_idle = 0;
+	}
 	for (i = 0; i < n; i++) {
 		if (first) r[i].cpu = 0;
 		else if (kernel_idle) r[i].cpu = total_delta ? 100.0 * r[i].cpu / total_delta : 0;
@@ -144,7 +191,7 @@ static void show(int batch, double elapsed, int first)
 	qsort(r, n, sizeof(row), cmp_rows);
 	sys_info(&si);
 	cols = term_size(1, &rows);
-	if (batch) rows = n + 6;
+	if (batch) rows = n + 6 + 32;
 
 	if (!batch) clear_screen();
 	{
@@ -162,16 +209,21 @@ static void show(int batch, double elapsed, int first)
 	if (nthr) snprintf(line, sizeof line, "Tasks: %d total, %d more threads, %d running", k, nthr, nrun);
 	else snprintf(line, sizeof line, "Tasks: %d total, %d running", k, nrun);
 	fputs(line, stdout); clear_eol(); putchar('\n');
+	rows -= show_cpus(cols);
 	{
 		char a[16], b[16], c[16], d[16];
 		line[0] = 0;
-		if (si.mem_total > 0) {
-			fmt_mem(si.mem_total, a); fmt_mem(si.mem_free, b);
+		if (si.mem_total > 0 && si.total64 > 0) {       /* two kinds, as on SpriNTtoMac */
+			fmt_kb(si.mem_total, a); fmt_kb(si.mem_free, b);
+			fmt_kb(si.total64, c); fmt_kb(si.free64, d);
+			snprintf(line, sizeof line, "Mem: 32-bit %s, %s free   64-bit %s, %s free", a, b, c, d);
+		} else if (si.mem_total > 0) {
+			fmt_kb(si.mem_total, a); fmt_kb(si.mem_free, b);
 			snprintf(line, sizeof line, "Mem: %s total, %s free", a, b);
 		}
-		if (si.st_free >= 0) {
+		if (si.st_free >= 0 && si.total64 <= 0) {
 			size_t l = strlen(line);
-			fmt_mem(si.st_free, c); fmt_mem(si.alt_free, d);
+			fmt_kb(si.st_free, c); fmt_kb(si.alt_free, d);
 			snprintf(line + l, sizeof line - l, "%sLargest free block: ST %s, Alt %s",
 			         l ? "   " : "", c, d);
 		}
@@ -300,6 +352,7 @@ int main(int argc, char **argv)
 		if (k == 'm') sort_by = SORT_MEM;
 		if (k == 'p') sort_by = SORT_PID;
 		if (k == 'H' || k == 'h') { threads = !threads; nprev = 0; }   /* other sums now */
+		if (k == '1') each_cpu = !each_cpu;
 		if (k == '+') delay += 1;
 		if (k == '-' && delay > 1) delay -= 1;
 		el = now_secs() - last;

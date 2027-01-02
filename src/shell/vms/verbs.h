@@ -95,9 +95,9 @@ VERBI("LOGOUT", c_logout, "FULL,BRIEF,HANGUP", 0, 0, 0, 0,
 VERBI("MCR", c_mcr, "", 0, 0, 0, 1,
       "MCR program [arguments]",
       "Runs a program with the rest of the line as its arguments, as a foreign command does.")
-VERBI("MONITOR", c_monitor, "INTERVAL=,DISPLAY=", 0, 2, 0, 0,
+VERBI("MONITOR", c_monitor, "INTERVAL=,TOPCPU", 0, 1, 0, 0,
       "MONITOR [class]",
-      "A live view of the processes and the processor (UNIX:TOP).")
+      "A live view of the system, until Control-C: SYSTEM (if none is given), PROCESSES (/TOPCPU: who has the processors), MODES, IO or STATES. /INTERVAL=seconds, 3 without it.")
 VERBI("ON", c_on, "", 0, 0, 0, 1,
       "ON condition THEN command",
       "In a command procedure: what to do when a command ends with WARNING, ERROR or SEVERE_ERROR. The default is ON ERROR THEN EXIT. SET NOON turns the checks off.")
@@ -138,8 +138,8 @@ VERBI("SET", c_set, "", 0, 0, 0, 1,
       "SET DEFAULT dir | PROMPT[=string] | [NO]VERIFY | [NO]ON | PROCESS/NAME=name | TERMINAL",
       "Changes settings: SET DEFAULT [.SUB] changes the current directory, SET PROMPT=\"x\" the prompt, SET VERIFY shows the lines of command procedures as they run.")
 VERBI("SHOW", c_show, "OUTPUT=", 0, 0, 0, 1,
-      "SHOW DEFAULT | TIME | SYSTEM | PROCESS | USERS | LOGICAL [name] | SYMBOL [name] | MEMORY | DEVICES | TERMINAL",
-      "Shows information: the current directory, the time, the processes, logical names, symbols, memory, drives.")
+      "SHOW DEFAULT | TIME | SYSTEM | PROCESS | USERS | LOGICAL [name] | SYMBOL [name] | MEMORY | CPU | DEVICES[/FILES] | STATUS | TERMINAL",
+      "Shows information: the current directory, the time, logical names, symbols, drives. SHOW SYSTEM has all processes (/FULL: what they wait for, /MULTITHREAD: their threads), SHOW PROCESS [name] one of them (/ACCOUNTING, /MEMORY, /ALL, /IDENTIFICATION=pid), SHOW CPU the processors (/FULL), SHOW MEMORY the memory of 32-bit and of 64-bit programs, SHOW DEVICES/FILES which files are open.")
 VERBI("SPAWN", c_spawn, "NOWAIT,WAIT,LOG,PROCESS=,INPUT=,OUTPUT=,SYMBOLS,LOGICAL_NAMES", 0, 0, 0, 1,
       "SPAWN [command]",
       "Runs a command in a new VSH, or without one starts a new VSH session; LOGOUT returns from it. /NOWAIT runs the command in the background, /OUTPUT=file (NLA0: for none) sends what it says elsewhere.")

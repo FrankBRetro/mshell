@@ -7,6 +7,8 @@ free \- show how much memory there is
 .SH DESCRIPTION
 .B free
 shows the memory of the computer, how much of it is used, and the largest free piece of ST RAM and of fast RAM: more than that no program can get.
+.PP
+SpriNTtoMac has two kinds of memory.  There is a line \fB32-bit\fR for what the programs for the 68030 share, and a line \fB64-bit\fR for what programs in the Mac's own code may take beside it, up to the limit in its settings.  Where all memory is one, as on SpriNTtoDOS and on an Atari, there is the line \fBMemory\fR.
 .SH OPTIONS
 .TP
 .B \-b, \-k, \-m
