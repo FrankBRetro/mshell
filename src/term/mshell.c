@@ -380,7 +380,11 @@ static void watch_button(void)
 }
       /* a double click: within this (200 Hz ticks) */
 static long st_wait_sum, st_bar_sum, st_rects, st_rows;   /* inside redraws */
+#ifdef __LP64__                         /* in the Mac's own code: SpIDE's tos.h and port.h know how */
+static long hz200_read(void) { return TICKS200; }
+#else
 static long hz200_read(void) { return *(volatile long *)0x4baL; }
+#endif
 static long hz200(void) { return Supexec(hz200_read); }    /* the 200 Hz timer */
 static void set_boost(int n);
 static int use_pty = 1;           /* 0: plain pipes (PTY=0, -p, Shift at start, MagiC) */
@@ -389,10 +393,14 @@ static int on_magic;              /* MagiC: no pseudo-terminals, so always pipes
 static long cookie_id, cookie_val;
 static long find_cookie_super(void)
 {
+#ifdef __LP64__
+	return Getcookie(cookie_id, &cookie_val) == C_FOUND;
+#else
 	long *jar = *(long **)0x5a0L;
 	if (!jar) return 0;
 	for (; jar[0]; jar += 2) if (jar[0] == cookie_id) { cookie_val = jar[1]; return 1; }
 	return 0;
+#endif
 }
 
 /* MagiC (the "MagX" cookie) has no pseudo-TTYs: Fcreate() of a pipe
@@ -938,6 +946,9 @@ static void draw_row(session *s, int r, const GRECT *area, int filled)
 				rowbm[yy * rowbm_words + w + 1] |= (unsigned short)v;
 			}
 		}
+#ifdef __LP64__                         /* the screen has the highest byte first */
+		for (yy = 0; yy < rowbm_words * H; yy++) rowbm[yy] = BIG16(rowbm[yy]);
+#endif
 		src.fd_addr = rowbm;
 		src.fd_w = rowbm_words * 16;
 		src.fd_h = H;
@@ -1898,7 +1909,7 @@ static void meagre_palette(int on)
  * through one colour of a window: here the background of the text.  How much is
  * its setting for windows in the control panel (100: solid).  Nothing on
  * other systems */
-enum { WF_GLASS = 0x5753, WORKSPACES = 0x5753, SHW_WORKSPACE = 0x57, SETTING = 5, OF_WINDOWS = 8 };
+enum { WF_GLASS = 0x5753, WORKSPACES = 0x5753, SHW_WORKSPACE = 0x57, GLASS_SETTING = 5, OF_WINDOWS = 8 };
 
 static void see_through(void)
 {
@@ -1911,7 +1922,7 @@ static void see_through(void)
 		mac = aes_global[0] >= 0x400 && appl_getinfo(WORKSPACES, &yes, &a, &b, &c) && yes > 0;     /* how many there are */
 	}
 	if (!mac) return;
-	solid = shel_write(SHW_WORKSPACE, SETTING, OF_WINDOWS << 8 | 0xff, NULL, NULL);
+	solid = shel_write(SHW_WORKSPACE, GLASS_SETTING, OF_WINDOWS << 8 | 0xff, NULL, NULL);
 	solid = (solid & 0xff00) == 0x100 ? solid & 0xff : 100;
 	if (solid < 10 || solid > 100) solid = 100;
 	for (i = 0; i < MAXWIN; i++) {
@@ -3491,7 +3502,11 @@ static void av_register(void)
 	m[0] = AV_PROTOKOLL; m[1] = ap_id; m[2] = 0;
 	m[3] = 0x0010;                            /* bit 4: we understand quoted names */
 	m[4] = m[5] = 0;
+#ifdef __LP64__
+	m[6] = (short)(SYSTEM_ADDRESS(av_name) >> 16); m[7] = (short)SYSTEM_ADDRESS(av_name);
+#else
 	m[6] = (short)((long)av_name >> 16); m[7] = (short)(long)av_name;
+#endif
 	appl_write(id, 16, m);
 	av_server = id;
 }

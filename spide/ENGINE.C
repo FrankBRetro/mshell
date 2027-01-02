@@ -708,6 +708,116 @@ void engine_font_use(int n, int size)
 
 /* ---- the resource file ---- only its texts are used, so it is read here, without the AES */
 
+#ifdef __LP64__                                 /* in the Mac's own code: addresses have 64 bits, and the file has the highest byte first */
+#include <sprint64.h>
+
+static OBJECT **its_trees;
+static char **its_strings;
+
+static int sh_load(const char *path)
+{
+    FILE *f = fopen(path, "rb");
+    char *r;
+    OBJECT *objects;
+    TEDINFO *teds;
+    long n;
+    int i, h[18];
+    if (!f)
+    {
+        return 0;
+    }
+    fseek(f, 0, SEEK_END);
+    n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    r = malloc(n + 1);
+    if (!r || n < 36 || fread(r, 1, n, f) != n)
+    {
+        fclose(f);
+        free(r);
+        return 0;
+    }
+    fclose(f);
+    for (i = 0; i < 18; i++)
+    {
+        h[i] = nv_word(r + 2 * i) & 0xffff;
+    }
+    if (h[17] > n || h[1] + h[10] * 24L > n || h[2] + h[12] * 28L > n || h[5] + h[15] * 4L > n || h[9] + h[11] * 4L > n)
+    {
+        free(r);
+        return 0;
+    }
+    objects = calloc(h[10] + 1, sizeof *objects);
+    teds = calloc(h[12] + 1, sizeof *teds);
+    its_trees = calloc(h[11] + 1, sizeof *its_trees);
+    its_strings = calloc(h[15] + 1, sizeof *its_strings);
+    if (!objects || !teds || !its_trees || !its_strings)
+    {
+        return 0;
+    }
+    for (i = 0; i < h[12]; i++)
+    {
+        const char *t = r + h[2] + 28 * i;
+        teds[i].te_ptext = r + nv_long(t);
+        teds[i].te_ptmplt = r + nv_long(t + 4);
+        teds[i].te_pvalid = r + nv_long(t + 8);
+        teds[i].te_font = nv_word(t + 12);
+        teds[i].te_fontid = nv_word(t + 14);
+        teds[i].te_just = nv_word(t + 16);
+        teds[i].te_color = nv_word(t + 18);
+        teds[i].te_fontsize = nv_word(t + 20);
+        teds[i].te_thickness = nv_word(t + 22);
+        teds[i].te_txtlen = nv_word(t + 24);
+        teds[i].te_tmplen = nv_word(t + 26);
+    }
+    for (i = 0; i < h[10]; i++)
+    {
+        const char *t = r + h[1] + 24 * i;
+        OBJECT *o = &objects[i];
+        long spec = (unsigned int)nv_long(t + 12);
+        o->ob_next = nv_word(t);
+        o->ob_head = nv_word(t + 2);
+        o->ob_tail = nv_word(t + 4);
+        o->ob_type = nv_word(t + 6);
+        o->ob_flags = nv_word(t + 8);
+        o->ob_state = nv_word(t + 10);
+        o->ob_x = nv_word(t + 16);
+        o->ob_y = nv_word(t + 18);
+        o->ob_width = nv_word(t + 20);
+        o->ob_height = nv_word(t + 22);
+        switch (o->ob_type & 255)
+        {
+            case G_TEXT:
+            case G_BOXTEXT:
+            case G_FTEXT:
+            case G_FBOXTEXT:
+                o->ob_spec.tedinfo = &teds[(spec - h[2]) / 28];
+                break;
+            case G_STRING:
+            case G_TITLE:
+            case G_BUTTON:
+                o->ob_spec.free_string = r + spec;
+                break;
+            default:
+                o->ob_spec.index = spec;
+        }
+    }
+    for (i = 0; i < h[11]; i++)
+    {
+        its_trees[i] = objects + (nv_long(r + h[9] + 4 * i) - h[1]) / 24;
+    }
+    for (i = 0; i < h[15]; i++)
+    {
+        its_strings[i] = r + nv_long(r + h[5] + 4 * i);
+    }
+    return 1;
+}
+
+static int sh_part(int type, int n, void *where)
+{
+    *(void **)where = type == R_TREE ? (void *)its_trees[n] : (void *)&its_strings[n];
+    return 1;
+}
+#else
 static char *resource;
 
 static int sh_load(const char *path)
@@ -775,6 +885,7 @@ static int sh_part(int type, int n, void *where)
     *(void **)where = type == R_TREE ? *(void **)(resource + head[9] + n * 4L) : (void *)(resource + head[5] + n * 4L);
     return 1;
 }
+#endif
 
 /* ---- texts ---- */
 
