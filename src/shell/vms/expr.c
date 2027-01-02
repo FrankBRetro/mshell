@@ -442,6 +442,9 @@ static void v_edit_string(char *s, const char *how)
 static const char *v_sys_version(void)
 {
 #ifdef __MINT__
+#ifndef HOST_KERNEL
+	return is_magic() ? "MagiC" : "MiNT";
+#else /* HOST_KERNEL */
 	static char name[24];
 
 	if (!*name) {
@@ -456,6 +459,7 @@ static const char *v_sys_version(void)
 		}
 	}
 	return name;
+#endif /* HOST_KERNEL */
 #else
 	return "Unix";
 #endif

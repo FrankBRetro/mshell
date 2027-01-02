@@ -23,7 +23,9 @@ enum { SORT_CPU, SORT_MEM, SORT_PID };
 
 static int sort_by = SORT_CPU;
 static int threads;        /* -H: each thread has a row of its own */
+#ifdef HOST_KERNEL
 static int each_cpu;       /* 1: a line for each processor, as in Linux' top */
+#endif /* HOST_KERNEL */
 static int vt52;
 static struct termios saved;
 static int raw_on;
@@ -96,6 +98,7 @@ static void fmt_mem(long m, char *out)
 	else sprintf(out, "%ldM", (m + 512L * 1024) / (1024L * 1024));
 }
 
+#ifdef HOST_KERNEL
 static void fmt_kb(long k, char *out)
 {
 	if (k < 0) strcpy(out, "-");
@@ -138,6 +141,7 @@ static int show_cpus(int cols)
 	return lines;
 }
 
+#endif /* HOST_KERNEL */
 static double now_secs(void)
 {
 	struct timeval tv;
@@ -172,10 +176,12 @@ static void show(int batch, double elapsed, int first)
 		if (p[i].pid == 0) kernel_idle = 1;
 		if (p[i].state == 'R') nrun++;
 	}
+#ifdef HOST_KERNEL
 	if (kernel_idle) {                      /* SpriNT counts idle time by itself: 100 % is one processor, as on Linux */
 		cputime c;
 		if (cpu_times(&c, 1) > 0) kernel_idle = 0;
 	}
+#endif /* HOST_KERNEL */
 	for (i = 0; i < n; i++) {
 		if (first) r[i].cpu = 0;
 		else if (kernel_idle) r[i].cpu = total_delta ? 100.0 * r[i].cpu / total_delta : 0;
@@ -191,7 +197,11 @@ static void show(int batch, double elapsed, int first)
 	qsort(r, n, sizeof(row), cmp_rows);
 	sys_info(&si);
 	cols = term_size(1, &rows);
+#ifndef HOST_KERNEL
+	if (batch) rows = n + 6;
+#else /* HOST_KERNEL */
 	if (batch) rows = n + 6 + 32;
+#endif /* HOST_KERNEL */
 
 	if (!batch) clear_screen();
 	{
@@ -209,21 +219,36 @@ static void show(int batch, double elapsed, int first)
 	if (nthr) snprintf(line, sizeof line, "Tasks: %d total, %d more threads, %d running", k, nthr, nrun);
 	else snprintf(line, sizeof line, "Tasks: %d total, %d running", k, nrun);
 	fputs(line, stdout); clear_eol(); putchar('\n');
+#ifdef HOST_KERNEL
 	rows -= show_cpus(cols);
+#endif /* HOST_KERNEL */
 	{
 		char a[16], b[16], c[16], d[16];
 		line[0] = 0;
+#ifndef HOST_KERNEL
+		if (si.mem_total > 0) {
+			fmt_mem(si.mem_total, a); fmt_mem(si.mem_free, b);
+#else /* HOST_KERNEL */
 		if (si.mem_total > 0 && si.total64 > 0) {       /* two kinds, as on SpriNTtoMac */
 			fmt_kb(si.mem_total, a); fmt_kb(si.mem_free, b);
 			fmt_kb(si.total64, c); fmt_kb(si.free64, d);
 			snprintf(line, sizeof line, "Mem: 32-bit %s, %s free   64-bit %s, %s free", a, b, c, d);
 		} else if (si.mem_total > 0) {
 			fmt_kb(si.mem_total, a); fmt_kb(si.mem_free, b);
+#endif /* HOST_KERNEL */
 			snprintf(line, sizeof line, "Mem: %s total, %s free", a, b);
 		}
+#ifndef HOST_KERNEL
+		if (si.st_free >= 0) {
+#else /* HOST_KERNEL */
 		if (si.st_free >= 0 && si.total64 <= 0) {
+#endif /* HOST_KERNEL */
 			size_t l = strlen(line);
+#ifndef HOST_KERNEL
+			fmt_mem(si.st_free, c); fmt_mem(si.alt_free, d);
+#else /* HOST_KERNEL */
 			fmt_kb(si.st_free, c); fmt_kb(si.alt_free, d);
+#endif /* HOST_KERNEL */
 			snprintf(line + l, sizeof line - l, "%sLargest free block: ST %s, Alt %s",
 			         l ? "   " : "", c, d);
 		}
@@ -352,7 +377,9 @@ int main(int argc, char **argv)
 		if (k == 'm') sort_by = SORT_MEM;
 		if (k == 'p') sort_by = SORT_PID;
 		if (k == 'H' || k == 'h') { threads = !threads; nprev = 0; }   /* other sums now */
+#ifdef HOST_KERNEL
 		if (k == '1') each_cpu = !each_cpu;
+#endif /* HOST_KERNEL */
 		if (k == '+') delay += 1;
 		if (k == '-' && delay > 1) delay -= 1;
 		el = now_secs() - last;

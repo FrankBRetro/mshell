@@ -927,13 +927,17 @@ static int cm_vol(char *t)
 	return 0;
 }
 
+#ifdef HOST_KERNEL
 #include "../../cmds/meminfo.h"
 
+#endif /* HOST_KERNEL */
 static int cm_mem(char *t)
 {
 	char a[24], b[24];
 	long fr, tot;
+#ifdef HOST_KERNEL
 	memkb m;
+#endif /* HOST_KERNEL */
 	(void)t;
 #ifdef __MINT__
 	fr = (long)Malloc(-1L);
@@ -945,6 +949,7 @@ static int cm_mem(char *t)
 	d_commas(tot, a);
 	d_commas(fr, b);
 	printf("\n%15s bytes total memory\n%15s bytes largest free block\n\n", a, b);
+#ifdef HOST_KERNEL
 	if (mem_kb(&m)) {                       /* more than the first megabytes: in KB */
 		d_commas(m.all, a);
 		d_commas(m.left, b);
@@ -956,6 +961,7 @@ static int cm_mem(char *t)
 		}
 		putchar('\n');
 	}
+#endif /* HOST_KERNEL */
 	return 0;
 }
 

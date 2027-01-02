@@ -3036,7 +3036,9 @@ static void save_history_file(void);
 #include "vms/expr.c"
 #include "vms/parse.c"
 #include "vms/fbase.c"
+#ifdef HOST_KERNEL
 #include "vms/system.c"
+#endif /* HOST_KERNEL */
 #include "vms/cmds.c"
 #include "vms/proc.c"
 #endif

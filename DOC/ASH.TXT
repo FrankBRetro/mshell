@@ -421,8 +421,7 @@ AVAIL                                                          - free memory
   Template:  Avail CHIP/S,FAST/S,TOTAL/S,FLUSH/S
 
   Shows free memory. chip is ST RAM, fast is TT or other alternate RAM.
-  CHIP, FAST or TOTAL print just that number of free bytes. On SpriNTtoMac
-  there is a line for the memory of 64-bit programs, in KB.
+  CHIP, FAST or TOTAL print just that number of free bytes.
 
   Examples:
     Avail

@@ -11,9 +11,15 @@
  */
 #include "common.h"
 #include "procinfo.h"
+#ifdef HOST_KERNEL
 #include "meminfo.h"
+#endif /* HOST_KERNEL */
 
+#ifndef HOST_KERNEL
+static int f_long, f_full, f_wide, f_threads, f_io;
+#else /* HOST_KERNEL */
 static int f_long, f_full, f_wide, f_threads, f_io, f_mem;
+#endif /* HOST_KERNEL */
 static int *only;
 static int n_only;
 
@@ -141,6 +147,7 @@ static int files_used(procinfo *p, int n, int width)
 	return 0;
 }
 
+#ifdef HOST_KERNEL
 /* -m: the memory of each, and what a 64-bit program has beside the machine's.  Where the kernel does not say: one figure */
 static int memory_used(procinfo *p, int n, int width)
 {
@@ -177,9 +184,14 @@ static int memory_used(procinfo *p, int n, int width)
 	return 0;
 }
 
+#endif /* HOST_KERNEL */
 static void usage(void)
 {
+#ifndef HOST_KERNEL
+	fprintf(stderr, "usage: ps [-filTw] [-p pid[,pid...]]\n");
+#else /* HOST_KERNEL */
 	fprintf(stderr, "usage: ps [-filmTw] [-p pid[,pid...]]\n");
+#endif /* HOST_KERNEL */
 	exit(2);
 }
 
@@ -213,7 +225,9 @@ int main(int argc, char **argv)
 			case 'w': f_wide = 1; break;
 			case 'T': f_threads = 1; break;
 			case 'i': f_io = 1; break;
+#ifdef HOST_KERNEL
 			case 'm': f_mem = 1; break;
+#endif /* HOST_KERNEL */
 			case 'e': case 'A': case 'a': case 'x': break;   /* always all */
 			case 'p':
 				if (o[1]) { add_pids(o + 1); o += strlen(o) - 1; }
@@ -236,7 +250,9 @@ int main(int argc, char **argv)
 	qsort(p, n, sizeof *p, cmp_pid);
 
 	if (f_io) return files_used(p, n, width);
+#ifdef HOST_KERNEL
 	if (f_mem) return memory_used(p, n, width);
+#endif /* HOST_KERNEL */
 	if (f_long) printf("  PID  PPID  PGRP S PRI  NI     TIME    MEM COMMAND\n");
 	else printf("  PID  PPID S     TIME    MEM COMMAND\n");
 

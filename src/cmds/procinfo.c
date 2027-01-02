@@ -30,7 +30,9 @@
 #include <sys/types.h>
 #include <sys/stat.h>
 #include "procinfo.h"
+#ifdef HOST_KERNEL
 #include "meminfo.h"
+#endif /* HOST_KERNEL */
 
 #ifdef __MINT__
 #include <osbind.h>
@@ -399,14 +401,30 @@ int proc_threads(procinfo **list, int n, int sum)
 #endif
 }
 
+#ifndef HOST_KERNEL
+static long meminfo_value(const char *buf, const char *key)
+{
+	const char *p = strstr(buf, key);
+	if (!p) return -1;
+	p += strlen(key);
+	return atol(p);
+}
+
+#endif /* ! HOST_KERNEL */
 void sys_info(sysinfo_t *si)
 {
 	char path[64], buf[2048];
+#ifdef HOST_KERNEL
 	memkb m;
 
+#endif /* HOST_KERNEL */
 	si->load[0] = si->load[1] = si->load[2] = -1;
 	si->uptime = -1;
+#ifndef HOST_KERNEL
+	si->mem_total = si->mem_free = -1;
+#else /* HOST_KERNEL */
 	si->mem_total = si->mem_free = si->total64 = si->free64 = -1;
+#endif /* HOST_KERNEL */
 	si->st_free = si->alt_free = -1;
 
 	sprintf(path, KERN_FILE, "loadavg");
@@ -414,21 +432,39 @@ void sys_info(sysinfo_t *si)
 		sscanf(buf, "%lf %lf %lf", &si->load[0], &si->load[1], &si->load[2]);
 	sprintf(path, KERN_FILE, "uptime");
 	if (read_text(path, buf, sizeof buf) > 0) si->uptime = atol(buf);
+#ifndef HOST_KERNEL
+	sprintf(path, KERN_FILE, "meminfo");
+	if (read_text(path, buf, sizeof buf) > 0) {
+		long t = meminfo_value(buf, "MemTotal:"), f = meminfo_value(buf, "MemFree:");
+		if (t > 0) { si->mem_total = t * 1024; si->mem_free = f >= 0 ? f * 1024 : -1; }
+		else {
+#else /* HOST_KERNEL */
 	if (mem_kb(&m)) {
 		si->mem_total = m.all; si->mem_free = m.left;
 		si->total64 = m.all64; si->free64 = m.left64;
 	} else {
 		sprintf(path, KERN_FILE, "meminfo");
 		if (read_text(path, buf, sizeof buf) > 0) {
+#endif /* HOST_KERNEL */
 			/* older layout: "Mem: total used free" in bytes */
 			long a, b, c;
+#ifndef HOST_KERNEL
+			const char *m = strstr(buf, "Mem:");
+			if (m && sscanf(m + 4, "%ld %ld %ld", &a, &b, &c) == 3) { si->mem_total = a; si->mem_free = c; }
+#else /* HOST_KERNEL */
 			const char *s = strstr(buf, "Mem:");
 			if (s && sscanf(s + 4, "%ld %ld %ld", &a, &b, &c) == 3) { si->mem_total = a / 1024; si->mem_free = c / 1024; }
+#endif /* HOST_KERNEL */
 		}
 	}
 #ifdef __MINT__
+#ifndef HOST_KERNEL
+	si->st_free = (long)Mxalloc(-1L, 0);
+	si->alt_free = (long)Mxalloc(-1L, 1);
+#else /* HOST_KERNEL */
 	si->st_free = mem_piece((long)Mxalloc(-1L, 0));
 	si->alt_free = mem_piece((long)Mxalloc(-1L, 1));
+#endif /* HOST_KERNEL */
 	/* FreeMiNT 1.15+: Suptime() gives uptime and load (fixed point x2048) */
 	if (si->uptime < 0 || si->load[0] < 0) {
 		long up = 0, ld[3] = { 0, 0, 0 };
@@ -475,6 +511,7 @@ int proc_named(const char *want, const char *have)
 	h = stem(have);
 	if (h == 8 && w > 8) w = 8;             /* the kernel has no more of it */
 	return w == h && w > 0 && !strncasecmp(want, have, w);
+#ifdef HOST_KERNEL
 }
 
 /* ---- what only SpriNT tells ---- */
@@ -560,4 +597,5 @@ int cpu_model(char *name, int size, long *mhz, long *bits)
 		else *d++ = *p++;
 	*d = 0;
 	return *name != 0;
+#endif /* HOST_KERNEL */
 }

@@ -48,6 +48,13 @@ CFLAGS  = -Os -fomit-frame-pointer -Wall          # -Os: smaller programs, less 
 LDFLAGS = -s
 GEMLIB  = -lgem
 
+# make HOST=1 OUT=build/host/MSHELL: for SpriNT inside another system (SpriNTtoMac, SpriNTtoDOS).  The shells and
+# commands show what only its kernel tells: memory of 64-bit programs, processors, input and output, open files;
+# the text about it is DOC/HOST/HOST.TXT.  Without it all is as an Atari needs it, and none of that is in there
+ifeq ($(HOST),1)
+CFLAGS += -DHOST_KERNEL
+endif
+
 OUT     = MSHELL
 BIN     = $(OUT)/BIN
 MAN     = $(OUT)/MAN/MAN1
@@ -146,6 +153,9 @@ TOOLS   = $(foreach t,$(SIMPLE) $(ZTOOLS) $(PTOOLS) open vcon,$(BIN)/$(call uc,$
           $(foreach a,$(ALIASES),$(BIN)/$(call uc,$(firstword $(subst :, ,$(a)))).TTP)
 PAGES   = $(foreach p,$(wildcard man/man1/*.1),$(MAN)/$(call uc,$(notdir $(p))))
 DOCS    = $(patsubst DOC/%,$(OUT)/DOC/%,$(wildcard DOC/*.TXT))
+ifeq ($(HOST),1)
+DOCS   += $(OUT)/DOC/HOST.TXT
+endif
 REXXS   = $(patsubst STREX/%,$(OUT)/STREX/%,$(wildcard STREX/*.REX))
 APAGES  = $(foreach p,$(wildcard man/mana/*.a),$(MANA)/$(call uc8,$(basename $(notdir $(p)))).A)
 
@@ -325,6 +335,9 @@ $(foreach p,$(wildcard man/mana/*.a),$(eval $(call APAGE_RULE,$(p))))
 
 # the manuals in DOC/ (made by python3 tools/mkmanuals.py, from the man
 # pages and the shells' command tables; run it after changing either)
+$(OUT)/DOC/HOST.TXT: DOC/HOST/HOST.TXT | $(OUT)/DOC
+	cp $< $@
+
 $(OUT)/DOC/%.TXT: DOC/%.TXT | $(OUT)/DOC
 	cp $< $@
 

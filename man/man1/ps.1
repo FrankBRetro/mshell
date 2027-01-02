@@ -3,7 +3,7 @@
 ps \- report process status
 .SH SYNOPSIS
 .B ps
-[\fB\-filmTw\fR] [\fB\-p\fR \fIpid\fR[,\fIpid\fR...]]
+[\fB\-filTw\fR] [\fB\-p\fR \fIpid\fR[,\fIpid\fR...]]
 .SH DESCRIPTION
 .B ps
 lists the processes running under MiNT / MultiTOS, sorted by process
@@ -55,11 +55,6 @@ What each process has read and written, in kB, from files, pipes and
 devices, what came from the network and went to it, how many files it has open,
 for which processor it is made and what it waits for.  Only the kernel of
 SpriNTtoMac counts that.
-.TP
-.B \-m
-The memory of each process, and the processor that it is made for.  On
-SpriNTtoMac a 64-bit program has memory of the Mac beside what the
-32-bit ones share: then there is a column for each.
 .SH FILES
 .TP
 .B U:\\PROC

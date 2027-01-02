@@ -13,25 +13,48 @@
 #include <gem.h>
 #endif
 #include "sysbase.c"
+#ifdef HOST_KERNEL
 #include "../../cmds/meminfo.h"
+#endif /* HOST_KERNEL */
 
 /* ---------------------------------------------------------------- */
 /* AVAIL / INFO                                                      */
 /* ---------------------------------------------------------------- */
 #ifdef __MINT__
+#ifndef HOST_KERNEL
+static long a_free_mem(short type, long *largest)
+#else /* HOST_KERNEL */
 static unsigned long a_free_mem(short type, unsigned long *largest)
+#endif /* HOST_KERNEL */
 {
 	void *blk[48];
+#ifndef HOST_KERNEL
+	long tot = 0;
+#else /* HOST_KERNEL */
 	unsigned long tot = 0;
+#endif /* HOST_KERNEL */
 	int n = 0;
 	*largest = Mxalloc(-1L, type);
+#ifndef HOST_KERNEL
+	if (*largest < 0) *largest = 0;
+#else /* HOST_KERNEL */
 	if (*largest > (unsigned long)-1000L) *largest = 0;
+#endif /* HOST_KERNEL */
 	while (n < 48) {
+#ifndef HOST_KERNEL
+		long sz = Mxalloc(-1L, type), p;
+		if (sz < 16) break;
+#else /* HOST_KERNEL */
 		unsigned long sz = Mxalloc(-1L, type);
 		long p;
 		if (sz < 16 || sz > (unsigned long)-1000L) break;
+#endif /* HOST_KERNEL */
 		p = Mxalloc(sz, type);
+#ifndef HOST_KERNEL
+		if (p <= 0) break;
+#else /* HOST_KERNEL */
 		if (p <= 0 && p > -1000) break;
+#endif /* HOST_KERNEL */
 		blk[n++] = (void *)p;
 		tot += sz;
 	}
@@ -42,18 +65,30 @@ static unsigned long a_free_mem(short type, unsigned long *largest)
 
 static int c_avail(rargs *r, const char *al)
 {
+#ifndef HOST_KERNEL
+	long chip_free = 0, chip_max = 0, chip_big = 0, fast_free = 0, fast_max = 0, fast_big = 0;
+#else /* HOST_KERNEL */
 	unsigned long chip_free = 0, chip_max = 0, chip_big = 0, fast_free = 0, fast_max = 0, fast_big = 0;
 	memkb m;
+#endif /* HOST_KERNEL */
 	(void)al;
 #ifdef __MINT__
 	{
+#ifndef HOST_KERNEL
+		long top = Supexec(a_ramtop_super);
+#else /* HOST_KERNEL */
 		unsigned long top = Supexec(a_ramtop_super);
+#endif /* HOST_KERNEL */
 		chip_free = a_free_mem(0, &chip_big);
 		chip_max = Supexec(a_phystop_super);
 		fast_free = a_free_mem(1, &fast_big);
+#ifndef HOST_KERNEL
+		fast_max = top > 0x1000000L ? top - 0x1000000L : 0;
+#else /* HOST_KERNEL */
 		fast_max = top > 0x1000000UL ? top - 0x1000000UL : 0;
 		if (mem_kb(&m) && m.all > 2097152L)      /* (ramtop says less than there is then) */
 			fast_max = (unsigned long)m.all * 1024 - chip_max;
+#endif /* HOST_KERNEL */
 		if (fast_max < fast_free) fast_max = fast_free;
 	}
 #else
@@ -65,6 +100,15 @@ static int c_avail(rargs *r, const char *al)
 		chip_big = chip_free;
 	}
 #endif
+#ifndef HOST_KERNEL
+	if (ra_sw(r, "CHIP")) { printf("%ld\n", chip_free); return 0; }
+	if (ra_sw(r, "FAST")) { printf("%ld\n", fast_free); return 0; }
+	if (ra_sw(r, "TOTAL")) { printf("%ld\n", chip_free + fast_free); return 0; }
+	printf("Type   Available    In-Use   Maximum   Largest\n");
+	printf("chip  %10ld%10ld%10ld%10ld\n", chip_free, chip_max - chip_free, chip_max, chip_big);
+	printf("fast  %10ld%10ld%10ld%10ld\n", fast_free, fast_max - fast_free, fast_max, fast_big);
+	printf("total %10ld%10ld%10ld%10ld\n", chip_free + fast_free, chip_max + fast_max - chip_free - fast_free,
+#else /* HOST_KERNEL */
 	if (ra_sw(r, "CHIP")) { printf("%lu\n", chip_free); return 0; }
 	if (ra_sw(r, "FAST")) { printf("%lu\n", fast_free); return 0; }
 	if (ra_sw(r, "TOTAL")) { printf("%lu\n", chip_free + fast_free); return 0; }
@@ -72,9 +116,12 @@ static int c_avail(rargs *r, const char *al)
 	printf("chip   %10lu %10lu %10lu %10lu\n", chip_free, chip_max - chip_free, chip_max, chip_big);
 	printf("fast   %10lu %10lu %10lu %10lu\n", fast_free, fast_max - fast_free, fast_max, fast_big);
 	printf("total  %10lu %10lu %10lu %10lu\n", chip_free + fast_free, chip_max + fast_max - chip_free - fast_free,
+#endif /* HOST_KERNEL */
 	       chip_max + fast_max, chip_big > fast_big ? chip_big : fast_big);
+#ifdef HOST_KERNEL
 	if (mem_kb(&m) && m.all64 > 0)  /* in KB, as it may be more than 4 GB */
 		printf("64-bit %9ldK %9ldK %9ldK\n", m.left64, m.all64 - m.left64, m.all64);
+#endif /* HOST_KERNEL */
 	printf("(chip = ST RAM, fast = TT/alternate RAM)\n");
 	return 0;
 }

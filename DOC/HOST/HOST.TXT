@@ -1,0 +1,48 @@
+MSHELL ON SPRINTTOMAC AND SPRINTTODOS
+============================================================================
+
+  What the shells and commands show there in addition. An Atari's kernel does
+  not count these things, and the MShell for it does not have them.
+
+Memory
+------
+
+  SpriNTtoMac has two kinds: what 32-bit programs (for the 68030) share, and
+  what 64-bit programs, in the Mac's own code, may take beside it, up to the
+  limit in its settings. Each has its line or column then. On SpriNTtoDOS all
+  memory is one.
+
+  free [-b|-k|-m]      a line for each kind
+  ps -m                the memory of each process, and its processor
+  top                  both kinds in the second line
+  ASH:  Avail          a line 64-bit, in KB
+  DOS:  MEM            all the memory in KB
+  VSH:  SHOW MEMORY    in pages of 512 bytes
+
+top
+---
+
+  %Cpu(s) is how much of the processors' time went to programs (us), to the
+  kernel (sy) and to nothing (id). Key 1 shows a line for each processor.
+  100 % in the list is one whole processor.
+
+VSH
+---
+
+  SHOW SYSTEM          all processes: state (CUR and the number of its
+                       processor, COM, LEF, HIB, SUSP), priority, calls that
+                       read or wrote, processor time, pages.
+                       /FULL adds the kind of program and what it waits for,
+                       /MULTITHREAD its threads (M marks those that have some)
+  SHOW PROCESS [name]  one of them, without a name this one.
+                       /ACCOUNTING, /MEMORY, /ALL, /IDENTIFICATION=pid
+  SHOW CPU             the processors; /FULL what each of them does
+  SHOW STATUS          what this process has used
+  SHOW DEVICES/FILES [drive:]   which files are open, and in which process
+  MONITOR [class]      until Control-C: SYSTEM, PROCESSES (/TOPCPU: who has
+                       the processors), MODES (kernel, user, idle; each
+                       processor has 100), IO or STATES, with the figure of
+                       now, the average, the least and the most.
+                       /INTERVAL=seconds, 3 without it
+
+  Page faults are 0: there is no virtual memory.

@@ -804,12 +804,6 @@ Description
   largest free piece of ST RAM and of fast RAM: more than that no program
   can get.
 
-  SpriNTtoMac has two kinds of memory. There is a line 32-bit for what the
-  programs for the 68030 share, and a line 64-bit for what programs in the
-  Mac's own code may take beside it, up to the limit in its settings. Where
-  all memory is one, as on SpriNTtoDOS and on an Atari, there is the line
-  Memory.
-
 Options
 -------
 
