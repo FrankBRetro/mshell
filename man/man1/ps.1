@@ -3,7 +3,7 @@
 ps \- report process status
 .SH SYNOPSIS
 .B ps
-[\fB\-flTw\fR] [\fB\-p\fR \fIpid\fR[,\fIpid\fR...]]
+[\fB\-filTw\fR] [\fB\-p\fR \fIpid\fR[,\fIpid\fR...]]
 .SH DESCRIPTION
 .B ps
 lists the processes running under MiNT / MultiTOS, sorted by process
@@ -49,6 +49,12 @@ Show each thread on a line of its own, below its process: its number
 it has used, and its share of the processors.  For that \fBps\fR watches
 for one second.  Threads exist under SpriNT; elsewhere each process has
 one line.
+.TP
+.B \-i
+What each process has read and written, in kB, from files, pipes and
+devices, what came from the network and went to it, how many files it has open,
+for which processor it is made and what it waits for.  Only the kernel of
+SpriNTtoMac counts that.
 .SH FILES
 .TP
 .B U:\\PROC
@@ -58,6 +64,10 @@ Present in every MiNT, including the original MultiTOS.
 .B U:\\KERN\\\fIpid\fB\\STAT
 parent, state, priority and CPU times.  Only FreeMiNT has
 \fBU:\\KERN\fR; without it these columns show \fB\-\fR.
+.TP
+.B U:\\KERN\\\fIpid\fB\\IO
+the figures of \fB\-i\fR, under SpriNTtoMac.
 .SH SEE ALSO
+.BR lsof (1),
 .BR pstree (1),
 .BR top (1)
